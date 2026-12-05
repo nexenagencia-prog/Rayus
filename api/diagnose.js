@@ -4,6 +4,8 @@ function analyze(articles,name,city){
  const terms=norm(name).split(' ').filter(v=>!['ltda','sa','me','eireli','epp','s','a','de','da','do'].includes(v)).join(' ');
  const place=norm(city);
  const rules=[
+  [/\b(alta de custos|pressao de custos|queda de competitividade|pressao das importacoes|custos elevados|reduzir custos)\b/,'Custos / competitividade','Possível demanda por redução de custos, eficiência energética, revisão de fornecedores ou produtividade industrial; confirmar a prioridade atual.','Quais custos ou processos estão sendo priorizados na busca por competitividade?'],
+  [/\b(encerra producao|fechou a producao|para de produzir|desativa usina|fecha fabrica|reestruturacao)\b/,'Reestruturação operacional','Possível demanda por planejamento de transição, realocação de ativos ou revisão operacional. Não presumir que outra unidade esteja afetada.','Há alguma necessidade de apoio externo na transição operacional ou em outras unidades?'],
   [/\b(expansao|expande|amplia|inaugura|inauguracao|nova unidade|novas unidades|nova fabrica|novas lojas)\b/,'Expansão / infraestrutura','Possível demanda por infraestrutura, fornecedores, recrutamento e implantação operacional.','Qual etapa da expansão ainda depende de fornecedores ou capacidade adicional?'],
   [/\b(vagas|contrata|contratacao|recrutamento|processo seletivo)\b/,'Pessoas / recrutamento','Possível demanda por recrutamento, integração ou capacitação.','Quais funções são mais difíceis de preencher ou capacitar?'],
   [/\b(atrasos|atraso|reclamacoes|insatisfacao|demora|falhas no atendimento)\b/,'Operações / atendimento','Possível demanda por melhoria de processos, atendimento ou logística.','Esse relato é recorrente ou foi um episódio isolado?'],
@@ -15,6 +17,7 @@ function analyze(articles,name,city){
  for(const a of articles||[]){
   const title=String(a.title||'').slice(0,400),t=norm(title);
   if(!terms||terms.length<5||!(' '+t+' ').includes(' '+terms+' '))continue;
+  if(/\b(superliga|volei|voleibol|ingressos|campeonato|partida|fluminense)\b/.test(t)&&!/\b(patrocinio|patrocina|investimento|contratacao)\b/.test(t))continue;
   const url=String(a.url||'');if(!/^https?:\/\/[a-z0-9.-]+(?::\d+)?(?:[/?#]|$)/i.test(url)||/[\s\\]/.test(url)||url.length>2000||seen.has(url))continue;seen.add(url);
   const identity=!!place&&(' '+t+' ').includes(' '+place+' ');
   const index=evidence.length;
