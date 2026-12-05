@@ -105,7 +105,7 @@ module.exports=async(req,res)=>{
   if(rawCursor){let p;try{p=JSON.parse(rawCursor)}catch{}if(p?.phase==='osm'){if(p.origin!==origin.codigo_ibge||p.radius!==radius||p.niche!==niche||!Number.isInteger(p.osmOffset)||p.osmOffset<0||p.osmOffset>10000)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});osmPhase=true;osmOffset=p.osmOffset;}}
   if(osmPhase){
    try{
-    const limit=Math.min(10,Math.max(1,Number(req.query.limit)||10));
+    const limit=Math.min(50,Math.max(1,Number(req.query.limit)||10));
     const page=await osmIndex.search(req,origin,radius,osmOffset,limit);
     if(page.results.length){
      const cursor=JSON.stringify(page.more?{phase:'osm',origin:origin.codigo_ibge,radius,niche,osmOffset:osmOffset+limit}:{origin:origin.codigo_ibge,radius,niche,offset:0,cursor:''});
