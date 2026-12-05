@@ -1,0 +1,39 @@
+'use strict';
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const aliases={'estetica':'9602502','fotografia':'7420001','agencia de viagens':'7911200','pousada':'5510801','aluguel de carros':'7711000','buffet / eventos':'5620102','ar-condicionado':'4322302','restaurantes':'5611201','imobiliarias':'6821801','contabilidade':'6920601','academias':'9313100','clinicas medicas':'8630503'};
+let cities,activities;
+async function get(url){const r=await fetch(url,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('Fonte de classificação indisponível');return r.json()}
+module.exports=async(req,res)=>{
+res.setHeader('Cache-Control','no-store');
+if(req.method!=='GET')return res.status(405).json({error:'Método não permitido'});
+if(req.query.status==='1')return res.status(200).json({configured:!!process.env.APIPJ_API_KEY,provider:'apipj',scope:'municipio',pageLimit:10});
+if(!process.env.APIPJ_API_KEY)return res.status(503).json({error:'A conexão ainda precisa da chave APIPJ_API_KEY na Vercel.'});
+const niche=String(req.query.niche||'').trim(),city=String(req.query.city||'').trim(),cursor=String(req.query.cursor||'');
+if(!niche||!city||niche.length>100||city.length>100||cursor.length>2000)return res.status(400).json({error:'Informe nicho e cidade válidos.'});
+if(req.query.noSite==='yes')return res.status(400).json({error:'A base CNPJ não confirma ausência de site. Desmarque esse filtro.'});
+try{
+let municipality;
+if(/^\d{7}$/.test(city))municipality=city;
+else{
+cities ||= await get('https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado');
+const parts=city.split(/[,/]|\s+-\s+/).map(norm).filter(Boolean);
+const found=cities.filter(x=>norm(x['municipio-nome'])===parts[0]&&(!parts[1]||norm(x['UF-sigla'])===parts[1]));
+if(found.length!==1)return res.status(400).json({error:found.length?'Município ambíguo: informe cidade, UF.':'Município não encontrado. Informe cidade, UF.'});
+municipality=String(found[0]['municipio-id']);
+}
+let cnae=/^\d{7}$/.test(niche)?niche:aliases[norm(niche)];
+if(!cnae){
+activities ||= await get('https://servicodados.ibge.gov.br/api/v2/cnae/subclasses');
+const found=activities.filter(x=>norm(x.descricao).includes(norm(niche)));
+if(found.length!==1)return res.status(400).json({error:found.length?'Há várias atividades possíveis. Use um dos códigos CNAE abaixo.':'Nicho não identificado. Informe um código CNAE de 7 dígitos.',choices:found.slice(0,8).map(x=>({code:String(x.id),label:x.descricao}))});
+cnae=String(found[0].id).replace(/\D/g,'');
+}
+const params=new URLSearchParams({cnae,municipio:municipality,formato:'simplificado',limite:String(Math.min(10,Math.max(1,Number(req.query.limit)||10)))});
+if(cursor)params.set('cursor',cursor);
+const r=await fetch('https://apipj.com.br/v1/busca?'+params,{headers:{Authorization:'Bearer '+process.env.APIPJ_API_KEY,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
+if(!r.ok){return res.status(r.status===429?429:502).json({error:r.status===429?'Limite por minuto atingido. Tente novamente após um minuto.':r.status===401||r.status===403?'A chave foi recusada pelo fornecedor. Revise a configuração.':'A fonte de empresas não respondeu com sucesso.'})}
+const body=await r.json();if(!Array.isArray(body.resultados))throw Error('Formato inesperado');
+const results=body.resultados.map(x=>({cnpj:String(x.cnpj||''),name:String(x.fantasia||x.nome||''),legalName:String(x.nome||''),activity:String(x.atividade_principal?.[0]?.text||''),city:String(x.municipio||''),uf:String(x.uf||''),address:[x.logradouro,x.numero,x.bairro].filter(Boolean).join(', '),phone:String(x.telefone||''),status:String(x.situacao||''),source:'apipj / Receita Federal',website:'não verificado',whatsapp:'não verificado'}));
+return res.status(200).json({results,total:body.total??null,cursor:body.proximo_cursor||null,datasetMonth:body.dataset_month||null,scope:'municipio',cnae});
+}catch(e){return res.status(502).json({error:'Não foi possível consultar as fontes. Tente novamente.'})}
+};
