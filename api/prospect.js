@@ -1,6 +1,8 @@
 'use strict';
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const aliases={'estetica':'9602502','fotografia':'7420001','agencia de viagens':'7911200','pousada':'5510801','aluguel de carros':'7711000','buffet / eventos':'5620102','ar-condicionado':'4322302','restaurantes':'5611201','imobiliarias':'6821801','contabilidade':'6920601','academias':'9313100','clinicas medicas':'8630503'};
+const clean=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+function resolveAlias(niche){const t=clean(niche);const compact=t.replace(/ /g,'');if(/^[0-9]{7}$/.test(compact))return compact;const direct=Object.entries(aliases).find(([k])=>clean(k)===t);if(direct)return direct[1];if(/\b(estetic\w*|esthet\w*|aesthet\w*|aestetic\w*)\b/.test(t))return '9602502';if(/\b(salao de beleza|saloes de beleza|cabeleireir\w*|barbearia\w*|manicure\w*)\b/.test(t))return '9602501';return null;}
 let cities,activities;
 async function get(url){const r=await fetch(url,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('Fonte de classificação indisponível');return r.json()}
 module.exports=async(req,res)=>{
@@ -21,11 +23,11 @@ const found=cities.filter(x=>norm(x['municipio-nome'])===parts[0]&&(!parts[1]||n
 if(found.length!==1)return res.status(400).json({error:found.length?'Município ambíguo: informe cidade, UF.':'Município não encontrado. Informe cidade, UF.'});
 municipality=String(found[0]['municipio-id']);
 }
-let cnae=/^\d{7}$/.test(niche)?niche:aliases[norm(niche)];
+let cnae=resolveAlias(niche);
 if(!cnae){
 activities ||= await get('https://servicodados.ibge.gov.br/api/v2/cnae/subclasses');
-const found=activities.filter(x=>norm(x.descricao).includes(norm(niche)));
-if(found.length!==1)return res.status(400).json({error:found.length?'Há várias atividades possíveis. Use um dos códigos CNAE abaixo.':'Nicho não identificado. Informe um código CNAE de 7 dígitos.',choices:found.slice(0,8).map(x=>({code:String(x.id),label:x.descricao}))});
+const words=clean(niche).split(' ').filter(w=>w.length>=3&&!['para','com','das','dos','uma','servicos','empresas'].includes(w));const singular=w=>w.replace(/(?:es|s)$/,'');const found=activities.filter(x=>{const d=clean(x.descricao);return d.includes(clean(niche))||(words.length>0&&words.every(w=>d.includes(singular(w))));});
+if(found.length!==1)return res.status(400).json({error:found.length?'Há várias atividades possíveis. Use um dos códigos CNAE abaixo.':'Não encontramos uma atividade para “'+niche+'”. Tente um termo mais simples, como Estética, Fotografia ou Restaurantes, ou informe um CNAE.',choices:found.slice(0,8).map(x=>({code:String(x.id).replace(/\D/g,''),label:x.descricao}))});
 cnae=String(found[0].id).replace(/\D/g,'');
 }
 const params=new URLSearchParams({cnae,municipio:municipality,formato:'simplificado',limite:String(Math.min(10,Math.max(1,Number(req.query.limit)||10)))});
