@@ -31,6 +31,13 @@ module.exports=async(req,res)=>{
    if(!r.ok)return res.status(r.status===429?429:400).json({error:'Não foi possível concluir. Confira os dados e tente novamente mais tarde.'});
    return res.status(200).json({ok:true,message:'Se o e-mail estiver apto, você receberá um link da RAYUS.'});
   }
+  if(action==='recovery-password'){
+   if(typeof b.access_token!=='string'||b.access_token.length>8192||!/^[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+$/.test(b.access_token))return res.status(401).json({error:'Link inválido ou expirado. Solicite outro link.'});
+   if(typeof b.password!=='string'||b.password.length<10||b.password.length>128)return res.status(400).json({error:'Escolha uma senha de 10 a 128 caracteres.'});
+   const u=await request('user','GET',null,b.access_token);if(!u.ok||!u.data.id||!u.data.email_confirmed_at)return res.status(401).json({error:'Link inválido ou expirado. Solicite outro link.'});
+   const r=await request('user','PUT',{password:b.password},b.access_token);if(!r.ok)return res.status(400).json({error:'Não foi possível atualizar a senha. Escolha uma senha diferente ou solicite outro link.'});
+   clearSession(res);return res.status(200).json({ok:true,email:u.data.email});
+  }
   if(action==='password'){const u=await getUser(req);if(!u)return res.status(401).json({error:'Entre novamente.'});if(typeof b.password!=='string'||b.password.length<10||b.password.length>128)return res.status(400).json({error:'Escolha uma senha de 10 a 128 caracteres.'});const r=await request('user','PUT',{password:b.password},cookie(req,cookieName));return res.status(r.ok?200:400).json(r.ok?{ok:true}:{error:'Não foi possível atualizar a senha.'});}
   return res.status(404).json({error:'Operação não encontrada.'});
  }catch{return res.status(503).json({error:'A conexão da RAYUS está temporariamente indisponível. Tente novamente.'});}
