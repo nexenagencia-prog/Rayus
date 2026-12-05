@@ -1,6 +1,6 @@
 'use strict';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2), money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const key='rayus.pilot.v1', blank=()=>({offers:[],leads:[],campaigns:[],searches:[],agent:{tone:'Profissional, consultivo e direto',rules:'Não inventar resultados. Identificar-se como assistente virtual. Respeitar o consentimento e pedidos de interrupção.'}});
+const key='rayus.pilot.v1:'+window.RAYUS_USER.id, blank=()=>({offers:[],leads:[],campaigns:[],searches:[],agent:{tone:'Profissional, consultivo e direto',rules:'Não inventar resultados. Identificar-se como assistente virtual. Respeitar o consentimento e pedidos de interrupção.'}});
 let state;try{state=JSON.parse(localStorage.getItem(key))||blank()}catch{state=blank()}if(!state||typeof state!=='object')state=blank();for(const k of ['offers','leads','campaigns','searches'])if(!Array.isArray(state[k]))state[k]=[];if(!state.agent)state.agent=blank().agent;
 function save(){try{localStorage.setItem(key,JSON.stringify(state));return true}catch{notify('Não foi possível salvar no navegador.');return false}}
 let timer;function notify(msg){$('#toast').textContent=msg;$('#toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('show'),3000)}
