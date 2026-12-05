@@ -63,3 +63,30 @@ body .sidebar .brand .rayus-wordmark{display:block;width:116px;height:auto;color
 .live-empty{display:grid;align-content:center;min-height:380px;padding:15px;text-align:center}
 @media(max-width:950px){.live-workspace{grid-template-columns:minmax(155px,.9fr) minmax(0,2fr)}.live-details{grid-column:1/-1}}
 @media(max-width:600px){.live-workspace{grid-template-columns:1fr}.live-details{grid-column:auto}.live-metrics{gap:6px}.live-metrics .card{padding:10px}.live-metrics small{font-size:10px}.live-messages{min-height:220px}.live-compose{flex-wrap:wrap}.live-compose textarea{flex-basis:100%}.live-inbox .live-thread{padding:8px}.live-empty{min-height:190px}}
+
+/* Two-pane conversation view: the selected chat is the primary workspace. */
+.live-workspace{margin-top:18px;grid-template-columns:minmax(220px, .82fr) minmax(0,2.8fr);align-items:stretch;gap:14px;min-height:clamp(550px,72vh,850px)}
+.live-inbox{display:flex;flex-direction:column;align-items:stretch;overflow:auto}
+.live-count{color:var(--muted);font-size:12px;margin-left:7px}
+.live-chat{display:flex;flex-direction:column;padding:0;overflow:hidden;min-height:clamp(550px,72vh,850px)}
+.live-chat-header{padding:16px 20px;align-items:center;flex-shrink:0}
+.live-identity{display:flex;align-items:center;gap:12px;min-width:0}
+.live-identity h3{margin:0 0 4px;overflow-wrap:anywhere}
+.live-identity .live-avatar{width:42px;height:42px}
+.live-back{display:none}
+.live-chat-mode{font-size:12px;color:var(--muted);background:#14191b;padding:10px 20px;border-bottom:1px solid var(--line)}
+.live-chat-mode.manual{color:#6ce7d0;background:#142927}
+.live-messages{flex:1;min-height:340px;max-height:clamp(360px,53vh,720px);padding:24px;gap:15px;background:#111416}
+.live-msg{max-width:min(78%,580px);padding:12px 15px}
+.live-msg p{font-size:14px}
+.live-msg small:last-child{display:block;text-align:right}
+.live-compose{padding:14px 18px;align-items:center;flex-shrink:0}
+.live-compose textarea{min-height:48px;height:48px;padding:12px}
+.live-compose button{min-height:44px}
+.live-details{display:block;padding:0 18px 13px;border:0}
+.live-details summary{cursor:pointer;padding:10px 0;color:var(--muted);font-size:12px}
+.live-details[open] summary{margin-bottom:12px;border-bottom:1px solid var(--line)}
+.live-details h3{margin-top:15px}.live-details .pill{margin-left:9px}
+.live-empty{flex:1;min-height:440px}
+@media(max-width:950px){.live-workspace{grid-template-columns:minmax(185px,.9fr) minmax(0,2.5fr)}.live-chat-header{padding:13px}.live-messages{padding:15px}.live-msg{max-width:86%}}
+@media(max-width:600px){.live-workspace{display:block;min-height:0}.live-workspace.has-chat .live-inbox{display:none}.live-workspace:not(.has-chat) .live-chat{display:none}.live-back{display:inline-flex;align-items:center;justify-content:center;padding:6px 9px}.live-chat{min-height:calc(100dvh - 210px)}.live-identity{gap:8px}.live-chat-header{padding:10px}.live-chat-mode{padding:10px 12px}.live-messages{min-height:260px;max-height:58dvh;padding:12px}.live-compose{flex-wrap:nowrap;padding:10px}.live-compose textarea{flex-basis:auto;min-width:0}.live-compose button{white-space:normal;max-width:105px}.live-details{padding:0 12px 10px}.live-inbox{min-height:260px}}
