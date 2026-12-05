@@ -24,6 +24,16 @@ function analyze(articles,name,city){
  }
  return {evidence,opportunities:opportunities.slice(0,12)};
 }
+
+function decodeXml(s){return String(s||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);/gi,m=>{const v=m.slice(1,-1);if(v[0]==='#'){const n=v[1].toLowerCase()==='x'?parseInt(v.slice(2),16):parseInt(v.slice(1),10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):''}return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[v.toLowerCase()]||m})}
+function parseRss(xml){if(!/<rss\b/i.test(xml))throw Error('Formato RSS inesperado');return [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].slice(0,20).map(m=>{const v=tag=>decodeXml((m[1].match(new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+tag+'>','i'))||[])[1]);const date=new Date(v('pubDate'));return {title:v('title'),url:v('link'),seendate:Number.isFinite(date.getTime())?date.toISOString().slice(0,10).replace(/-/g,''):''}})}
+async function rssNews(name){
+ const params=new URLSearchParams({q:'"'+name+'" when:90d',hl:'pt-BR',gl:'BR',ceid:'BR:pt-419'});
+ const r=await fetch('https://news.google.com/rss/search?'+params,{signal:AbortSignal.timeout(6500),headers:{Accept:'application/rss+xml,application/xml,text/xml'}});
+ if(!r.ok)throw Error('RSS indisponível');
+ return parseRss(await r.text());
+}
+
 const cache=new Map();let lastCall=0;
 module.exports=async function(req,res){
  res.setHeader('Cache-Control','no-store');
@@ -37,11 +47,11 @@ module.exports=async function(req,res){
  lastCall=Date.now();
  const params=new URLSearchParams({query:'"'+name+'" sourcecountry:brazil',mode:'artlist',format:'json',maxrecords:'20',timespan:'3months',sort:'HybridRel'});
  try{
-  const r=await fetch('https://api.gdeltproject.org/api/v2/doc/doc?'+params,{signal:AbortSignal.timeout(10000),headers:{Accept:'application/json'}});
-  if(!r.ok)throw Error('fonte indisponível');
-  const data=await r.json();
-  if(!Array.isArray(data.articles))throw Error('resposta inesperada');
-  const body={...analyze(data.articles,name,city),source:'GDELT — notícias públicas dos últimos três meses',checkedAt:new Date().toISOString(),method:'Regras de interpretação de títulos; não é diagnóstico interno nem IA generativa. A data é a de indexação.'};
+  const news=await Promise.allSettled([fetch('https://api.gdeltproject.org/api/v2/doc/doc?'+params,{signal:AbortSignal.timeout(6500),headers:{Accept:'application/json'}}).then(async r=>{if(!r.ok)throw Error('GDELT indisponível');const data=await r.json();if(!Array.isArray(data.articles))throw Error('Formato inesperado');return data.articles}),rssNews(name)]);
+  if(news.every(x=>x.status==='rejected'))throw Error('Fontes indisponíveis');
+  const sourceNames=['GDELT','Google Notícias (RSS)'];
+  const articles=news.flatMap(x=>x.status==='fulfilled'?x.value:[]);
+  const body={...analyze(articles,name,city),source:news.map((x,i)=>x.status==='fulfilled'?sourceNames[i]:sourceNames[i]+' indisponível').join(' · '),checkedAt:new Date().toISOString(),method:'Regras de interpretação de títulos dos últimos três meses; não é diagnóstico interno nem IA generativa. Data de publicação ou indexação.'};
   cache.set(key,{at:Date.now(),body});if(cache.size>100)cache.delete(cache.keys().next().value);
   return res.status(200).json(body);
  }catch{return res.status(502).json({error:'A fonte de notícias não respondeu. Não foi possível verificar evidências externas nesta consulta.'})}
