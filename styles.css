@@ -140,3 +140,11 @@ h1,h2,h3,.card h2,.card h3,.sample-title h3,.live-identity h3,.capture-home .res
 .qualification .row{gap:8px;align-items:center}.qualification strong{font:500 16px var(--mono);color:var(--accent)}
 .qualification small{font-size:11px;line-height:1.5}.qualification .bar{margin:7px 0;height:4px}
 .results-toolbar select{max-width:100%;min-width:0}.results-toolbar input[data-filter="text"]{flex:1 1 200px}
+
+/* Agent training center */
+.agent-status{margin:0 0 16px}.agent-tabs{display:flex;gap:7px;overflow-x:auto;padding:0 0 14px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+.agent-tabs button{flex:0 0 auto;border-color:var(--line);font-size:13px}.agent-tabs button.active{background:#123632;color:var(--accent);border-color:#26786e}
+.agent-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}.agent-layout>.agent-form:only-child,.agent-layout>.agent-sim{grid-column:1/-1}
+.agent-form>button{justify-self:start}.agent-form p,.agent-sim p{margin-top:0}.agent-transcript{display:flex;flex-direction:column;gap:14px;max-height:520px;min-height:130px;overflow:auto;padding:12px;background:#101112;border:1px solid var(--line);border-radius:5px}
+.agent-turn{display:flex;flex-direction:column;gap:8px}.agent-turn .live-msg{max-width:88%}.agent-turn .live-msg p{white-space:pre-wrap}.agent-turn .live-msg small:last-child{text-align:left;line-height:1.5}.agent-sim .niche-chips{border:0;padding:0}.agent-sim .live-compose{padding:10px 0 0}
+@media(max-width:760px){.agent-layout{grid-template-columns:1fr}.agent-tabs{gap:5px}.agent-tabs button{padding:9px 11px}.agent-transcript{max-height:420px}.agent-turn .live-msg{max-width:96%}}
