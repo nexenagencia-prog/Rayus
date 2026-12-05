@@ -58,13 +58,18 @@ class Importer(osmium.SimpleHandler):
         if locations: self.add(record(w,'way',sum(x[0] for x in locations)/len(locations),sum(x[1] for x in locations)/len(locations)))
     def flush(self):
         if not self.rows: return
-        if not self.args.dry_run:
+        if self.args.output:
+            with open(self.args.output,'a',encoding='utf-8') as f:
+                for row in self.rows: f.write(json.dumps(row,ensure_ascii=False)+'\n')
+        elif not self.args.dry_run:
             key=os.environ['RAYUS_DB_SERVICE_ROLE_KEY']; base=os.environ['RAYUS_AUTH_URL'].rstrip('/')
             req=urllib.request.Request(base+'/rest/v1/rayus_osm_business?on_conflict=osm_id',data=json.dumps(self.rows).encode(),headers={'apikey':key,'Authorization':'Bearer '+key,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},method='POST')
             with urllib.request.urlopen(req,timeout=60) as r: pass
         self.rows=[]
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('pbf');p.add_argument('--limit',type=int,default=20000);p.add_argument('--dry-run',action='store_true');p.add_argument('--include-other-contacts',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('pbf');p.add_argument('--limit',type=int,default=20000);p.add_argument('--dry-run',action='store_true');p.add_argument('--output',help='Export NDJSON locally instead of uploading');p.add_argument('--include-other-contacts',action='store_true');a=p.parse_args()
     if not 1<=a.limit<=100000: p.error('limit must be 1..100000')
+    if a.output:
+        with open(a.output,'w',encoding='utf-8'): pass
     i=Importer(a);i.apply_file(a.pbf,locations=True);i.flush()
     print(json.dumps({'rows':i.count,'explicit_whatsapp':i.wa,'dry_run':a.dry_run}))
