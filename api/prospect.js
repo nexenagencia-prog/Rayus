@@ -1,5 +1,5 @@
 'use strict';
-const pilotIndex=require('../lib/prospect-index');
+const osmIndex=require('../lib/osm-prospect');
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const aliases={'xis':'5611203','xis / lancheria':'5611203','lancheria':'5611203','hamburgueria':'5611203','hamburguerias':'5611203','delivery':'5620104','delivery de comida':'5620104','marmitas':'5620104','marmitaria':'5620104','pizzaria':'5611201','confeitaria':'4721102','designer':'7410299','corretor':'6821801','corretor de imoveis':'6821801','nutricionista':'8650002','fonoaudiologo':'8650006','terapeuta ocupacional':'8650005','veterinario':'7500100','engenheiro':'7112000','eletricista':'4321500','encanador':'4322301','personal trainer':'9313100','designer grafico':'7410299','programador':'6201501','consultor empresarial':'7020400','mecanico':'4520001','professor particular':'8599699','contador':'6920601','farmaceutico':'4771701','jardineiro':'8130300','tatuador':'9609206','chaveiro':'9529102','marceneiro':'3101200','acai':'5611203','acaiteria':'5611203','acaiterias':'5611203','loja de acai':'5611203','lojas de acai':'5611203','sorveteria':'5611203','lanchonete':'5611203','estetica':'9602502','fotografia':'7420001','agencia de viagens':'7911200','pousada':'5510801','aluguel de carros':'7711000','buffet / eventos':'5620102','ar-condicionado':'4322302','restaurantes':'5611201','imobiliarias':'6821801','contabilidade':'6920601','academias':'9313100','clinicas medicas':'8630503'};
 const clean=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
@@ -65,20 +65,20 @@ async function directorySearch(req,limit){
 function key(x){return x.cnpj?String(x.cnpj).replace(/\D/g,''):x.id;}
 const unifiedSearch=async(req,res)=>{
  if(req.method!=='GET')return companySearch(req,res);
- if(req.query.status==='1')return res.status(200).json({configured:true,provider:'unified',scope:'raio_municipal',pageLimit:10,directoryConfigured:true,pilotIndex:true,liveDirectoryConfigured:!!process.env.PROSPECT_DIRECTORY_URL});
+ if(req.query.status==='1')return res.status(200).json({configured:true,provider:'unified',scope:'raio_municipal',pageLimit:10,directoryConfigured:!!process.env.PROSPECT_DIRECTORY_URL,pilotIndex:false,osmIndexPrepared:true,liveDirectoryConfigured:!!process.env.PROSPECT_DIRECTORY_URL});
  const niche=String(req.query.niche||'').trim(),city=String(req.query.city||'').trim(),cursor=String(req.query.cursor||'');
  if(!niche||!city||niche.length>100||city.length>100||cursor.length>2000||req.query.noSite==='yes')return companySearch(req,res);
  let code=200,body={};const capture={setHeader(){},status(n){code=n;return this},json(b){body=b;return b}};
  const limit=Math.min(10,Math.max(1,Number(req.query.limit)||10));
  let directory=null,failed=false;
- const pilot=cursor?[]:pilotIndex.search(niche,city,limit);
+ const pilot=[]; // Do not return unverified pilot fixtures as commercial listings.
  if(!cursor)try{directory=await directorySearch(req,limit)}catch{failed=true}
  await companySearch(req,capture);
  if(code!==200&&!directory?.length&&!pilot.length){return res.status(code).json({...body,warning:failed?'Fonte complementar indisponível.':undefined});}
  const first=[...pilot,...(directory||[])],seen=new Set(),seenNames=new Set(),seenPhones=new Set();const results=[];
  for(const x of [...first,...(body.results||[])]){const k=key(x),nameKey=clean(x.name||x.legalName)+'|'+clean(x.city),p=String(x.phone||'').replace(/\D/g,'');const phoneKey=p.length===13&&p.startsWith('55')?p.slice(2):p; if(!k||seen.has(k)||seenNames.has(nameKey)||(phoneKey.length>=10&&seenPhones.has(phoneKey)))continue;seen.add(k);seenNames.add(nameKey);if(phoneKey.length>=10)seenPhones.add(phoneKey);results.push(x);}
  // Preserve every fetched company row for the client pagination; do not lose records behind the cursor.
- const notes=[body.classificationNote,resolveAlias(niche)==='7420004'?'A consulta de filmagem cobre festas e eventos (7420004). Para ampliar, busque também produção publicitária (5911102) e produção de vídeos (5911199).':null,resolveAlias(niche)==='8630503'&&/ortoped|traumatolog|cardiolog|dermatolog|neurolog|ginecolog|pediatr|urolog|psiquiatr|oftalmolog|endocrinolog/.test(clean(niche))?'A base CNPJ contém consultórios de várias especialidades; confirme a especialidade de cada resultado.':null,/\b(delivery|marmit\w*)\b/.test(clean(niche))?'A classificação de fornecimento de alimentos para consumo domiciliar não abrange todos os serviços de delivery; confirme a atividade de cada registro.':null,!process.env.PROSPECT_DIRECTORY_URL?'Busca CNPJ disponível nacionalmente. Índice independente de CNPJ ainda em fase piloto em Porto Alegre.':failed?'A fonte complementar não respondeu.':null,code!==200?'A fonte CNAE não respondeu: '+String(body.error||'erro de consulta'):null].filter(Boolean);
+ const notes=[body.classificationNote,resolveAlias(niche)==='7420004'?'A consulta de filmagem cobre festas e eventos (7420004). Para ampliar, busque também produção publicitária (5911102) e produção de vídeos (5911199).':null,resolveAlias(niche)==='8630503'&&/ortoped|traumatolog|cardiolog|dermatolog|neurolog|ginecolog|pediatr|urolog|psiquiatr|oftalmolog|endocrinolog/.test(clean(niche))?'A base CNPJ contém consultórios de várias especialidades; confirme a especialidade de cada resultado.':null,/\b(delivery|marmit\w*)\b/.test(clean(niche))?'A classificação de fornecimento de alimentos para consumo domiciliar não abrange todos os serviços de delivery; confirme a atividade de cada registro.':null,!process.env.PROSPECT_DIRECTORY_URL?'Busca CNPJ disponível nacionalmente; fonte OSM consultada por raio quando houver dados importados.':failed?'A fonte complementar não respondeu.':null,code!==200?'A fonte CNAE não respondeu: '+String(body.error||'erro de consulta'):null].filter(Boolean);
  return res.status(200).json({...body,error:undefined,choices:undefined,results,total:first.length?null:body.total??null,cursor:code===200?body.cursor:null,classificationNote:notes.join(' ')||null});
 };
 
@@ -101,14 +101,27 @@ module.exports=async(req,res)=>{
   const matches=all.filter(x=>String(x.codigo_ibge)===city||(norm(x.nome)===parts[0]&&(!parts[1]||norm(ufCodes[x.codigo_uf])===parts[1])));
   if(matches.length!==1)return res.status(400).json({error:matches.length?'Município ambíguo: informe cidade, UF.':'Município não encontrado. Informe cidade, UF.'});
   const origin=matches[0], nearby=all.map(x=>({...x,distanceKm:distance(origin,x)})).filter(x=>x.distanceKm<=radius).sort((a,b)=>a.distanceKm-b.distanceKm||a.codigo_ibge-b.codigo_ibge);
+  let osmOffset=0,osmPhase=!rawCursor,osmNote='';
+  if(rawCursor){let p;try{p=JSON.parse(rawCursor)}catch{}if(p?.phase==='osm'){if(p.origin!==origin.codigo_ibge||p.radius!==radius||p.niche!==niche||!Number.isInteger(p.osmOffset)||p.osmOffset<0||p.osmOffset>10000)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});osmPhase=true;osmOffset=p.osmOffset;}}
+  if(osmPhase){
+   try{
+    const limit=Math.min(10,Math.max(1,Number(req.query.limit)||10));
+    const page=await osmIndex.search(req,origin,radius,osmOffset,limit);
+    if(page.results.length){
+     const cursor=JSON.stringify(page.more?{phase:'osm',origin:origin.codigo_ibge,radius,niche,osmOffset:osmOffset+limit}:{origin:origin.codigo_ibge,radius,niche,offset:0,cursor:''});
+     return res.status(200).json({results:page.results,cursor,total:null,scope:'raio_osm',radius,municipalities:nearby.length,classificationNote:'Distância em linha reta até o estabelecimento. © OpenStreetMap contributors (ODbL). WhatsApp divulgado no mapa não comprova conta ativa.'});
+    }
+    osmNote='Nenhum contato OSM correspondente no índice importado.';
+   }catch{osmNote='Índice OpenStreetMap temporariamente indisponível.';}
+  }
   let offset=0,providerCursor='';
-  if(rawCursor){let parsed;try{parsed=JSON.parse(rawCursor)}catch{}if(!parsed||parsed.origin!==origin.codigo_ibge||parsed.radius!==radius||parsed.niche!==niche||!Number.isInteger(parsed.offset)||parsed.offset<0||parsed.offset>=nearby.length||typeof parsed.cursor!=='string'||parsed.cursor.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});offset=parsed.offset;providerCursor=parsed.cursor;}
+  if(rawCursor&&!osmPhase){let parsed;try{parsed=JSON.parse(rawCursor)}catch{}if(!parsed||parsed.origin!==origin.codigo_ibge||parsed.radius!==radius||parsed.niche!==niche||!Number.isInteger(parsed.offset)||parsed.offset<0||parsed.offset>=nearby.length||typeof parsed.cursor!=='string'||parsed.cursor.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});offset=parsed.offset;providerCursor=parsed.cursor;}
   const town=nearby[offset];let status=200,body={};const capture={setHeader(){},status(n){status=n;return this},json(b){body=b;return b}};
   await unifiedSearch({method:'GET',query:{...req.query,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor}},capture);
   if(status!==200)return res.status(status).json(body);
   const next=body.cursor?offset:offset+1;
   const cursor=next<nearby.length?JSON.stringify({origin:origin.codigo_ibge,radius,niche,offset:next,cursor:body.cursor||''}):null;
   res.setHeader('Cache-Control','no-store');
-  return res.status(200).json({...body,results:(body.results||[]).map(x=>({...x,distanceKm:Math.round(town.distanceKm*10)/10})),cursor,total:null,scope:'raio_municipal',radius,municipalities:nearby.length,municipalityIndex:offset+1,currentMunicipality:town.nome,classificationNote:[body.classificationNote,'Raio aproximado entre municípios; não corresponde à distância do endereço. Município '+(offset+1)+' de '+nearby.length+': '+town.nome+'. A consulta avança em lotes conforme a cota da fonte.'].filter(Boolean).join(' ')});
+  return res.status(200).json({...body,results:(body.results||[]).map(x=>({...x,distanceKm:Math.round(town.distanceKm*10)/10})),cursor,total:null,scope:'raio_municipal',radius,municipalities:nearby.length,municipalityIndex:offset+1,currentMunicipality:town.nome,classificationNote:[osmNote,body.classificationNote,'Raio aproximado entre municípios; não corresponde à distância do endereço. Município '+(offset+1)+' de '+nearby.length+': '+town.nome+'. A consulta avança em lotes conforme a cota da fonte.'].filter(Boolean).join(' ')});
  }catch(e){return res.status(502).json({error:'Não foi possível consultar a base geográfica ou a fonte de empresas.'});}
 };
