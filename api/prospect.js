@@ -1,4 +1,5 @@
 'use strict';
+const pilotIndex=require('../lib/prospect-index');
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const aliases={'xis':'5611203','xis / lancheria':'5611203','lancheria':'5611203','hamburgueria':'5611203','hamburguerias':'5611203','delivery':'5620104','delivery de comida':'5620104','marmitas':'5620104','marmitaria':'5620104','pizzaria':'5611201','confeitaria':'4721102','designer':'7410299','corretor':'6821801','corretor de imoveis':'6821801','nutricionista':'8650002','fonoaudiologo':'8650006','terapeuta ocupacional':'8650005','veterinario':'7500100','engenheiro':'7112000','eletricista':'4321500','encanador':'4322301','personal trainer':'9313100','designer grafico':'7410299','programador':'6201501','consultor empresarial':'7020400','mecanico':'4520001','professor particular':'8599699','contador':'6920601','farmaceutico':'4771701','jardineiro':'8130300','tatuador':'9609206','chaveiro':'9529102','marceneiro':'3101200','acai':'5611203','acaiteria':'5611203','acaiterias':'5611203','loja de acai':'5611203','lojas de acai':'5611203','sorveteria':'5611203','lanchonete':'5611203','estetica':'9602502','fotografia':'7420001','agencia de viagens':'7911200','pousada':'5510801','aluguel de carros':'7711000','buffet / eventos':'5620102','ar-condicionado':'4322302','restaurantes':'5611201','imobiliarias':'6821801','contabilidade':'6920601','academias':'9313100','clinicas medicas':'8630503'};
 const clean=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
@@ -28,7 +29,7 @@ let cnae=resolveAlias(niche);
 if(!cnae){
 activities ||= await get('https://servicodados.ibge.gov.br/api/v2/cnae/subclasses');
 const words=clean(niche).split(' ').filter(w=>w.length>=3&&!['para','com','das','dos','uma','servicos','empresas'].includes(w));const singular=w=>w.replace(/(?:es|s)$/,'');const found=activities.filter(x=>{const d=clean(x.descricao);return d.includes(clean(niche))||(words.length>0&&words.every(w=>d.includes(singular(w))));});
-if(found.length!==1)return res.status(400).json({error:found.length?'Há várias atividades possíveis. Use um dos códigos CNAE abaixo.':'Não encontramos uma atividade para “'+niche+'”. Tente um termo mais simples, como Estética, Fotografia ou Restaurantes, ou informe um CNAE.',choices:found.slice(0,8).map(x=>({code:String(x.id).replace(/\D/g,''),label:x.descricao}))});
+if(found.length!==1)return res.status(200).json({results:[],total:0,cursor:null,classificationNote:'A base empresarial não tem uma classificação única para este termo; a busca por palavra-chave continua independente do CNAE.'});
 cnae=String(found[0].id).replace(/\D/g,'');
 }
 const params=new URLSearchParams({cnae,municipio:municipality,formato:'simplificado',limite:String(Math.min(10,Math.max(1,Number(req.query.limit)||10)))});
@@ -64,19 +65,21 @@ async function directorySearch(req,limit){
 function key(x){return x.cnpj?String(x.cnpj).replace(/\D/g,''):x.id;}
 const unifiedSearch=async(req,res)=>{
  if(req.method!=='GET')return companySearch(req,res);
- if(req.query.status==='1')return res.status(200).json({configured:!!(process.env.APIPJ_API_KEY||process.env.PROSPECT_DIRECTORY_URL),provider:'unified',scope:'raio_municipal',pageLimit:10,directoryConfigured:!!process.env.PROSPECT_DIRECTORY_URL});
+ if(req.query.status==='1')return res.status(200).json({configured:true,provider:'unified',scope:'raio_municipal',pageLimit:10,directoryConfigured:true,pilotIndex:true,liveDirectoryConfigured:!!process.env.PROSPECT_DIRECTORY_URL});
  const niche=String(req.query.niche||'').trim(),city=String(req.query.city||'').trim(),cursor=String(req.query.cursor||'');
  if(!niche||!city||niche.length>100||city.length>100||cursor.length>2000||req.query.noSite==='yes')return companySearch(req,res);
  let code=200,body={};const capture={setHeader(){},status(n){code=n;return this},json(b){body=b;return b}};
  const limit=Math.min(10,Math.max(1,Number(req.query.limit)||10));
  let directory=null,failed=false;
- await Promise.all([companySearch(req,capture),(!cursor?directorySearch(req,Math.max(1,Math.floor(limit/2))).then(x=>{directory=x}).catch(()=>{failed=true}):Promise.resolve())]);
- if(code!==200&&!directory?.length){if(directory!==null&&code===400&&!body.error?.includes('Município'))return res.status(200).json({results:[],total:0,cursor:null,scope:'municipio',classificationNote:'Nenhum registro no diretório complementar; a classificação CNAE não correspondeu ao termo.'});return res.status(code).json({...body,warning:failed?'Fonte complementar indisponível.':undefined, error:body.error+(!process.env.PROSPECT_DIRECTORY_URL?' Para pesquisar autônomos por palavra-chave, conecte uma fonte complementar autorizada.':'')});}
- const first=directory||[],seen=new Set();const results=[];
- for(const x of [...first,...(body.results||[])]){const k=key(x);if(!k||seen.has(k))continue;seen.add(k);results.push(x);}
+ const pilot=cursor?[]:pilotIndex.search(niche,city,limit);
+ if(!cursor)try{directory=await directorySearch(req,limit)}catch{failed=true}
+ await companySearch(req,capture);
+ if(code!==200&&!directory?.length&&!pilot.length){return res.status(code).json({...body,warning:failed?'Fonte complementar indisponível.':undefined});}
+ const first=[...pilot,...(directory||[])],seen=new Set(),seenNames=new Set(),seenPhones=new Set();const results=[];
+ for(const x of [...first,...(body.results||[])]){const k=key(x),nameKey=clean(x.name||x.legalName)+'|'+clean(x.city),p=String(x.phone||'').replace(/\D/g,'');const phoneKey=p.length===13&&p.startsWith('55')?p.slice(2):p; if(!k||seen.has(k)||seenNames.has(nameKey)||(phoneKey.length>=10&&seenPhones.has(phoneKey)))continue;seen.add(k);seenNames.add(nameKey);if(phoneKey.length>=10)seenPhones.add(phoneKey);results.push(x);}
  // Preserve every fetched company row for the client pagination; do not lose records behind the cursor.
- const notes=[body.classificationNote,resolveAlias(niche)==='7420004'?'A consulta de filmagem cobre festas e eventos (7420004). Para ampliar, busque também produção publicitária (5911102) e produção de vídeos (5911199).':null,resolveAlias(niche)==='8630503'&&/ortoped|traumatolog|cardiolog|dermatolog|neurolog|ginecolog|pediatr|urolog|psiquiatr|oftalmolog|endocrinolog/.test(clean(niche))?'A base CNPJ contém consultórios de várias especialidades; confirme a especialidade de cada resultado.':null,/\b(delivery|marmit\w*)\b/.test(clean(niche))?'A classificação de fornecimento de alimentos para consumo domiciliar não abrange todos os serviços de delivery; confirme a atividade de cada registro.':null,!process.env.PROSPECT_DIRECTORY_URL?'A fonte de profissionais sem CNPJ ainda não está conectada.':failed?'A fonte complementar não respondeu.':code!==200?'A fonte CNPJ não respondeu: '+String(body.error||'erro de consulta'):null].filter(Boolean);
- return res.status(200).json({...body,error:undefined,choices:undefined,results,total:directory?.length?null:body.total??null,cursor:code===200?body.cursor:null,classificationNote:notes.join(' ')||null});
+ const notes=[body.classificationNote,resolveAlias(niche)==='7420004'?'A consulta de filmagem cobre festas e eventos (7420004). Para ampliar, busque também produção publicitária (5911102) e produção de vídeos (5911199).':null,resolveAlias(niche)==='8630503'&&/ortoped|traumatolog|cardiolog|dermatolog|neurolog|ginecolog|pediatr|urolog|psiquiatr|oftalmolog|endocrinolog/.test(clean(niche))?'A base CNPJ contém consultórios de várias especialidades; confirme a especialidade de cada resultado.':null,/\b(delivery|marmit\w*)\b/.test(clean(niche))?'A classificação de fornecimento de alimentos para consumo domiciliar não abrange todos os serviços de delivery; confirme a atividade de cada registro.':null,!process.env.PROSPECT_DIRECTORY_URL?'Índice por palavra-chave em fase piloto: cobertura inicial em Porto Alegre, ainda sem diretório nacional em tempo real.':failed?'A fonte complementar não respondeu.':null,code!==200?'A fonte CNAE não respondeu: '+String(body.error||'erro de consulta'):null].filter(Boolean);
+ return res.status(200).json({...body,error:undefined,choices:undefined,results,total:first.length?null:body.total??null,cursor:code===200?body.cursor:null,classificationNote:notes.join(' ')||null});
 };
 
 /* Radius is approximate: geographic reference points of municipalities, not individual addresses. */
