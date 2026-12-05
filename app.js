@@ -37,10 +37,10 @@ return '<div class="notice">Dados cadastrais de '+esc(live.datasetMonth||'mês n
 }
 async function runProspect(q,more=false){
 if(pendingSearch)return;pendingSearch=true;const previous=liveResults.get(q.id);if(location.hash==='#search'||!location.hash)render();
-try{const params=new URLSearchParams({niche:/^(esthetic|esthetics|aesthetic|estetica)$/i.test(q.niche.trim())?'Estética':q.niche.trim(),city:q.city.trim(),limit:String(Math.min(10,Number(q.limit)-(more?(previous?.results?.length||0):0))),noSite:''});if(more&&previous?.cursor)params.set('cursor',previous.cursor);
-const response=await fetch('/api/prospect?'+params,{cache:'no-store'});let body;try{body=await response.json()}catch{throw new Error('Resposta inválida do servidor (HTTP '+response.status+'). Atualize a página e tente de novo.')}
+try{const params={niche:/^(esthetic|esthetics|aesthetic|estetica)$/i.test(q.niche.trim())?'Estética':q.niche.trim(),city:q.city.trim(),limit:String(Math.min(10,Number(q.limit)-(more?(previous?.results?.length||0):0))),noSite:''};if(more&&previous?.cursor)params.cursor=previous.cursor;const query=Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+const response=await fetch('/api/prospect?'+query,{cache:'no-store'});let body;try{body=await response.json()}catch{throw new Error('Resposta inválida do servidor (HTTP '+response.status+'). Atualize a página e tente de novo.')}
 if(!response.ok){if(more&&previous) {notify(body.error||'Consulta não concluída');}else liveResults.set(q.id,{error:(body.error||'Consulta não concluída')+' (HTTP '+response.status+')',choices:body.choices});}else{liveResults.set(q.id,{...body,results:more?[...(previous?.results||[]),...(body.results||[])]:body.results});q.status='returned';save();}}
-catch{if(more&&previous)notify('Falha na conexão. Tente novamente.');else liveResults.set(q.id,{error:'Servidor de busca indisponível. Tente novamente.'});}
+catch(e){const msg=e?.message||'Servidor de busca indisponível.';if(more&&previous)notify(msg);else liveResults.set(q.id,{error:msg});}
 finally{pendingSearch=false;if(location.hash==='#search'||!location.hash)render();}
 }
 async function checkSource(){try{const r=await fetch('/api/prospect?status=1',{cache:'no-store'});if(r.ok){sourceConfigured=(await r.json()).configured===true;const el=$('.connection-label');if(el)el.textContent=sourceConfigured?'Chave configurada · consulta por município':'Fonte de busca não conectada';}}catch{}}
