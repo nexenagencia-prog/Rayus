@@ -1,0 +1,38 @@
+name: Extract Brazil OSM business contacts
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/extract-osm.yml'
+permissions:
+  contents: read
+concurrency:
+  group: rayus-osm-extract
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install extract tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y osmium-tool
+          python -m pip install 'osmium==4.1.1'
+      - name: Download open regional data once
+        run: curl --fail --location --retry 2 --max-time 1200 -o brazil.osm.pbf https://download.geofabrik.de/south-america/brazil-latest.osm.pbf
+      - name: Filter explicit WhatsApp contact tags
+        run: |
+          osmium tags-filter brazil.osm.pbf nwr/contact:whatsapp nwr/whatsapp 'nwr/website=https://wa.me/*' 'nwr/contact:website=https://wa.me/*' 'nwr/website=https://api.whatsapp.com/*' 'nwr/contact:website=https://api.whatsapp.com/*' -o contacts.osm.pbf --overwrite
+          python scripts/import_osm.py contacts.osm.pbf --limit 100000 --output contacts.ndjson
+          test -s contacts.ndjson
+          echo "Extracted records: $(wc -l < contacts.ndjson)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Source: OpenStreetMap contributors, ODbL; https://www.openstreetmap.org/copyright" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save filtered extract
+        uses: actions/upload-artifact@v4
+        with:
+          name: rayus-osm-brazil-contacts
+          path: contacts.ndjson
+          retention-days: 1
+          if-no-files-found: error
