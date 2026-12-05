@@ -32,3 +32,34 @@ body .page-head{margin-bottom:24px}
 body .page-head h1{font-size:clamp(30px,4vw,44px)}
 @media(max-width:1100px){body .sidebar,body.capture-home .sidebar{padding:0 3%;gap:12px}body #view,body.capture-home #view,body footer,body.capture-home footer{width:94%}body #nav a{padding:12px 9px;font-size:11px}}
 @media(max-width:760px){body .sidebar,body.capture-home .sidebar{flex-direction:column;align-items:stretch;gap:0;padding:10px 3% 0;min-height:0}body .sidebar .brand{align-self:flex-start;font-size:21px;padding-bottom:6px}body #nav{width:100%;overflow-x:auto}body #nav a{padding:11px 9px}body #view,body.capture-home #view{padding-top:18px}}
+
+/* RAYUS wordmark and WhatsApp Live supervision */
+body .sidebar .brand .rayus-wordmark{display:block;width:116px;height:auto;color:#f5f7f9}
+.live-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.live-metrics h2{margin:6px 0 0;font-size:26px}
+.live-workspace{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2.1fr) minmax(190px,.95fr);gap:12px;align-items:start}
+.live-inbox,.live-chat,.live-details{min-width:0;padding:16px}
+.live-inbox h3,.live-details h3,.live-chat h3{margin:0 0 10px}
+.live-thread{display:flex;text-align:left;align-items:center;gap:10px;background:transparent;color:var(--text,#e5e7eb);width:100%;border:1px solid transparent;margin:7px 0;padding:10px;border-radius:9px}
+.live-thread:hover,.live-thread.chosen{background:#1b2528;color:#e5e7eb;border-color:#2c5157}
+.live-thread-text{min-width:0;display:grid;gap:5px;flex:1}
+.live-thread-text small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+.live-avatar{border:1px solid var(--line);background:#172a2e;color:var(--accent);border-radius:50%;width:36px;height:36px;flex-shrink:0;display:grid;place-items:center;font-size:11px}
+.live-chat-header{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.live-controls{flex-wrap:wrap;gap:6px}.live-controls button{font-size:11px;padding:8px 10px}
+.live-messages{display:flex;flex-direction:column;gap:12px;padding:16px 0;min-height:340px;max-height:460px;overflow-y:auto}
+.live-msg{max-width:86%;border:1px solid var(--line);background:#1a1b1e;border-radius:12px;padding:11px 13px;align-self:flex-start;overflow-wrap:anywhere}
+.live-msg.outgoing{background:#12282b;border-color:#244348;align-self:flex-end}
+.live-msg p{margin:6px 0;white-space:pre-wrap;line-height:1.45}
+.live-msg small{font-size:10px}
+.live-compose{display:flex;align-items:flex-end;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.live-compose textarea{flex:1;min-width:0;min-height:65px;resize:vertical}
+.live-compose button{font-size:12px;flex-shrink:0}
+.live-details{display:flex;flex-direction:column;gap:10px}
+.live-details form{display:grid;gap:9px}
+.live-details textarea{min-height:100px;resize:vertical}
+.live-details p{overflow-wrap:anywhere;line-height:1.5}
+.live-details .live-note{font-size:11px;border-left:2px solid var(--line);padding-left:8px;margin:2px 0}
+.live-empty{display:grid;align-content:center;min-height:380px;padding:15px;text-align:center}
+@media(max-width:950px){.live-workspace{grid-template-columns:minmax(155px,.9fr) minmax(0,2fr)}.live-details{grid-column:1/-1}}
+@media(max-width:600px){.live-workspace{grid-template-columns:1fr}.live-details{grid-column:auto}.live-metrics{gap:6px}.live-metrics .card{padding:10px}.live-metrics small{font-size:10px}.live-messages{min-height:220px}.live-compose{flex-wrap:wrap}.live-compose textarea{flex-basis:100%}.live-inbox .live-thread{padding:8px}.live-empty{min-height:190px}}
