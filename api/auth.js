@@ -18,7 +18,7 @@ module.exports=async(req,res)=>{
   if(action==='refresh'){const refresh=cookie(req,refreshName);if(!refresh)return res.status(401).json({error:'Entre novamente.'});const r=await request('token?grant_type=refresh_token','POST',{refresh_token:refresh});if(!r.ok||!r.data.user?.email_confirmed_at){clearSession(res);return res.status(401).json({error:'Sessão encerrada. Entre novamente.'});}setSession(res,r.data);return res.status(200).json({user:info(r.data.user)});}
   if(action==='logout'){const token=cookie(req,cookieName);if(token)await request('logout?scope=local','POST',{},token).catch(()=>{});clearSession(res);return res.status(200).json({ok:true});}
   if(action==='signup'||action==='recover'||action==='confirm'){
-   if(!signup)return res.status(503).json({error:'Novos cadastros e recuperação por e-mail serão liberados em breve.'});
+   if(!signup&&(action==='signup'||(action==='confirm'&&b.type!=='recovery')))return res.status(503).json({error:'Novos cadastros serão liberados em breve.'});
    if(action==='confirm'){
     if(typeof b.token_hash!=='string'||!/^[a-zA-Z0-9_-]{16,256}$/.test(b.token_hash)||!['email','recovery'].includes(b.type))return res.status(400).json({error:'Link inválido.'});
     const r=await request('verify','POST',{token_hash:b.token_hash,type:b.type});if(!r.ok||!r.data.user?.email_confirmed_at)return res.status(400).json({error:'Link inválido ou expirado.'});setSession(res,r.data);return res.status(200).json({user:info(r.data.user),recovery:b.type==='recovery'});
