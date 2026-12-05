@@ -134,3 +134,9 @@ h1,h2,h3,.card h2,.card h3,.sample-title h3,.live-identity h3,.capture-home .res
 .hero-copy h1 .headline-muted{color:#a0a1a4}
 .card h2,.card h3,.sample-title h3,.live-identity h3,.capture-home .results-header h2{font-weight:500}
 .hero-copy p,.page-head p,.card p{font-weight:400;letter-spacing:-.012em}
+
+/* Local prospect qualification and advanced filters */
+.qualification{margin:12px 0 16px;padding:11px 13px;background:#101112;border:1px solid var(--line);border-radius:5px}
+.qualification .row{gap:8px;align-items:center}.qualification strong{font:500 16px var(--mono);color:var(--accent)}
+.qualification small{font-size:11px;line-height:1.5}.qualification .bar{margin:7px 0;height:4px}
+.results-toolbar select{max-width:100%;min-width:0}.results-toolbar input[data-filter="text"]{flex:1 1 200px}
