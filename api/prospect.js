@@ -89,6 +89,7 @@ async function geographicCities(){
  return geoCities;
 }
 module.exports=async(req,res)=>{
+ if(!await require('../lib/rayus-auth').requireUser(req,res))return;
  if(req.method!=='GET'||req.query.status==='1'||!req.query.radius||req.query.radius==='municipio')return unifiedSearch(req,res);
  const radius=Number(req.query.radius),city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim(),rawCursor=String(req.query.cursor||'');
  if(![5,10,20,50,100,150,200].includes(radius)||!city||!niche||city.length>100||niche.length>100||rawCursor.length>2000)return res.status(400).json({error:'Informe segmento, cidade e raio válidos.'});
