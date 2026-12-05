@@ -86,7 +86,7 @@ const crmReturn=l=>l.crmFollowup?(l.crmFollowupTime?crmDate(l.crmFollowup+'T'+l.
 const crmDay=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?v.split('-').reverse().join('/'):'—';
 function crmRecord(l,message){l.crmHistory=[...crmHistory(l),{at:new Date().toISOString(),message}].slice(-100)}
 function crmCommit(l,patch,message){const old={...l};Object.assign(l,patch);crmRecord(l,message);if(!save()){Object.keys(l).forEach(k=>delete l[k]);Object.assign(l,old);return false}render();return true}
-function leads(){const l=state.leads.find(x=>x.id===crmSelected);if(l)return crmDetail(l);return head('CONTATOS','Meus contatos','Gerencie seus relacionamentos e acompanhe cada negociação.','<div class="row"><button class="ghost" data-action="import">Importar JSON</button><button data-action="lead">+ Contato</button></div>')+(state.leads.length?'<div class="stack">'+state.leads.map(l=>'<article class="card" style="padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between"><div style="flex:2 1 180px;min-width:0;overflow-wrap:anywhere"><strong>'+esc(l.name)+'</strong><p style="margin:4px 0 0">'+esc(l.phone||'Sem telefone')+'</p></div><div style="flex:1 1 110px"><span class="pill">'+esc(crmStage(l))+'</span></div><div style="flex:1 1 130px"><small>Última interação</small><p style="margin:4px 0 0">'+esc(crmDate(l.crmLastInteraction))+'</p></div><button class="ghost" data-action="crm-open" data-id="'+esc(l.id)+'">Ações →</button></article>').join('')+'</div>':'<div class="card empty">Nenhum contato registrado.</div>')}
+function leads(){const l=state.leads.find(x=>x.id===crmSelected);if(l)return crmDetail(l);return head('CONTATOS','Meus contatos','Gerencie seus relacionamentos e acompanhe cada negociação.','<div class="row"><button class="ghost" data-action="import">Importar JSON</button><button data-action="lead">+ Contato</button></div>')+(state.leads.length?'<div class="stack">'+state.leads.map(l=>'<article class="card" style="padding:16px;display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between"><div style="flex:2 1 180px;min-width:0;overflow-wrap:anywhere"><strong>'+esc(l.name)+'</strong><p style="margin:4px 0 0">'+esc(l.phone||'Sem telefone')+'</p></div><div style="flex:1 1 110px"><span class="pill">'+esc(crmStage(l))+'</span></div><div style="flex:1 1 130px"><small>Última interação</small><p style="margin:4px 0 0">'+esc(l.crmLastInteraction?crmDate(l.crmLastInteraction):'Sem registro')+'</p></div><button class="ghost" data-action="crm-open" data-id="'+esc(l.id)+'">Ações →</button></article>').join('')+'</div>':'<div class="card empty">Nenhum contato registrado.</div>')}
 function crmNext(l,campaigns){
  const stage=crmStage(l), today=new Date();today.setHours(0,0,0,0);
  if(stage==='Venda concluída')return 'Venda concluída. Registre o pós-venda quando necessário.';
@@ -246,14 +246,21 @@ function crmAlerts(now=Date.now()){
   for(const [hours,label] of [[24,'Retorno em 24 horas'],[1,'Retorno em 1 hora']]){
    const at=due-hours*3600000;if(now<at)continue;
    const id=JSON.stringify([l.id,l.crmFollowup,l.crmFollowupTime,hours]);
-   out.push({id,l,due,at,label:now>=due?'Retorno pendente · aviso de '+hours+' h':label,read:!!seen[id]});
+   out.push({id,l,due,at,label:now>=due?'Retorno pendente · aviso de '+hours+' h':now-at<60000?label:'Lembrete de '+hours+' h',read:!!seen[id]});
   }
  }
  return out.sort((a,b)=>b.at-a.at);
 }
+let crmKnownUnread=new Set();
 function updateCrmAlerts(){
  const root=$('#crmNotifications');if(!root)return;
- const alerts=crmAlerts(),unread=alerts.filter(a=>!a.read).length;
+ const alerts=crmAlerts(),unreadAlerts=alerts.filter(a=>!a.read),unread=unreadAlerts.length;
+ const bell=root.querySelector('.crm-bell');
+ const fresh=unreadAlerts.some(a=>!crmKnownUnread.has(a.id));
+ crmKnownUnread=new Set(unreadAlerts.map(a=>a.id));
+ bell.classList.toggle('has-unread',unread>0);
+ if(fresh){bell.classList.remove('crm-ring');void bell.offsetWidth;bell.classList.add('crm-ring');}
+ if(!unread)bell.classList.remove('crm-ring');
  const count=root.querySelector('.crm-alert-count');count.textContent=unread>99?'99+':String(unread);count.hidden=!unread;
  root.querySelector('.crm-bell').setAttribute('aria-label','Notificações'+(unread?', '+unread+' não lidas':''));
  const panel=$('#crmAlertPanel');if(panel.hidden)return;
@@ -262,13 +269,14 @@ function updateCrmAlerts(){
  panel.querySelector('[data-crm-read-all]').hidden=!unread;
 }
 function initCrmAlerts(){
- const style=document.createElement('style');style.textContent='.crm-notifications{position:relative;margin-left:auto;flex:0 0 auto}.crm-bell{position:relative;width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:8px}.crm-bell svg{width:21px;height:21px}.crm-alert-count{position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;padding:2px 4px;background:var(--accent);color:#071715;border-radius:12px;font-size:10px;line-height:14px;text-align:center}.crm-alert-panel{position:absolute;right:0;top:calc(100% + 10px);width:min(340px,90vw);max-height:65vh;overflow:auto;background:#17181a;border:1px solid var(--line);border-radius:8px;padding:14px;box-shadow:0 12px 40px #0008;z-index:50}.crm-alert-panel[hidden],.crm-alert-count[hidden],.crm-alert-panel [hidden]{display:none!important}.crm-alert-list{display:grid;gap:7px;margin-top:10px}.crm-alert-item{display:grid;gap:5px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;background:#101112;color:var(--text);border:1px solid var(--line);padding:12px}.crm-alert-item.unread{border-left:3px solid var(--accent)}.crm-alert-item span,.crm-alert-item small{font-size:12px;color:var(--muted)}.crm-alert-item:hover{background:#172827;color:var(--text)}@media(max-width:760px){.crm-notifications{position:absolute;top:5px;right:3%}.crm-bell{width:36px;height:36px}}';
+ const style=document.createElement('style');style.textContent='.crm-notifications{position:relative;margin-left:auto;flex:0 0 auto}.crm-bell{position:relative;width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:8px}.crm-bell svg{width:21px;height:21px;transform-origin:50% 12%;display:block}.crm-bell.has-unread svg{color:var(--accent)}.crm-bell.crm-ring svg{animation:crmBellRing .9s ease-in-out 3}@keyframes crmBellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(15deg)}30%{transform:rotate(-15deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-8deg)}75%{transform:rotate(0)}}@media(prefers-reduced-motion:reduce){.crm-bell.crm-ring svg{animation:none}}.crm-alert-count{position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;padding:2px 4px;background:var(--accent);color:#071715;border-radius:12px;font-size:10px;line-height:14px;text-align:center}.crm-alert-panel{position:absolute;right:0;top:calc(100% + 10px);width:min(340px,90vw);max-height:65vh;overflow:auto;background:#17181a;border:1px solid var(--line);border-radius:8px;padding:14px;box-shadow:0 12px 40px #0008;z-index:50}.crm-alert-panel[hidden],.crm-alert-count[hidden],.crm-alert-panel [hidden]{display:none!important}.crm-alert-list{display:grid;gap:7px;margin-top:10px}.crm-alert-item{display:grid;gap:5px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;background:#101112;color:var(--text);border:1px solid var(--line);padding:12px}.crm-alert-item.unread{border-left:3px solid var(--accent)}.crm-alert-item span,.crm-alert-item small{font-size:12px;color:var(--muted)}.crm-alert-item:hover{background:#172827;color:var(--text)}@media(max-width:760px){.crm-notifications{position:absolute;top:5px;right:3%;z-index:11}.crm-bell{width:36px;height:36px}.crm-alert-panel{width:min(340px,90vw)}}';
  document.head.append(style);
  const root=document.createElement('div');root.className='crm-notifications';root.id='crmNotifications';
  root.innerHTML='<button type="button" class="ghost crm-bell" aria-label="Notificações" aria-expanded="false" aria-controls="crmAlertPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="crm-alert-count" hidden></span></button><section class="crm-alert-panel" id="crmAlertPanel" aria-label="Notificações" hidden><div class="row spread"><strong>Notificações</strong><button type="button" class="ghost" data-crm-read-all>Marcar lidas</button></div><div class="crm-alert-list"></div></section>';
  $('.sidebar').append(root);
  const bell=root.querySelector('.crm-bell'),panel=$('#crmAlertPanel');
- const toggle=open=>{panel.hidden=!open;bell.setAttribute('aria-expanded',String(open));if(open)updateCrmAlerts()};
+ bell.addEventListener('animationend',e=>{if(e.animationName==='crmBellRing')bell.classList.remove('crm-ring')});
+ const toggle=open=>{panel.hidden=!open;bell.setAttribute('aria-expanded',String(open));if(open){bell.classList.remove('crm-ring');updateCrmAlerts()}};
  bell.addEventListener('click',()=>toggle(panel.hidden));
  document.addEventListener('click',e=>{
   const focus=e.target.closest('[data-crm-focus]');if(focus){const field=focus.dataset.crmFocus==='note'?$('#crmNote textarea'):$('#crmPlan input[name="followup"]');if(field){field.scrollIntoView({block:'center',behavior:'smooth'});field.focus()}return}
