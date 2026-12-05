@@ -95,17 +95,29 @@ function crmNext(l,campaigns){
  if(l.crmFollowup&&new Date(l.crmFollowup+'T'+(l.crmFollowupTime||'00:00'))<=new Date())return 'Retorno previsto para hoje ou em atraso. Revise a última interação.';
  if(stage==='Proposta enviada')return 'Acompanhe a decisão sobre a proposta e registre a resposta.';
  if(stage==='Em negociação')return 'Revise as condições negociadas e registre a próxima etapa.';
- if(!campaigns.length)return 'Vincule uma campanha se quiser preparar uma negociação com uma oferta.';
  if(!l.crmLastInteraction)return 'Inicie o atendimento autorizado e registre o primeiro contato.';
+ if(!l.crmFollowup)return 'Defina a data e o horário do próximo retorno.';
+ if(!campaigns.length)return 'Vincule uma campanha se quiser preparar uma negociação com uma oferta.';
  return 'Revise a última interação e defina a próxima ação.';
+}
+function crmSuggestedMessage(l,campaigns){
+ if(!consent(l)||['Venda concluída','Perdido'].includes(crmStage(l)))return '';
+ const name=String(l.name||'').trim(), greeting=name?'Olá, equipe '+name+'!':'Olá!';
+ const stage=crmStage(l), note=crmHistory(l).slice().reverse().find(h=>!/^Acompanhamento atualizado:|^Vinculado à campanha:/.test(h.message||''));
+ const offer=campaigns.length?campaignOffer(campaigns[0])?.name:'';
+ if(stage==='Proposta enviada')return greeting+' Gostaria de saber se conseguiram avaliar nossa proposta'+(offer?' de '+offer:'')+'. Ficou alguma dúvida que eu possa esclarecer?';
+ if(stage==='Em negociação'||note)return greeting+' Podemos retomar nossa conversa'+(offer?' sobre '+offer:'')+'? Gostaria de entender o que falta para avançarmos.';
+ return greeting+' Podemos conversar'+(offer?' sobre '+offer:' para entender como podemos ajudar')+'?';
 }
 function crmDetail(l){
  const campaigns=state.campaigns.filter(c=>(c.leadIds||[]).includes(l.id)), available=state.campaigns.filter(c=>!(c.leadIds||[]).includes(l.id)), history=crmHistory(l), lastNote=history.slice().reverse().find(h=>!/^Acompanhamento atualizado:|^Vinculado à campanha:/.test(h.message||'')), permission=consent(l)?'Autorizado':l.consent==='no'?'Revogado':'Pendente';
- const wa=confirmedWA(l)[0];
+ const wa=confirmedWA(l)[0], draft=crmSuggestedMessage(l,campaigns);
  const waAction=wa&&l.consent!=='no'?'<a class="button" href="https://wa.me/'+esc(wa)+'" target="_blank" rel="noopener noreferrer">Chamar no WhatsApp ↗</a>':'';
  return head('MEUS CONTATOS / FICHA',esc(l.name),esc([l.niche,l.city].filter(Boolean).join(' · ')||'Acompanhamento comercial'),'<div class="row" style="flex-wrap:wrap"><button class="ghost" data-action="crm-back">← Voltar</button><button class="ghost" data-action="lead" data-id="'+esc(l.id)+'">Editar contato</button></div>')+
- '<section class="card stack" style="margin-bottom:16px"><div class="row spread" style="flex-wrap:wrap"><div><span class="pill">'+esc(crmStage(l))+'</span><p style="margin:8px 0 0">'+esc(l.phone||'Sem telefone')+'</p><small>Autorização: '+permission+'</small></div>'+(waAction?'<div class="row" style="flex-wrap:wrap">'+waAction+'</div>':'')+'</div>'+
- '<div class="grid two"><div><small>Última interação</small><p>'+esc(l.crmLastInteraction?crmDate(l.crmLastInteraction):'Nenhuma interação registrada')+'</p><button type="button" class="ghost" data-crm-focus="note">Registrar interação</button></div><div><small>Próximo retorno</small><p>'+esc(crmReturn(l))+'</p><button type="button" class="ghost" data-crm-focus="followup">'+(l.crmFollowup?'Reagendar retorno':'Agendar retorno')+'</button></div></div><div style="border-top:1px solid var(--line);padding-top:12px"><small>PRÓXIMA AÇÃO SUGERIDA</small><p style="margin:6px 0">'+esc(crmNext(l,campaigns))+'</p><small>Orientação por regras, baseada nos dados registrados.</small></div>'+(lastNote?'<div style="overflow-wrap:anywhere"><small>Último resumo registrado</small><p style="white-space:pre-wrap">'+esc(lastNote.message)+'</p></div>':'')+'</section>'+
+ '<section class="card stack crm-decision" style="margin-bottom:16px"><div style="border-left:3px solid var(--accent);padding-left:14px"><small>PRÓXIMA AÇÃO SUGERIDA</small><h2 style="margin:6px 0;font-size:20px">'+esc(crmNext(l,campaigns))+'</h2><small>Orientação por regras, com base nos registros.</small></div>'+
+ '<div class="row spread" style="flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px"><div><span class="pill">'+esc(crmStage(l))+'</span><p style="margin:8px 0 0">'+esc(l.phone||'Sem telefone')+'</p><small>Autorização: '+permission+'</small></div>'+(waAction?'<div class="row" style="flex-wrap:wrap">'+waAction+'</div>':'')+'</div>'+
+ '<div class="grid two"><div><small>Última interação</small><p>'+esc(l.crmLastInteraction?crmDate(l.crmLastInteraction):'Ainda não registrada')+'</p>'+(lastNote?'<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(lastNote.message)+'</p>':'')+'<button type="button" class="ghost" data-crm-focus="note">Registrar interação</button></div><div><small>Próximo retorno</small><p>'+esc(crmReturn(l))+'</p><button type="button" class="ghost" data-crm-focus="followup">'+(l.crmFollowup?'Reagendar retorno':'Agendar retorno')+'</button></div></div>'+
+ (draft?'<details style="border-top:1px solid var(--line);padding-top:12px"><summary style="cursor:pointer">Sugestão de mensagem</summary><p style="margin-top:10px">Rascunho baseado na etapa comercial e nos registros. Revise antes de enviar.</p><textarea id="crmDraft" rows="3" style="width:100%;resize:vertical">'+esc(draft)+'</textarea><div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="ghost" data-crm-copy>Copiar mensagem</button></div></details>':'')+'</section>'+
  '<div class="grid two"><section class="card stack"><h2>Acompanhamento</h2><form id="crmPlan" class="stack"><label>Status comercial<select name="stage">'+crmStages.map(v=>opt(v,v,crmStage(l))).join('')+'</select></label>'+field('followup','Data do retorno',l.crmFollowup||'','date')+field('followupTime','Horário do retorno',l.crmFollowupTime||'','time')+'<button>Salvar acompanhamento</button><small>Alertas no sino 24 horas e 1 hora antes, no horário deste dispositivo.</small></form><form id="crmNote" class="stack">'+area('note','Registrar interesse, objeção ou resultado','')+'<button class="ghost">Registrar interação</button></form></section>'+
  '<section class="card stack"><h2>Campanhas</h2>'+(campaigns.length?campaigns.map(c=>'<div class="row spread" style="flex-wrap:wrap"><strong>'+esc(c.name)+'</strong><button class="ghost" data-action="crm-sim" data-id="'+esc(c.id)+'">Simular negociação</button></div>').join(''):'<small>Nenhuma campanha vinculada.</small>')+(!state.campaigns.length?'<a class="button" href="#campaigns">Criar campanha ↗</a>':available.length?'<form id="crmCampaign" class="stack"><label>Vincular campanha<select name="campaign" required>'+opt('','Selecione uma campanha','')+available.map(c=>opt(c.id,c.name,'')).join('')+'</select></label><button '+(!consent(l)?'disabled':'')+'>Vincular contato</button></form>':'')+(!consent(l)&&available.length?'<small>Registre a autorização real antes de vincular o contato.</small>':'')+'<small>Campanhas e simulações locais; sem envio automático ou IA conectada.</small></section></div>'+
  '<section class="card stack" style="margin-top:16px"><h2>Histórico</h2>'+(history.length?history.slice().reverse().map(h=>'<div style="border-bottom:1px solid var(--line);padding-bottom:10px;overflow-wrap:anywhere"><small>'+esc(crmDate(h.at))+'</small><p style="white-space:pre-wrap">'+esc(h.message)+'</p></div>').join(''):'<small>Nenhuma interação registrada.</small>')+'</section>';
@@ -234,7 +246,7 @@ function crmAlerts(now=Date.now()){
   for(const [hours,label] of [[24,'Retorno em 24 horas'],[1,'Retorno em 1 hora']]){
    const at=due-hours*3600000;if(now<at)continue;
    const id=JSON.stringify([l.id,l.crmFollowup,l.crmFollowupTime,hours]);
-   out.push({id,l,due,at,label:now>=due?'Retorno pendente':label,read:!!seen[id]});
+   out.push({id,l,due,at,label:now>=due?'Retorno pendente · aviso de '+hours+' h':label,read:!!seen[id]});
   }
  }
  return out.sort((a,b)=>b.at-a.at);
@@ -260,6 +272,7 @@ function initCrmAlerts(){
  bell.addEventListener('click',()=>toggle(panel.hidden));
  document.addEventListener('click',e=>{
   const focus=e.target.closest('[data-crm-focus]');if(focus){const field=focus.dataset.crmFocus==='note'?$('#crmNote textarea'):$('#crmPlan input[name="followup"]');if(field){field.scrollIntoView({block:'center',behavior:'smooth'});field.focus()}return}
+  const copy=e.target.closest('[data-crm-copy]');if(copy){const field=$('#crmDraft');if(!field)return;const fallback=()=>{field.focus();field.select();notify('Mensagem selecionada. Copie pelo dispositivo.');};if(navigator.clipboard?.writeText)navigator.clipboard.writeText(field.value).then(()=>notify('Mensagem copiada')).catch(fallback);else fallback();return}
   if(!root.contains(e.target)){toggle(false);return}
   const item=e.target.closest('[data-crm-alert]'),all=e.target.closest('[data-crm-read-all]');if(!item&&!all)return;
   const alerts=crmAlerts(),chosen=item?alerts.find(a=>a.id===item.dataset.crmAlert):null;
