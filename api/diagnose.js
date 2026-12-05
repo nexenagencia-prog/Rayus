@@ -38,7 +38,8 @@ async function rssNews(name){
 }
 
 const cache=new Map();let lastCall=0;
-module.exports=async function(req,res){
+module.exports=async(req,res)=>{
+ if(!await require('../lib/rayus-auth').requireUser(req,res))return;
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='GET')return res.status(405).json({error:'Método não permitido.'});
  const clean=v=>String(v||'').normalize('NFC').replace(/[^\p{L}\p{N} .&'-]/gu,' ').trim().replace(/\s+/g,' ');
