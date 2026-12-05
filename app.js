@@ -252,8 +252,22 @@ function crmAlerts(now=Date.now()){
  return out.sort((a,b)=>b.at-a.at);
 }
 let crmKnownUnread=new Set();
+function crmCountdown(now=Date.now()){
+ const next=crmAlerts(now).filter(a=>a.due>now&&a.due-now<=3600000).sort((a,b)=>a.due-b.due)[0];
+ if(!next)return null;
+ const seconds=Math.ceil((next.due-now)/1000);
+ return {next,text:String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')};
+}
+function updateCrmCountdown(){
+ const el=$('#crmCountdown');if(!el)return;
+ const info=crmCountdown();el.hidden=!info;
+ if(!info){el.textContent='';el.removeAttribute('title');el.removeAttribute('aria-label');return}
+ if(el.textContent!==info.text)el.textContent=info.text;
+ const label='Próximo retorno: '+info.next.l.name+' · '+crmReturn(info.next.l);
+ el.title=label;el.setAttribute('aria-label',label);
+}
 function updateCrmAlerts(){
- const root=$('#crmNotifications');if(!root)return;
+ const root=$('#crmNotifications');if(!root)return;updateCrmCountdown();
  const alerts=crmAlerts(),unreadAlerts=alerts.filter(a=>!a.read),unread=unreadAlerts.length;
  const bell=root.querySelector('.crm-bell');
  const fresh=unreadAlerts.some(a=>!crmKnownUnread.has(a.id));
@@ -269,10 +283,10 @@ function updateCrmAlerts(){
  panel.querySelector('[data-crm-read-all]').hidden=!unread;
 }
 function initCrmAlerts(){
- const style=document.createElement('style');style.textContent='.crm-notifications{position:relative;margin-left:auto;flex:0 0 auto}.crm-bell{position:relative;width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:8px}.crm-bell svg{width:21px;height:21px;transform-origin:50% 12%;display:block}.crm-bell.has-unread svg{color:var(--accent)}.crm-bell.crm-ring svg{animation:crmBellRing .9s ease-in-out 3}@keyframes crmBellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(15deg)}30%{transform:rotate(-15deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-8deg)}75%{transform:rotate(0)}}@media(prefers-reduced-motion:reduce){.crm-bell.crm-ring svg{animation:none}}.crm-alert-count{position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;padding:2px 4px;background:var(--accent);color:#071715;border-radius:12px;font-size:10px;line-height:14px;text-align:center}.crm-alert-panel{position:absolute;right:0;top:calc(100% + 10px);width:min(340px,90vw);max-height:65vh;overflow:auto;background:#17181a;border:1px solid var(--line);border-radius:8px;padding:14px;box-shadow:0 12px 40px #0008;z-index:50}.crm-alert-panel[hidden],.crm-alert-count[hidden],.crm-alert-panel [hidden]{display:none!important}.crm-alert-list{display:grid;gap:7px;margin-top:10px}.crm-alert-item{display:grid;gap:5px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;background:#101112;color:var(--text);border:1px solid var(--line);padding:12px}.crm-alert-item.unread{border-left:3px solid var(--accent)}.crm-alert-item span,.crm-alert-item small{font-size:12px;color:var(--muted)}.crm-alert-item:hover{background:#172827;color:var(--text)}@media(max-width:760px){.crm-notifications{position:absolute;top:5px;right:3%;z-index:11}.crm-bell{width:36px;height:36px}.crm-alert-panel{width:min(340px,90vw)}}';
+ const style=document.createElement('style');style.textContent='.crm-notifications{position:relative;margin-left:auto;flex:0 0 auto;display:flex;align-items:center;gap:8px}.crm-countdown{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent);white-space:nowrap;min-width:38px;text-align:center}.crm-countdown[hidden]{display:none!important}.crm-bell{position:relative;width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:8px}.crm-bell svg{width:21px;height:21px;transform-origin:50% 12%;display:block}.crm-bell.has-unread svg{color:var(--accent)}.crm-bell.crm-ring svg{animation:crmBellRing .9s ease-in-out 3}@keyframes crmBellRing{0%,100%{transform:rotate(0)}15%{transform:rotate(15deg)}30%{transform:rotate(-15deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-8deg)}75%{transform:rotate(0)}}@media(prefers-reduced-motion:reduce){.crm-bell.crm-ring svg{animation:none}}.crm-alert-count{position:absolute;right:-4px;top:-4px;min-width:18px;height:18px;padding:2px 4px;background:var(--accent);color:#071715;border-radius:12px;font-size:10px;line-height:14px;text-align:center}.crm-alert-panel{position:absolute;right:0;top:calc(100% + 10px);width:min(340px,90vw);max-height:65vh;overflow:auto;background:#17181a;border:1px solid var(--line);border-radius:8px;padding:14px;box-shadow:0 12px 40px #0008;z-index:50}.crm-alert-panel[hidden],.crm-alert-count[hidden],.crm-alert-panel [hidden]{display:none!important}.crm-alert-list{display:grid;gap:7px;margin-top:10px}.crm-alert-item{display:grid;gap:5px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;background:#101112;color:var(--text);border:1px solid var(--line);padding:12px}.crm-alert-item.unread{border-left:3px solid var(--accent)}.crm-alert-item span,.crm-alert-item small{font-size:12px;color:var(--muted)}.crm-alert-item:hover{background:#172827;color:var(--text)}@media(max-width:760px){.crm-notifications{position:absolute;top:5px;right:3%;z-index:11}.crm-bell{width:36px;height:36px}.crm-alert-panel{width:min(340px,90vw)}}';
  document.head.append(style);
  const root=document.createElement('div');root.className='crm-notifications';root.id='crmNotifications';
- root.innerHTML='<button type="button" class="ghost crm-bell" aria-label="Notificações" aria-expanded="false" aria-controls="crmAlertPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="crm-alert-count" hidden></span></button><section class="crm-alert-panel" id="crmAlertPanel" aria-label="Notificações" hidden><div class="row spread"><strong>Notificações</strong><button type="button" class="ghost" data-crm-read-all>Marcar lidas</button></div><div class="crm-alert-list"></div></section>';
+ root.innerHTML='<span class="crm-countdown" id="crmCountdown" role="timer" hidden></span><button type="button" class="ghost crm-bell" aria-label="Notificações" aria-expanded="false" aria-controls="crmAlertPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="crm-alert-count" hidden></span></button><section class="crm-alert-panel" id="crmAlertPanel" aria-label="Notificações" hidden><div class="row spread"><strong>Notificações</strong><button type="button" class="ghost" data-crm-read-all>Marcar lidas</button></div><div class="crm-alert-list"></div></section>';
  $('.sidebar').append(root);
  const bell=root.querySelector('.crm-bell'),panel=$('#crmAlertPanel');
  bell.addEventListener('animationend',e=>{if(e.animationName==='crmBellRing')bell.classList.remove('crm-ring')});
@@ -289,6 +303,6 @@ function initCrmAlerts(){
   if(chosen){toggle(false);crmSelected=chosen.l.id;if(location.hash!=='#leads')location.hash='#leads';render()}updateCrmAlerts();
  });
  document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
- window.addEventListener('focus',updateCrmAlerts);document.addEventListener('visibilitychange',updateCrmAlerts);setInterval(updateCrmAlerts,15000);updateCrmAlerts();
+ window.addEventListener('focus',updateCrmAlerts);document.addEventListener('visibilitychange',updateCrmAlerts);setInterval(updateCrmAlerts,15000);setInterval(updateCrmCountdown,1000);updateCrmAlerts();
 }
 $('#menu').addEventListener('click',()=>$('.sidebar').classList.toggle('open'));window.addEventListener('hashchange',render);initCrmAlerts();render();checkSource();
