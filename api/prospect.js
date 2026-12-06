@@ -166,7 +166,7 @@ module.exports=async(req,res)=>{
   return res.status(200).json({...body,error:undefined,results:merged,total:mapRows.length?null:body.total??null,cursor:code===200?body.cursor:null,classificationNote:[mapNote,body.classificationNote].filter(Boolean).join(' '),warning:code!==200?'A fonte CNPJ não respondeu; exibindo os registros comerciais disponíveis.':body.warning});
  }
  const radius=Number(req.query.radius),city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim(),rawCursor=String(req.query.cursor||'');
- if(![5,10,20,50,100,150,200].includes(radius)||!city||!niche||city.length>100||niche.length>100||rawCursor.length>2000)return res.status(400).json({error:'Informe segmento, cidade e raio válidos.'});
+ if(![5,10,20,50,100,150,200,400,500].includes(radius)||!city||!niche||city.length>100||niche.length>100||rawCursor.length>2000)return res.status(400).json({error:'Informe segmento, cidade e raio válidos.'});
  try{
   const all=await geographicCities();const parts=city.split(/[,/]|\s+-\s+/).map(norm).filter(Boolean);
   const matches=all.filter(x=>String(x.codigo_ibge)===city||(norm(x.nome)===parts[0]&&(!parts[1]||norm(ufCodes[x.codigo_uf])===parts[1])));
@@ -205,7 +205,7 @@ module.exports=async(req,res)=>{
     if(status!==200){
      sourceStatus.registry={error:true,status};
      notes.push('Fonte empresarial: '+String(body.error||'consulta indisponível'));
-     if(status===429||status===503||status===502){pos.town=null;pos.provider='';return;}
+     if(status===429||status===503||status===502){pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';return;}
      pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';return;
     }
     const rows=Array.isArray(body.results)?body.results:[];
@@ -214,7 +214,7 @@ module.exports=async(req,res)=>{
     if(body.classificationNote)notes.push(body.classificationNote);
     if(body.cursor&&body.cursor!==pos.provider){pos.provider=String(body.cursor);}
     else{pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';}
-   }catch{sourceStatus.registry={error:true};pos.town=null;pos.provider='';notes.push('Fonte empresarial temporariamente indisponível.');}
+   }catch{sourceStatus.registry={error:true};pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';notes.push('Fonte empresarial temporariamente indisponível.');}
   };
   await Promise.all([collect('osm',osmIndex.search),collect('reviewed',osmIndex.reviewedSearch),collect('places',osmIndex.openPlacesSearch),registry()]);
   const merged=new Map();
