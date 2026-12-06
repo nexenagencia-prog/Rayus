@@ -125,9 +125,9 @@ module.exports=async(req,res)=>{
     const matches=all.filter(x=>String(x.codigo_ibge)===city||(norm(x.nome)===parts[0]&&(!parts[1]||norm(ufCodes[x.codigo_uf])===parts[1])));
     if(matches.length!==1)return;
     const origin=matches[0],uf=ufCodes[origin.codigo_uf];
-    const page=await osmIndex.search(req,origin,50,0,50);
-    mapRows=page.results.filter(x=>norm(x.city)===norm(origin.nome)&&norm(x.uf)===norm(uf)).map(x=>{const {distanceKm,...rest}=x;return rest});
-    mapNote=mapRows.length?'Índice OSM: '+mapRows.length+' estabelecimento(s) do município; cobertura parcial.':'Índice OSM sem registros correspondentes no município.';
+    const pages=await Promise.allSettled([osmIndex.search(req,origin,50,0,50),osmIndex.reviewedSearch(req,origin,50,0,50)]);
+    mapRows=pages.flatMap(p=>p.status==='fulfilled'?p.value.results:[]).filter(x=>norm(x.city)===norm(origin.nome)&&norm(x.uf)===norm(uf)).map(x=>{const {distanceKm,...rest}=x;return rest});
+    mapNote=mapRows.length?'Índices comerciais: '+mapRows.length+' estabelecimento(s) do município; cobertura parcial.':'Índice OSM sem registros correspondentes no município.';
    }catch{mapNote='Índice OSM indisponível nesta consulta.';}
   })();
   let code=200,body={};const capture={setHeader(){},status(n){code=n;return this},json(b){body=b;return b}};
@@ -153,6 +153,20 @@ module.exports=async(req,res)=>{
   if(matches.length!==1)return res.status(400).json({error:matches.length?'Município ambíguo: informe cidade, UF.':'Município não encontrado. Informe cidade, UF.'});
   const origin=matches[0], nearby=all.map(x=>({...x,distanceKm:distance(origin,x)})).filter(x=>x.distanceKm<=radius).sort((a,b)=>a.distanceKm-b.distanceKm||a.codigo_ibge-b.codigo_ibge);
   let osmOffset=0,osmPhase=!rawCursor,osmNote='';
+  let reviewedCursor=null; if(rawCursor){try{reviewedCursor=JSON.parse(rawCursor)}catch{}}
+  if(!rawCursor||reviewedCursor?.phase==='reviewed'){
+   let reviewedOffset=0;
+   if(rawCursor){if(reviewedCursor.origin!==origin.codigo_ibge||reviewedCursor.radius!==radius||reviewedCursor.niche!==niche||!Number.isInteger(reviewedCursor.offset)||reviewedCursor.offset<0||reviewedCursor.offset>10000)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});reviewedOffset=reviewedCursor.offset;}
+   try{
+    const limit=Math.min(50,Math.max(1,Number(req.query.limit)||10));
+    const page=await osmIndex.reviewedSearch(req,origin,radius,reviewedOffset,limit);
+    if(page.results.length){
+     const cursor=JSON.stringify(page.more?{phase:'reviewed',origin:origin.codigo_ibge,radius,niche,offset:reviewedOffset+limit}:{phase:'osm',origin:origin.codigo_ibge,radius,niche,osmOffset:0});
+     return res.status(200).json({results:page.results,cursor,total:null,scope:'raio_comercial',radius,municipalities:nearby.length,classificationNote:'Contatos comerciais com fonte registrada e revisão recente. Divulgação não confirma atividade atual da conta.'});
+    }
+   }catch{osmNote='Índice comercial temporariamente indisponível.';}
+   osmPhase=true;
+  }
   if(rawCursor){let p;try{p=JSON.parse(rawCursor)}catch{}if(p?.phase==='osm'){if(p.origin!==origin.codigo_ibge||p.radius!==radius||p.niche!==niche||!Number.isInteger(p.osmOffset)||p.osmOffset<0||p.osmOffset>10000)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});osmPhase=true;osmOffset=p.osmOffset;}}
   if(osmPhase){
    try{
