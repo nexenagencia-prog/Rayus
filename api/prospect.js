@@ -65,10 +65,27 @@ async function directorySearch(req,limit){
  return {id:'directory:'+String(x.id).slice(0,180),cnpj:cnpj.length===14?cnpj:'',name:String(x.name),legalName:'',activity:String(x.activity||''),city:String(x.city||''),uf:String(x.uf||''),address:String(x.address||''),phone:contactNumbers([x.phone,...(Array.isArray(x.phones)?x.phones:[])]).join(' / '),phones:contactNumbers([x.phone,...(Array.isArray(x.phones)?x.phones:[])]),whatsappNumbers:contactNumbers(Array.isArray(x.whatsappNumbers)?x.whatsappNumbers:[]),email:registeredEmail(x.email),status:'Não verificado',source:'Diretório profissional / comercial público',website:publicWebsite(x.website),whatsapp:'não verificado'};
  });
 }
+async function openRegistrySearch(req,limit){
+ const auth=require('../lib/rayus-auth'),token=auth.cookie(req,auth.cookieName);
+ if(!token)return null;
+ const niche=String(req.query.niche||'').trim(),city=String(req.query.city||'').trim(),cursor=String(req.query.cursor||'');
+ if(cursor&&!cursor.startsWith('rfb:'))return null;
+ if(cursor&&!/^rfb:\d{14}$/.test(cursor))throw Error('Cursor de cadastro inválido');
+ const all=await geographicCities(),parts=city.split(/[,/]|\s+-\s+/).map(norm).filter(Boolean);
+ const matches=all.filter(x=>String(x.codigo_ibge)===city||(norm(x.nome)===parts[0]&&(!parts[1]||norm(ufCodes[x.codigo_uf])===parts[1])));
+ if(matches.length!==1)return null;
+ const town=matches[0],cnae=resolveAlias(niche)||'';
+ const r=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rpc/rayus_cnpj_search',{method:'POST',headers:{apikey:process.env.RAYUS_AUTH_PUBLIC_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({p_city:clean(town.nome),p_uf:ufCodes[town.codigo_uf],p_term:clean(niche),p_cnae:cnae,p_after:cursor.slice(4),p_limit:limit+1}),signal:AbortSignal.timeout(7000),cache:'no-store'});
+ if(!r.ok)throw Error('Índice de CNPJ indisponível');
+ const rows=await r.json();if(!Array.isArray(rows))throw Error('Resposta de cadastro inválida');
+ if(!rows.length&&!cursor)return null;
+ const page=rows.slice(0,limit);
+ return {results:page.map(x=>({cnpj:x.cnpj,name:x.name,legalName:'',activity:'CNAE '+x.cnae,city:x.city,uf:x.uf,address:x.address,phone:contactNumbers(x.phone).join(' / '),phones:contactNumbers(x.phone),email:registeredEmail(x.email),status:'Ativa no cadastro importado',source:'Dados abertos da Receita Federal',sourceChecked:x.dataset_month,website:'não verificado',whatsapp:'não verificado'})),total:null,cursor:rows.length>limit?'rfb:'+page[page.length-1].cnpj:null,datasetMonth:page[0]?.dataset_month||null,scope:'municipio',classificationNote:'Índice próprio de CNPJ com cobertura parcial; contatos cadastrais não confirmam WhatsApp ativo.'};
+}
 function key(x){return x.cnpj?String(x.cnpj).replace(/\D/g,''):x.id;}
 const unifiedSearch=async(req,res)=>{
  if(req.method!=='GET')return companySearch(req,res);
- if(req.query.status==='1')return res.status(200).json({configured:true,provider:'unified',scope:'raio_municipal',pageLimit:10,directoryConfigured:!!process.env.PROSPECT_DIRECTORY_URL,pilotIndex:false,osmIndexPrepared:true,liveDirectoryConfigured:!!process.env.PROSPECT_DIRECTORY_URL});
+ if(req.query.status==='1')return res.status(200).json({configured:true,provider:'unified',scope:'raio_municipal',pageLimit:10,directoryConfigured:!!process.env.PROSPECT_DIRECTORY_URL,pilotIndex:false,osmIndexPrepared:true,openRegistryPrepared:true,liveDirectoryConfigured:!!process.env.PROSPECT_DIRECTORY_URL});
  const niche=String(req.query.niche||'').trim(),city=String(req.query.city||'').trim(),cursor=String(req.query.cursor||'');
  if(!niche||!city||niche.length>100||city.length>100||cursor.length>2000||req.query.noSite==='yes')return companySearch(req,res);
  let code=200,body={};const capture={setHeader(){},status(n){code=n;return this},json(b){body=b;return b}};
@@ -76,7 +93,8 @@ const unifiedSearch=async(req,res)=>{
  let directory=null,failed=false;
  const pilot=[]; // Do not return unverified pilot fixtures as commercial listings.
  if(!cursor)try{directory=await directorySearch(req,limit)}catch{failed=true}
- await companySearch(req,capture);
+ let local=null;try{local=await openRegistrySearch(req,limit)}catch{failed=true;if(cursor.startsWith('rfb:'))return res.status(502).json({error:'Não foi possível continuar a consulta ao índice de CNPJ.'});}
+ if(local){body=local;code=200;}else await companySearch(req,capture);
  if(code!==200&&!directory?.length&&!pilot.length){return res.status(code).json({...body,warning:failed?'Fonte complementar indisponível.':undefined});}
  const first=[...pilot,...(directory||[])],byKey=new Map(),results=[];
  for(const x of [...first,...(body.results||[])]){const k=key(x);if(!k)continue;if(byKey.has(k)){const a=results[byKey.get(k)];const phones=contactNumbers([a.phone,x.phone,...(a.phones||[]),...(x.phones||[])]);results[byKey.get(k)]={...x,...a,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(a.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:a.email||x.email,website:publicWebsite(a.website)!=='não verificado'?a.website:x.website,status:x.status||a.status};continue}byKey.set(k,results.length);results.push(x);}
@@ -150,7 +168,7 @@ module.exports=async(req,res)=>{
   let offset=0,providerCursor='';
   if(rawCursor&&!osmPhase){let parsed;try{parsed=JSON.parse(rawCursor)}catch{}if(!parsed||parsed.origin!==origin.codigo_ibge||parsed.radius!==radius||parsed.niche!==niche||!Number.isInteger(parsed.offset)||parsed.offset<0||parsed.offset>=nearby.length||typeof parsed.cursor!=='string'||parsed.cursor.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});offset=parsed.offset;providerCursor=parsed.cursor;}
   const town=nearby[offset];let status=200,body={};const capture={setHeader(){},status(n){status=n;return this},json(b){body=b;return b}};
-  await unifiedSearch({method:'GET',query:{...req.query,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor}},capture);
+  await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor}},capture);
   if(status!==200)return res.status(status).json(body);
   const next=body.cursor?offset:offset+1;
   const cursor=next<nearby.length?JSON.stringify({origin:origin.codigo_ibge,radius,niche,offset:next,cursor:body.cursor||''}):null;
