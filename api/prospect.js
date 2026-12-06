@@ -6,6 +6,26 @@ const clean=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 function resolveAlias(niche){const t=clean(niche).replace(/\b(?:film\s*maker|filme\s*maker|video\s*maker|video\s*grafo|film\s*making)\b/g,'filmmaker');const compact=t.replace(/ /g,'');if(/^[0-9]{7}$/.test(compact))return compact;const direct=Object.entries(aliases).find(([k])=>clean(k)===t);if(direct)return direct[1];if(/\b(cirurgiao plastico|cirurgioes plasticos|cirurgia plastica|abdominoplastia)\b/.test(t))return '8630503';if(/\b(ortoped\w*|traumatolog\w*|cardiolog\w*|dermatolog\w*|neurolog\w*|ginecolog\w*|pediatr\w*|urolog\w*|psiquiatr\w*|oftalmolog\w*|endocrinolog\w*|medic\w*)\b/.test(t))return '8630503';if(/\b(dentist\w*|odontolog\w*)\b/.test(t))return '8630504';if(/\b(advogad\w*|advocacia)\b/.test(t))return '6911701';if(/\b(arquiteto\w*|arquitetura)\b/.test(t))return '7111100';if(/\b(fisioterap\w*)\b/.test(t))return '8650004';if(/\b(psicolog\w*)\b/.test(t))return '8650003';if(/\b(filmmaker\w*|videomaker\w*|videograf\w*|filmagem|filmagens|cinegraf\w*|produtor audiovisual|produtora audiovisual|producao audiovisual|producao de video\w*)\b/.test(t))return '7420004';if(/\b(fotograf\w*)\b/.test(t))return '7420001';if(/\b(lancher\w*|lanchonet\w*|hamburguer\w*|xis)\b/.test(t))return '5611203';if(/\b(delivery|marmit\w*)\b/.test(t))return '5620104';if(/\b(acai\w*)\b/.test(t))return '5611203';if(/\b(estetic\w*|esthet\w*|aesthet\w*|aestetic\w*)\b/.test(t))return '9602502';if(/\b(salao de beleza|saloes de beleza|cabeleireir\w*|barbearia\w*|manicure\w*)\b/.test(t))return '9602501';return null;}
 function registeredEmail(value){const s=typeof value==='string'?value.trim():'';return s.length<=254&&/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(s)?s:'';}
 function contactNumbers(value){const values=Array.isArray(value)?value:[value],out=[];for(const v of values){let raw=typeof v==='object'&&v!==null?String(v.ddd||'')+' '+String(v.numero||v.telefone||v.number||''):String(v||'');const link=raw.match(/(?:https?:\/\/)?(?:wa\.me\/|(?:api|web)\.whatsapp\.com\/send\?[^\s#]*?phone=)(\+?\d{10,13})(?!\d)/i);const matches=link?[link[1]]:raw.match(/(?:\+?55[\s.-]*)?\(?[1-9]\d\)?[\s.-]*[2-9]\d{3,4}[\s.-]*\d{4}(?!\d)/g)||[];for(let p of matches){p=p.replace(/\D/g,'');if(p.length===10||p.length===11)p='55'+p;if(/^55[1-9]\d(?:[2-5]\d{7}|9\d{8})$/.test(p))out.push(p)}}return [...new Set(out)]}
+// Explicit WhatsApp destinations in authorized business feed fields only.
+function explicitWhatsAppLinks(values){
+ const out=new Set();
+ for(const raw of values.flat().slice(0,40)){
+  if(typeof raw!=='string'||raw.length>2000)continue;
+  const u=raw.trim().replace(/&amp;/gi,'&');
+  let n=(u.match(/^https?:\/\/(?:www\.)?wa\.me\/(\+?\d{10,13})\/?(?:[?#][^\s]*)?$/i)||[])[1];
+  if(!n){
+   const q=u.match(/^https?:\/\/(?:(?:api|web|www)\.)?whatsapp\.com\/send\/?\?([^#\s]*)(?:#[^\s]*)?$/i);
+   if(q){const phones=q[1].split('&').filter(v=>v.split('=')[0]==='phone');if(phones.length===1){try{n=decodeURIComponent(phones[0].slice(6))}catch{}}}
+  }
+  if(!/^\+?\d{10,13}$/.test(n||''))continue;
+  n=n.replace(/\D/g,'');if(n.length===10||n.length===11)n='55'+n;
+  if(/^55[1-9]\d(?:[2-5]\d{7}|9\d{8})$/.test(n))out.add(n);
+ }return [...out];
+}
+function directoryWhatsApp(x){
+ const fields=[x.website,x.bookingUrl,x.booking_url,x.appointmentUrl,x.appointment_url,x.reservationUrl,x.reservation_url,x.contactUrl,x.contact_url,x.whatsappUrl,x.whatsapp_url,x.whatsapp,x.agendamento,x.agendamento_url,...(Array.isArray(x.bookingLinks)?x.bookingLinks.map(v=>typeof v==='string'?v:v?.url):[]),...(Array.isArray(x.contactLinks)?x.contactLinks.map(v=>typeof v==='string'?v:v?.url):[])];
+ return [...new Set([...contactNumbers(Array.isArray(x.whatsappNumbers)?x.whatsappNumbers:[]),...explicitWhatsAppLinks(fields)])];
+}
 function registryPhones(x){return contactNumbers([x.telefone,...(Array.isArray(x.telefones)?x.telefones:[]),x.telefone_1,x.telefone_2,x.ddd_1&&x.telefone1?String(x.ddd_1)+' '+x.telefone1:'',x.ddd_2&&x.telefone2?String(x.ddd_2)+' '+x.telefone2:''])}
 function publicWebsite(s){try{const u=new URL(String(s||''));return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:'não verificado'}catch{return 'não verificado'}}
 let cities,activities;
@@ -62,7 +82,7 @@ async function directorySearch(req,limit){
  if(!Array.isArray(data.results))throw Error('Formato de diretório inválido');
  return data.results.filter(x=>x&&x.id&&x.name).slice(0,limit).map(x=>{
  const cnpj=String(x.cnpj||'').replace(/\D/g,'');
- return {id:'directory:'+String(x.id).slice(0,180),cnpj:cnpj.length===14?cnpj:'',name:String(x.name),legalName:'',activity:String(x.activity||''),city:String(x.city||''),uf:String(x.uf||''),address:String(x.address||''),phone:contactNumbers([x.phone,...(Array.isArray(x.phones)?x.phones:[])]).join(' / '),phones:contactNumbers([x.phone,...(Array.isArray(x.phones)?x.phones:[])]),whatsappNumbers:contactNumbers(Array.isArray(x.whatsappNumbers)?x.whatsappNumbers:[]),email:registeredEmail(x.email),status:'Não verificado',source:'Diretório profissional / comercial público',website:publicWebsite(x.website),whatsapp:'não verificado'};
+ return {id:'directory:'+String(x.id).slice(0,180),cnpj:cnpj.length===14?cnpj:'',name:String(x.name),legalName:'',activity:String(x.activity||''),city:String(x.city||''),uf:String(x.uf||''),address:String(x.address||''),phone:contactNumbers([x.phone,...(Array.isArray(x.phones)?x.phones:[])]).join(' / '),phones:contactNumbers([x.phone,...(Array.isArray(x.phones)?x.phones:[])]),whatsappNumbers:directoryWhatsApp(x),email:registeredEmail(x.email),status:'Não verificado',source:'Diretório profissional / comercial público',website:publicWebsite(x.website),whatsapp:directoryWhatsApp(x).length?'divulgado':'não verificado'};
  });
 }
 async function openRegistrySearch(req,limit){
