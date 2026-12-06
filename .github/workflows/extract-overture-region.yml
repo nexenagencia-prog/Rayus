@@ -1,0 +1,64 @@
+name: Extract all commercial categories in a region
+on:
+  workflow_dispatch:
+    inputs:
+      latitude:
+        description: Center latitude
+        default: '-30.0346'
+        required: true
+      longitude:
+        description: Center longitude
+        default: '-51.2177'
+        required: true
+      radius:
+        description: Radius in kilometers (1 to 200)
+        default: '200'
+        required: true
+  push:
+    paths:
+      - '.github/workflows/extract-overture-region.yml'
+permissions:
+  contents: read
+concurrency:
+  group: rayus-overture-regional
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CENTER_LAT: ${{ inputs.latitude || '-30.0346' }}
+      CENTER_LON: ${{ inputs.longitude || '-51.2177' }}
+      RADIUS_KM: ${{ inputs.radius || '200' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install official open data client
+        run: python3 -m pip install 'overturemaps==2.1.1'
+      - name: Download and filter all contact-bearing business categories
+        shell: bash
+        run: |
+          set -euo pipefail
+          bbox=$(python3 - <<'PY'
+          import os,math
+          lat=float(os.environ['CENTER_LAT']);lon=float(os.environ['CENTER_LON']);r=float(os.environ['RADIUS_KM'])
+          assert -34<=lat<=6 and -74<=lon<=-28 and 1<=r<=200
+          dy=r/110;dx=r/(110*math.cos(math.radians(lat)))
+          print(f'{lon-dx:.6f},{lat-dy:.6f},{lon+dx:.6f},{lat+dy:.6f}')
+          PY
+          )
+          release='2026-11-18.0'
+          timeout 900 overturemaps download --bbox="$bbox" --type=place -f geojsonseq | python3 scripts/extract_overture_region.py --lat "$CENTER_LAT" --lon "$CENTER_LON" --radius "$RADIUS_KM" --release "$release" --max-rows 100000 --output regional.ndjson | tee coverage.json
+          test -s regional.ndjson
+          cat coverage.json >> "$GITHUB_STEP_SUMMARY"
+          echo 'Open data only; no paid API or production credentials.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Store bounded regional dataset
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rayus-overture-region
+          path: |
+            regional.ndjson
+            coverage.json
+          retention-days: 1
+          if-no-files-found: error
