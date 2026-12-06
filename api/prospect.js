@@ -183,16 +183,18 @@ module.exports=async(req,res)=>{
    else if(p.phase==='reviewed'){pos.reviewed=p.offset}
    else {pos.osm=null;pos.reviewed=null;pos.town=p.offset;pos.provider=p.cursor}
    const valid=(n,max)=>n===null||(Number.isInteger(n)&&n>=0&&n<=max);
-   if(!valid(pos.osm,10000)||!valid(pos.reviewed,10000)||!valid(pos.places,10000)||!valid(pos.town,nearby.length-1)||typeof pos.provider!=='string'||pos.provider.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
+   if(!valid(pos.osm,10000)||!valid(pos.reviewed,10000)||!valid(pos.places,100000)||!valid(pos.town,nearby.length-1)||typeof pos.provider!=='string'||pos.provider.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
   }
   const notes=[],results=[],sourceStatus={};
   const town=pos.town===null?null:nearby[pos.town];
   const collect=async(field,fn)=>{
    if(pos[field]===null)return;
    try{
-    const page=await fn(req,origin,radius,pos[field],limit);
+    const batchSize=field==='places'?200:limit;
+    const maxOffset=field==='places'?100000:10000;
+    const page=await fn(req,origin,radius,pos[field],batchSize);
     results.push(...page.results);sourceStatus[field]={count:page.results.length};
-    pos[field]=page.more&&pos[field]+limit<=10000?pos[field]+limit:null;
+    pos[field]=page.more&&pos[field]+batchSize<=maxOffset?pos[field]+batchSize:null;
    }catch{sourceStatus[field]={error:true};pos[field]=null;notes.push(field==='osm'?'Base de mapa temporariamente indisponível.':'Base comercial complementar temporariamente indisponível.');}
   };
   const registry=async()=>{
