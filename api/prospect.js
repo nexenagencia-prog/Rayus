@@ -96,7 +96,37 @@ async function geographicCities(){
 }
 module.exports=async(req,res)=>{
  if(!await require('../lib/rayus-auth').requireUser(req,res))return;
- if(req.method!=='GET'||req.query.status==='1'||!req.query.radius||req.query.radius==='municipio')return unifiedSearch(req,res);
+ if(req.method!=='GET'||req.query.status==='1')return unifiedSearch(req,res);
+ if(!req.query.radius||req.query.radius==='municipio'){
+  const city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim();
+  if(req.query.cursor||req.query.noSite==='yes'||!city||!niche||city.length>100||niche.length>100)return unifiedSearch(req,res);
+  let mapRows=[],mapNote='';
+  const mapTask=(async()=>{
+   try{
+    const all=await geographicCities(),parts=city.split(/[,/]|\s+-\s+/).map(norm).filter(Boolean);
+    const matches=all.filter(x=>String(x.codigo_ibge)===city||(norm(x.nome)===parts[0]&&(!parts[1]||norm(ufCodes[x.codigo_uf])===parts[1])));
+    if(matches.length!==1)return;
+    const origin=matches[0],uf=ufCodes[origin.codigo_uf];
+    const page=await osmIndex.search(req,origin,50,0,50);
+    mapRows=page.results.filter(x=>norm(x.city)===norm(origin.nome)&&norm(x.uf)===norm(uf)).map(x=>{const {distanceKm,...rest}=x;return rest});
+    mapNote=mapRows.length?'Índice OSM: '+mapRows.length+' estabelecimento(s) do município; cobertura parcial.':'Índice OSM sem registros correspondentes no município.';
+   }catch{mapNote='Índice OSM indisponível nesta consulta.';}
+  })();
+  let code=200,body={};const capture={setHeader(){},status(n){code=n;return this},json(b){body=b;return b}};
+  await Promise.all([mapTask,unifiedSearch(req,capture)]);
+  if(code!==200&&!mapRows.length)return res.status(code).json(body);
+  const registry=Array.isArray(body.results)?body.results:[],merged=[...registry];
+  for(const x of mapRows){
+   const same=merged.findIndex(a=>clean(a.name)===clean(x.name)&&clean(a.city)===clean(x.city)&&clean(a.uf)===clean(x.uf)&&clean(a.address)&&clean(a.address)===clean(x.address));
+   if(same<0){merged.push(x);continue}
+   const a=merged[same],phones=contactNumbers([a.phone,x.phone,...(a.phones||[]),...(x.phones||[])]);
+   merged[same]={...a,phone:phones.join(' / '),phones,website:publicWebsite(a.website)!=='não verificado'?a.website:x.website,whatsappNumbers:contactNumbers([...(a.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),sourceUrl:x.sourceUrl};
+  }
+  const rank=x=>contactNumbers(x.whatsappNumbers||[]).length?2:contactNumbers([x.phone,...(x.phones||[])]).some(n=>/^55[1-9]\d9\d{8}$/.test(n))?1:0;
+  merged.sort((a,b)=>rank(b)-rank(a));
+  res.setHeader('Cache-Control','no-store');
+  return res.status(200).json({...body,error:undefined,results:merged,total:mapRows.length?null:body.total??null,cursor:code===200?body.cursor:null,classificationNote:[mapNote,body.classificationNote].filter(Boolean).join(' '),warning:code!==200?'A fonte CNPJ não respondeu; exibindo os registros comerciais disponíveis.':body.warning});
+ }
  const radius=Number(req.query.radius),city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim(),rawCursor=String(req.query.cursor||'');
  if(![5,10,20,50,100,150,200].includes(radius)||!city||!niche||city.length>100||niche.length>100||rawCursor.length>2000)return res.status(400).json({error:'Informe segmento, cidade e raio válidos.'});
  try{
