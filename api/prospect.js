@@ -145,7 +145,7 @@ module.exports=async(req,res)=>{
     const matches=all.filter(x=>String(x.codigo_ibge)===city||(norm(x.nome)===parts[0]&&(!parts[1]||norm(ufCodes[x.codigo_uf])===parts[1])));
     if(matches.length!==1)return;
     const origin=matches[0],uf=ufCodes[origin.codigo_uf];
-    const pages=await Promise.allSettled([osmIndex.search(req,origin,50,0,50),osmIndex.reviewedSearch(req,origin,50,0,50)]);
+    const pages=await Promise.allSettled([osmIndex.search(req,origin,50,0,50),osmIndex.reviewedSearch(req,origin,50,0,50),osmIndex.openPlacesSearch(req,origin,50,0,50)]);
     mapRows=pages.flatMap(p=>p.status==='fulfilled'?p.value.results:[]).filter(x=>norm(x.city)===norm(origin.nome)&&norm(x.uf)===norm(uf)).map(x=>{const {distanceKm,...rest}=x;return rest});
     mapNote=mapRows.length?'Índices comerciais: '+mapRows.length+' estabelecimento(s) do município; cobertura parcial.':'Índice OSM sem registros correspondentes no município.';
    }catch{mapNote='Índice OSM indisponível nesta consulta.';}
@@ -174,16 +174,16 @@ module.exports=async(req,res)=>{
   const origin=matches[0], nearby=all.map(x=>({...x,distanceKm:distance(origin,x)})).filter(x=>x.distanceKm<=radius).sort((a,b)=>a.distanceKm-b.distanceKm||a.codigo_ibge-b.codigo_ibge);
   // Each source has an independent cursor. A failure in one source never blocks the others.
   const limit=Math.min(50,Math.max(1,Number(req.query.limit)||10));
-  let pos={v:2,origin:origin.codigo_ibge,radius,niche,osm:0,reviewed:0,town:0,provider:''};
+  let pos={v:2,origin:origin.codigo_ibge,radius,niche,osm:0,reviewed:0,places:0,town:0,provider:''};
   if(rawCursor){
    let p;try{p=JSON.parse(rawCursor)}catch{}
    if(!p||p.origin!==origin.codigo_ibge||p.radius!==radius||p.niche!==niche)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
-   if(p.v===2)pos=p;
+   if(p.v===2)pos={...p,places:p.places===undefined?0:p.places};
    else if(p.phase==='osm'){pos.osm=p.osmOffset;pos.reviewed=null}
    else if(p.phase==='reviewed'){pos.reviewed=p.offset}
    else {pos.osm=null;pos.reviewed=null;pos.town=p.offset;pos.provider=p.cursor}
    const valid=(n,max)=>n===null||(Number.isInteger(n)&&n>=0&&n<=max);
-   if(!valid(pos.osm,10000)||!valid(pos.reviewed,10000)||!valid(pos.town,nearby.length-1)||typeof pos.provider!=='string'||pos.provider.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
+   if(!valid(pos.osm,10000)||!valid(pos.reviewed,10000)||!valid(pos.places,10000)||!valid(pos.town,nearby.length-1)||typeof pos.provider!=='string'||pos.provider.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
   }
   const notes=[],results=[],sourceStatus={};
   const town=pos.town===null?null:nearby[pos.town];
@@ -214,7 +214,7 @@ module.exports=async(req,res)=>{
     else{pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';}
    }catch{sourceStatus.registry={error:true};pos.town=null;pos.provider='';notes.push('Fonte empresarial temporariamente indisponível.');}
   };
-  await Promise.all([collect('osm',osmIndex.search),collect('reviewed',osmIndex.reviewedSearch),registry()]);
+  await Promise.all([collect('osm',osmIndex.search),collect('reviewed',osmIndex.reviewedSearch),collect('places',osmIndex.openPlacesSearch),registry()]);
   const merged=new Map();
   for(const x of results){
    const k=key(x);if(!k)continue;
@@ -224,7 +224,7 @@ module.exports=async(req,res)=>{
    merged.set(k,{...x,...old,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(old.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:old.email||x.email,website:publicWebsite(old.website)!=='não verificado'?old.website:x.website,sourceUrl:old.sourceUrl||x.sourceUrl});
   }
   const rows=[...merged.values()].sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||(a.distanceKm??999)-(b.distanceKm??999));
-  const cursor=pos.osm!==null||pos.reviewed!==null||pos.town!==null?JSON.stringify(pos):null;
+  const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
   return res.status(200).json({results:rows,cursor,total:null,scope:'raio_multifonte',radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:/.test(n)).join(' ')||undefined});
  }catch(e){return res.status(502).json({error:'Não foi possível consultar a base geográfica ou a fonte de empresas.'});}
