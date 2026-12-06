@@ -35,7 +35,7 @@ function directoryWhatsApp(x){
  const fields=[x.website,x.bookingUrl,x.booking_url,x.appointmentUrl,x.appointment_url,x.reservationUrl,x.reservation_url,x.contactUrl,x.contact_url,x.whatsappUrl,x.whatsapp_url,x.whatsapp,x.agendamento,x.agendamento_url,...(Array.isArray(x.bookingLinks)?x.bookingLinks.map(v=>typeof v==='string'?v:v?.url):[]),...(Array.isArray(x.contactLinks)?x.contactLinks.map(v=>typeof v==='string'?v:v?.url):[])];
  return [...new Set([...contactNumbers(Array.isArray(x.whatsappNumbers)?x.whatsappNumbers:[]),...explicitWhatsAppLinks(fields)])];
 }
-function registryPhones(x){return contactNumbers([x.telefone,...(Array.isArray(x.telefones)?x.telefones:[]),x.telefone_1,x.telefone_2,x.ddd_1&&x.telefone1?String(x.ddd_1)+' '+x.telefone1:'',x.ddd_2&&x.telefone2?String(x.ddd_2)+' '+x.telefone2:''])}
+function registryPhones(x){return contactNumbers([x.telefone,x.celular,x.telefone_celular,x.telefone_comercial,x.whatsapp,x.contato_telefone,...(Array.isArray(x.telefones)?x.telefones:[]),...((Array.isArray(x.contatos)?x.contatos:[]).map(v=>typeof v==='object'?(v.telefone||v.celular||v.numero||''):v)),x.telefone_1,x.telefone_2,x.telefone1,x.telefone2,x.ddd_1&&x.telefone1?String(x.ddd_1)+' '+x.telefone1:'',x.ddd_2&&x.telefone2?String(x.ddd_2)+' '+x.telefone2:''])}
 function publicWebsite(s){try{const u=new URL(String(s||''));return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:'não verificado'}catch{return 'não verificado'}}
 let cities,activities;
 async function get(url){const r=await fetch(url,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('Fonte de classificação indisponível');return r.json()}
@@ -234,7 +234,8 @@ module.exports=async(req,res)=>{
    const phones=contactNumbers([old.phone,x.phone,...(old.phones||[]),...(x.phones||[])]);
    merged.set(k,{...x,...old,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(old.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:old.email||x.email,website:publicWebsite(old.website)!=='não verificado'?old.website:x.website,sourceUrl:old.sourceUrl||x.sourceUrl});
   }
-  const rows=[...merged.values()].sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||(a.distanceKm??999)-(b.distanceKm??999));
+  const mobile=x=>contactNumbers([x.phone,...(x.phones||[])]).some(n=>/^55[1-9]\d9\d{8}$/.test(n));
+  const rows=[...merged.values()].sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||Number(mobile(b))-Number(mobile(a))||(a.distanceKm??999)-(b.distanceKm??999));
   const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
   return res.status(200).json({results:rows,cursor,total:null,scope:'raio_multifonte',radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:/.test(n)).join(' ')||undefined});
