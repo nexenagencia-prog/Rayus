@@ -32,7 +32,18 @@ def record(obj, typ, lat, lon):
     # Only explicit business contact tags, never infer WhatsApp from an ordinary phone.
     wa=number(t.get('contact:whatsapp') or t.get('whatsapp') or '')
     website=t.get('contact:website') or t.get('website') or ''
-    if not wa and website.startswith(('https://wa.me/','https://api.whatsapp.com/')): wa=number(website)
+    if not wa:
+        for field in ('contact:website','website','contact:booking','booking','reservation','contact:reservation','appointment','contact:appointment'):
+            value=t.get(field,'')
+            u=urlparse(value)
+            if u.scheme in ('https','http') and not u.username and not u.password and (u.hostname=='wa.me' or (u.hostname in ('api.whatsapp.com','www.whatsapp.com','web.whatsapp.com','whatsapp.com') and u.path.rstrip('/')=='/send')):
+                if u.hostname=='wa.me':
+                    raw=u.path.strip('/')
+                else:
+                    raw=parse_qs(u.query).get('phone',[''])[0]
+                if re.fullmatch(r'\+?\d{10,13}',raw):
+                    wa=number(raw)
+                    if wa: break
     phone=number(t.get('contact:phone') or t.get('phone') or '')
     if not (wa or phone or website): return None
     category=' / '.join(categories)
