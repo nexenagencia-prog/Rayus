@@ -148,3 +148,11 @@ h1,h2,h3,.card h2,.card h3,.sample-title h3,.live-identity h3,.capture-home .res
 .agent-form>button{justify-self:start}.agent-form p,.agent-sim p{margin-top:0}.agent-transcript{display:flex;flex-direction:column;gap:14px;max-height:520px;min-height:130px;overflow:auto;padding:12px;background:#101112;border:1px solid var(--line);border-radius:5px}
 .agent-turn{display:flex;flex-direction:column;gap:8px}.agent-turn .live-msg{max-width:88%}.agent-turn .live-msg p{white-space:pre-wrap}.agent-turn .live-msg small:last-child{text-align:left;line-height:1.5}.agent-sim .niche-chips{border:0;padding:0}.agent-sim .live-compose{padding:10px 0 0}
 @media(max-width:760px){.agent-layout{grid-template-columns:1fr}.agent-tabs{gap:5px}.agent-tabs button{padding:9px 11px}.agent-transcript{max-height:420px}.agent-turn .live-msg{max-width:96%}}
+
+/* Compact business results: stack actions beside the full business details. */
+.rayus-result-compact .rayus-result-info>p{margin:8px 0;line-height:1.45}
+.rayus-result-compact .rayus-result-info>small{line-height:1.4;overflow-wrap:anywhere}
+.rayus-result-compact .rayus-result-info h3{margin:0 0 5px;font-size:16px;line-height:1.3}
+.rayus-result-compact .rayus-result-actions .button,.rayus-result-compact .rayus-result-actions button{min-height:32px;white-space:normal!important;text-align:center;line-height:1.25;padding:7px 9px!important}
+.rayus-result-compact .rayus-result-actions .check-inline{justify-content:flex-start!important;line-height:1.3}
+@media(max-width:600px){.rayus-result-compact{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}.rayus-result-compact .rayus-result-actions .sample-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important}.rayus-result-compact .rayus-result-actions .check-inline{justify-content:flex-start!important}}
