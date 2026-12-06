@@ -1,0 +1,49 @@
+name: Extract open lodging listings - Cidreira
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/extract-lodging.yml'
+permissions:
+  contents: read
+concurrency:
+  group: rayus-lodging-extract
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install official clients
+        run: python3 -m pip install 'overturemaps==2.1.1' 'openpyxl==3.1.5'
+      - name: Extract Overture businesses
+        run: |
+          set -euo pipefail
+          release='2026-11-18.0'
+          timeout 300 overturemaps download --bbox=-50.41,-30.37,-50.00,-29.97 --type=place -f geojson -o places.geojson
+          python3 scripts/import_overture_places.py places.geojson --release "$release" --limit 2000 --output coast.ndjson --term pousada --term pousadas --term guesthouse --term 'guest house' --term lodging --term accommodation --term hotel --term hospedagem --term inn --term hospedaria
+      - name: Probe official Cadastur workbook without logging contacts
+        continue-on-error: true
+        run: |
+          curl --fail --location --max-time 40 -o cadastur.xlsx 'https://dados.turismo.gov.br/dataset/d2333d1b-db1e-438b-955a-028db80a031e/resource/fc27e819-6196-47c3-8929-07eac196f3e2/download/meio-de-hospedagem.xlsx'
+          python3 - <<'PY'
+          import openpyxl,collections,unicodedata
+          w=openpyxl.load_workbook('cadastur.xlsx',read_only=True,data_only=True)
+          def key(v):return ''.join(c for c in unicodedata.normalize('NFKD',str(v or '')).lower() if not unicodedata.combining(c)).strip()
+          for s in w:
+              for row in s.iter_rows(min_row=1,max_row=10,values_only=True):
+                  h=[key(v) for v in row]
+                  if any('municipio' in x for x in h):
+                      print('Schema columns:',[str(v) for v in row if v is not None])
+                      break
+          PY
+      - name: Save coastal extract
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rayus-overture-coast
+          path: coast.ndjson
+          retention-days: 1
+          if-no-files-found: error
