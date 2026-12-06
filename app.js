@@ -203,10 +203,52 @@ if(live.error)return '<div class="card result-empty"><h2>Não foi possível conc
 const rows=filtered(live,q);const picked=live.results.filter(x=>selectedProspects.has(prospectKey(x))&&selectableProspect(x));const count=picked.length;
 return '<div id="prospect-page-start" class="notice" tabindex="-1" style="scroll-margin-top:96px">Página '+((live.page||0)+1)+' · '+pageRows(live,q).length+' de até '+PAGE_SIZE+' resultados · '+live.results.length+' carregadas · '+waCount(live)+' com WhatsApp divulgado ou confirmado'+(live.total!=null?' · '+esc(live.total)+' na base':'')+'</div>'+(pendingSearch?'<div class="notice" role="status">'+esc(loadingMessage||'Buscando oportunidades…')+' <button class="ghost" data-action="stop-prospect">Parar carregamento</button></div>':'')+(publicSearchNotice(live.warning)?'<div class="notice">'+esc(publicSearchNotice(live.warning))+'</div>':'')+'<div class="row" style="gap:8px"><label class="check-inline"><input type="checkbox" data-filter="waOnly" '+(filters.waOnly?'checked':'')+'> Somente WhatsApp divulgado ou confirmado</label><small>'+waCount(live)+' de '+resultGoal(q)+' WhatsApps encontrados</small></div>'+(rows.some(x=>String(x.id||'').startsWith('osm:'))?'<small class="muted"><a class="link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></small>':'')+'<div class="card row spread" style="flex-wrap:wrap;gap:12px"><label class="check-inline"><input type="checkbox" data-select-page="1" '+(rows.some(selectableProspect)&&rows.filter(selectableProspect).every(x=>selectedProspects.has(prospectKey(x)))?'checked':'')+'> Selecionar contatos para campanha nesta página</label><strong>'+picked.length+' selecionado(s)</strong><button data-action="sell-selected" '+(!count?'disabled':'')+'>Adicionar à campanha</button>'+'<small>Selecione os contatos com botão WhatsApp e escolha a campanha. O envio automático ainda não está conectado.</small></div>'+rows.map(x=>{const nums=[...new Set([...salePhones(x),...phones(x).filter(mobile)])],pk=prospectKey(x);return '<article class="card sample-result rayus-result-compact" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(125px,220px);gap:12px;align-items:start"><div class="rayus-result-info" style="min-width:0;overflow-wrap:anywhere"><h3>'+esc(x.name||x.legalName)+'</h3><small>'+(x.cnpj?'CNPJ '+esc(x.cnpj):'Cadastro profissional / comercial · CNPJ não informado')+' · '+esc(x.status)+'</small><p>'+esc(x.activity)+'<br>'+esc(x.address)+' · '+esc(x.city)+' / '+esc(x.uf)+(Number.isFinite(x.distanceKm)?' · '+esc(x.distanceKm)+(String(x.id||'').startsWith('osm:')?' km':' km (aprox.)'):'')+'</p>'+prospectPhoneActions(x)+emailCardAddress(x)+(x.sourceUrl&&safeLink(x.sourceUrl)?'<p><small>Fonte comercial · '+esc(x.sourceChecked||'')+' · <a class="link" href="'+esc(safeLink(x.sourceUrl))+'" target="_blank" rel="noopener noreferrer">Consultar site</a></small></p>':'')+'</div><div class="rayus-result-actions" style="display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0"><label class="check-inline" style="margin:0;font-size:12px;justify-content:flex-end;white-space:normal"><input type="checkbox" data-pick-prospect="'+esc(pk)+'" title="'+(selectableProspect(x)?'Selecionar contato para campanha de WhatsApp':'Campanha de WhatsApp indisponível para este número')+'" '+(selectedProspects.has(pk)?'checked':'')+' '+(!selectableProspect(x)?'disabled':'')+'> '+'Selecionar para campanha'+'</label><div class="sample-actions" style="width:100%;display:flex;flex-direction:column;align-items:stretch;gap:7px">'+nums.map((n,i)=>'<a class="button" style="background:#137b47;color:white;padding:9px 12px;border-radius:9px;font-size:12px;text-decoration:none;width:100%;justify-content:center;text-align:center" href="https://wa.me/'+n+'" target="_blank" rel="noopener noreferrer" title="'+(waStatus(n)==='yes'?'WhatsApp confirmado manualmente':publishedWA(x,n)?'WhatsApp divulgado em fonte pública; atividade da conta não testada':'Abrir WhatsApp para verificar o celular; conta não confirmada')+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:5px"><path d="M20.5 11.7a8.6 8.6 0 0 1-12.9 7.5L3 20.6l1.4-4.5a8.6 8.6 0 1 1 16.1-4.4Z"/><path d="M8 7.6c.4-.4 1-.4 1.3.1l1 1.7c.2.4-.1.8-.6 1.2.6 1.4 1.8 2.6 3.3 3.3.5-.6.9-1 1.3-.8l1.8 1c.5.3.4.8.1 1.3-.6 1-1.9 1.1-3.1.6-3.3-1.3-5.5-3.7-6.1-6.1-.2-1 .1-1.8 1-2.3Z"/></svg>'+ 'Abrir WhatsApp'+(nums.length>1?' '+(i+1):'')+'</a>').join('')+'<button type="button" class="ghost" data-action="save-prospect" data-id="'+esc(pk)+'" '+''+'>'+(savedProspect(x)?'+ Adicionar a outra lista':'+ Adicionar aos contatos')+'</button>'+emailCardAction(x)+'</div></div>'+'</article>'}).join('')+(!rows.length&&!pendingSearch?'<div class="card result-empty">'+(live.results?.length?(filters.waOnly?'Nenhuma empresa com WhatsApp identificado corresponde aos filtros atuais. Desmarque Só com WhatsApp para consultar os demais cadastros.':'Nenhum resultado corresponde aos filtros atuais.'):'Nenhum cadastro encontrado nas fontes consultadas. Isso não significa que não existam profissionais na região.')+'</div>':'')+(!pendingSearch?'<div class="row">'+((live.page||0)>0?'<button class="ghost" data-action="previous-page" data-id="'+esc(q.id)+'">Página anterior</button>':'')+(live.cursor?'<button class="ghost" data-action="resume-page" data-id="'+esc(q.id)+'">Buscar mais contatos</button>':'')+((rankedRows(live,q).length>((live.page||0)+1)*PAGE_SIZE)?'<button class="ghost" data-action="more-results" data-id="'+esc(q.id)+'">Próxima página</button>':'')+'</div>':'');
 }
+// Keep the search form, toolbar and unchanged result cards mounted during background paging.
+function refreshProspectView(){
+ if(location.hash&&location.hash!=='#search')return;
+ const panel=document.querySelector('#view .results-panel');
+ if(!panel){render();return;}
+ if(!document.getElementById('rayus-stable-results-style')){
+  const style=document.createElement('style');style.id='rayus-stable-results-style';
+  style.textContent='#view .results-panel .card{animation:none!important}';document.head.append(style);
+ }
+ const template=document.createElement('template');template.innerHTML=search();
+ const next=template.content.querySelector('.results-panel');
+ const button=document.querySelector('#searchForm button.capture');
+ const nextButton=template.content.querySelector('#searchForm button.capture');
+ if(button&&nextButton){button.disabled=pendingSearch||searchBlockedUntil>Date.now();if(button.textContent!==nextButton.textContent)button.textContent=nextButton.textContent;}
+ const header=panel.querySelector('.results-header'),nextHeader=next.querySelector('.results-header');
+ const count=header?.querySelector('.row.spread small'),nextCount=nextHeader?.querySelector('.row.spread small');
+ if(count&&nextCount&&count.textContent!==nextCount.textContent)count.textContent=nextCount.textContent;
+ const exportBtn=header?.querySelector('[data-action="export-prospects"]'),nextExport=nextHeader?.querySelector('[data-action="export-prospects"]');
+ if(exportBtn&&nextExport)exportBtn.disabled=nextExport.disabled;
+ // Match each card by prospect ID, and each surrounding control by its stable role.
+ const keyed=nodes=>{const counts=new Map();return Array.from(nodes).map(node=>{
+  const pk=node.querySelector('[data-pick-prospect]')?.dataset.pickProspect;
+  const base=pk?'prospect:'+pk:node.id?'id:'+node.id:node.tagName+':'+node.className+':'+(node.getAttribute('role')||'');
+  const n=counts.get(base)||0;counts.set(base,n+1);return [base+':'+n,node];
+ });};
+ const previous=new Map(keyed(Array.from(panel.children).filter(n=>n!==header)));
+ const desired=keyed(Array.from(next.children).filter(n=>n!==nextHeader));
+ let cursor=header?.nextElementSibling||panel.firstElementChild;
+ if(header&&cursor===header)cursor=null;
+ for(const [key,incoming] of desired){
+  const existing=previous.get(key);previous.delete(key);
+  let node=existing;
+  if(!existing){node=incoming;panel.insertBefore(node,cursor);}
+  else if(!existing.isEqualNode(incoming)){
+   if(existing.id==='prospect-page-start'){if(existing.textContent!==incoming.textContent)existing.textContent=incoming.textContent;}
+   else {node=incoming;const wasCursor=existing===cursor;existing.replaceWith(node);if(wasCursor)cursor=node;}
+  }
+  if(node!==cursor)panel.insertBefore(node,cursor);
+  cursor=node.nextElementSibling;
+ }
+ for(const node of previous.values())node.remove();
+}
 async function runProspect(q,more=false){
 if(pendingSearch)return;pendingSearch=true;stopLoading=false;loadingMessage='Consultando oportunidades…';
 let live=more?liveResults.get(q.id):null;const page=live?.page||0;const target=resultGoal(q);
-const redraw=()=>{if(location.hash==='#search'||!location.hash)render()};if(live)live.warning='';else liveResults.delete(q.id);redraw();
+const redraw=()=>refreshProspectView();if(live)live.warning='';else liveResults.delete(q.id);if(location.hash==='#search'||!location.hash)render();
 try{let iterations=0;const maxRounds=120;
 while(!stopLoading&&(!live||live.cursor)&&iterations++<maxRounds){
 if(stopLoading)break;
