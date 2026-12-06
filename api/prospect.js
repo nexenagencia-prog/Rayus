@@ -172,41 +172,60 @@ module.exports=async(req,res)=>{
   const matches=all.filter(x=>String(x.codigo_ibge)===city||(norm(x.nome)===parts[0]&&(!parts[1]||norm(ufCodes[x.codigo_uf])===parts[1])));
   if(matches.length!==1)return res.status(400).json({error:matches.length?'Município ambíguo: informe cidade, UF.':'Município não encontrado. Informe cidade, UF.'});
   const origin=matches[0], nearby=all.map(x=>({...x,distanceKm:distance(origin,x)})).filter(x=>x.distanceKm<=radius).sort((a,b)=>a.distanceKm-b.distanceKm||a.codigo_ibge-b.codigo_ibge);
-  let osmOffset=0,osmPhase=!rawCursor,osmNote='';
-  let reviewedCursor=null; if(rawCursor){try{reviewedCursor=JSON.parse(rawCursor)}catch{}}
-  if(!rawCursor||reviewedCursor?.phase==='reviewed'){
-   let reviewedOffset=0;
-   if(rawCursor){if(reviewedCursor.origin!==origin.codigo_ibge||reviewedCursor.radius!==radius||reviewedCursor.niche!==niche||!Number.isInteger(reviewedCursor.offset)||reviewedCursor.offset<0||reviewedCursor.offset>10000)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});reviewedOffset=reviewedCursor.offset;}
-   try{
-    const limit=Math.min(50,Math.max(1,Number(req.query.limit)||10));
-    const page=await osmIndex.reviewedSearch(req,origin,radius,reviewedOffset,limit);
-    if(page.results.length){
-     const cursor=JSON.stringify(page.more?{phase:'reviewed',origin:origin.codigo_ibge,radius,niche,offset:reviewedOffset+limit}:{phase:'osm',origin:origin.codigo_ibge,radius,niche,osmOffset:0});
-     return res.status(200).json({results:page.results,cursor,total:null,scope:'raio_comercial',radius,municipalities:nearby.length,classificationNote:'Contatos comerciais com fonte registrada e revisão recente. Divulgação não confirma atividade atual da conta.'});
-    }
-   }catch{osmNote='Índice comercial temporariamente indisponível.';}
-   osmPhase=true;
+  // Each source has an independent cursor. A failure in one source never blocks the others.
+  const limit=Math.min(50,Math.max(1,Number(req.query.limit)||10));
+  let pos={v:2,origin:origin.codigo_ibge,radius,niche,osm:0,reviewed:0,town:0,provider:''};
+  if(rawCursor){
+   let p;try{p=JSON.parse(rawCursor)}catch{}
+   if(!p||p.origin!==origin.codigo_ibge||p.radius!==radius||p.niche!==niche)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
+   if(p.v===2)pos=p;
+   else if(p.phase==='osm'){pos.osm=p.osmOffset;pos.reviewed=null}
+   else if(p.phase==='reviewed'){pos.reviewed=p.offset}
+   else {pos.osm=null;pos.reviewed=null;pos.town=p.offset;pos.provider=p.cursor}
+   const valid=(n,max)=>n===null||(Number.isInteger(n)&&n>=0&&n<=max);
+   if(!valid(pos.osm,10000)||!valid(pos.reviewed,10000)||!valid(pos.town,nearby.length-1)||typeof pos.provider!=='string'||pos.provider.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
   }
-  if(rawCursor){let p;try{p=JSON.parse(rawCursor)}catch{}if(p?.phase==='osm'){if(p.origin!==origin.codigo_ibge||p.radius!==radius||p.niche!==niche||!Number.isInteger(p.osmOffset)||p.osmOffset<0||p.osmOffset>10000)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});osmPhase=true;osmOffset=p.osmOffset;}}
-  if(osmPhase){
+  const notes=[],results=[],sourceStatus={};
+  const town=pos.town===null?null:nearby[pos.town];
+  const collect=async(field,fn)=>{
+   if(pos[field]===null)return;
    try{
-    const limit=Math.min(50,Math.max(1,Number(req.query.limit)||10));
-    const page=await osmIndex.search(req,origin,radius,osmOffset,limit);
-    if(page.results.length){
-     const cursor=JSON.stringify(page.more?{phase:'osm',origin:origin.codigo_ibge,radius,niche,osmOffset:osmOffset+limit}:{origin:origin.codigo_ibge,radius,niche,offset:0,cursor:''});
-     return res.status(200).json({results:page.results,cursor,total:null,scope:'raio_osm',radius,municipalities:nearby.length,classificationNote:'Distância em linha reta até o estabelecimento. © OpenStreetMap contributors (ODbL). WhatsApp divulgado no mapa não comprova conta ativa.'});
+    const page=await fn(req,origin,radius,pos[field],limit);
+    results.push(...page.results);sourceStatus[field]={count:page.results.length};
+    pos[field]=page.more&&pos[field]+limit<=10000?pos[field]+limit:null;
+   }catch{sourceStatus[field]={error:true};pos[field]=null;notes.push(field==='osm'?'Base de mapa temporariamente indisponível.':'Base comercial complementar temporariamente indisponível.');}
+  };
+  const registry=async()=>{
+   if(!town)return;
+   let status=200,body={};const capture={setHeader(){},status(n){status=n;return this},json(b){body=b;return b}};
+   try{
+    await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:pos.provider,limit:String(Math.min(10,limit))}},capture);
+    if(status!==200){
+     sourceStatus.registry={error:true,status};
+     notes.push('Fonte empresarial: '+String(body.error||'consulta indisponível'));
+     if(status===429||status===503||status===502){pos.town=null;pos.provider='';return;}
+     pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';return;
     }
-    osmNote='Nenhum contato OSM correspondente no índice importado.';
-   }catch{osmNote='Índice OpenStreetMap temporariamente indisponível.';}
+    const rows=Array.isArray(body.results)?body.results:[];
+    results.push(...rows.map(x=>({...x,distanceKm:Math.round(town.distanceKm*10)/10})));
+    sourceStatus.registry={count:rows.length,city:town.nome};
+    if(body.classificationNote)notes.push(body.classificationNote);
+    if(body.cursor&&body.cursor!==pos.provider){pos.provider=String(body.cursor);}
+    else{pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';}
+   }catch{sourceStatus.registry={error:true};pos.town=null;pos.provider='';notes.push('Fonte empresarial temporariamente indisponível.');}
+  };
+  await Promise.all([collect('osm',osmIndex.search),collect('reviewed',osmIndex.reviewedSearch),registry()]);
+  const merged=new Map();
+  for(const x of results){
+   const k=key(x);if(!k)continue;
+   const old=merged.get(k);
+   if(!old){merged.set(k,x);continue;}
+   const phones=contactNumbers([old.phone,x.phone,...(old.phones||[]),...(x.phones||[])]);
+   merged.set(k,{...x,...old,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(old.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:old.email||x.email,website:publicWebsite(old.website)!=='não verificado'?old.website:x.website,sourceUrl:old.sourceUrl||x.sourceUrl});
   }
-  let offset=0,providerCursor='';
-  if(rawCursor&&!osmPhase){let parsed;try{parsed=JSON.parse(rawCursor)}catch{}if(!parsed||parsed.origin!==origin.codigo_ibge||parsed.radius!==radius||parsed.niche!==niche||!Number.isInteger(parsed.offset)||parsed.offset<0||parsed.offset>=nearby.length||typeof parsed.cursor!=='string'||parsed.cursor.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});offset=parsed.offset;providerCursor=parsed.cursor;}
-  const town=nearby[offset];let status=200,body={};const capture={setHeader(){},status(n){status=n;return this},json(b){body=b;return b}};
-  await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor}},capture);
-  if(status!==200)return res.status(status).json(body);
-  const next=body.cursor?offset:offset+1;
-  const cursor=next<nearby.length?JSON.stringify({origin:origin.codigo_ibge,radius,niche,offset:next,cursor:body.cursor||''}):null;
+  const rows=[...merged.values()].sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||(a.distanceKm??999)-(b.distanceKm??999));
+  const cursor=pos.osm!==null||pos.reviewed!==null||pos.town!==null?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
-  return res.status(200).json({...body,results:(body.results||[]).map(x=>({...x,distanceKm:Math.round(town.distanceKm*10)/10})),cursor,total:null,scope:'raio_municipal',radius,municipalities:nearby.length,municipalityIndex:offset+1,currentMunicipality:town.nome,classificationNote:[osmNote,body.classificationNote,'Raio aproximado entre municípios; não corresponde à distância do endereço. Município '+(offset+1)+' de '+nearby.length+': '+town.nome+'. A consulta avança em lotes conforme a cota da fonte.'].filter(Boolean).join(' ')});
+  return res.status(200).json({results:rows,cursor,total:null,scope:'raio_multifonte',radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:/.test(n)).join(' ')||undefined});
  }catch(e){return res.status(502).json({error:'Não foi possível consultar a base geográfica ou a fonte de empresas.'});}
 };
