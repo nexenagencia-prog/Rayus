@@ -3,23 +3,24 @@
 const {getUser,originOK}=require('../lib/rayus-auth');
 const {createHmac,timingSafeEqual}=require('node:crypto');
 const env=process.env,base='https://rayus.space',notification=base+'/api/billing?action=webhook';
-const ready=()=>env.RAYUS_BILLING_ACTIVE==='1'&&!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL&&/^\d+$/.test(env.MP_COLLECTOR_ID||'');
+const ready=()=>env.RAYUS_BILLING_ACTIVE==='1'&&!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL&&env.MP_ACCESS_TOKEN.startsWith('APP_USR-');
 const uuid=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s||'');
 const pid=s=>/^\d{1,30}$/.test(String(s||''));
 async function jsonFetch(url,headers,method='GET',body){const r=await fetch(url,{method,headers:{...headers,'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000),...(body!==undefined?{body:JSON.stringify(body)}:{})});const v=await r.json().catch(()=>null);if(!r.ok){const e=Error('Serviço de pagamento indisponível.');e.status=r.status;throw e;}return v;}
-async function db(query='',method='GET',body){const key=env.RAYUS_DB_SERVICE_ROLE_KEY;return jsonFetch(env.RAYUS_AUTH_URL+'/rest/v1/rayus_billing_orders'+query,{apikey:key,Authorization:'Bearer '+key,Prefer:'return=representation'},method,body);}
+async function db(query='',method='GET',body){const key=env.RAYUS_DB_SERVICE_ROLE_KEY;return jsonFetch(env.RAYUS_AUTH_URL+'/rest/v1/rayus_billing_orders'+query,{apikey:key,...(key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+key}),Prefer:'return=representation'},method,body);}
 async function mp(path,method='GET',body,key){return jsonFetch('https://api.mercadopago.com'+path,{Authorization:'Bearer '+env.MP_ACCESS_TOKEN,...(key?{'X-Idempotency-Key':key}:{})},method,body);}
+let sellerCache=null;async function sellerId(){if(sellerCache&&sellerCache.until>Date.now())return sellerCache.id;const u=await jsonFetch('https://api.mercadopago.com/users/me',{Authorization:'Bearer '+env.MP_ACCESS_TOKEN});const id=String(u?.id||'');if(!pid(id)||u.site_id!=='MLB'||(env.MP_COLLECTOR_ID&&id!==env.MP_COLLECTOR_ID)||u.tags?.includes('test_user'))throw Error('Conta recebedora inválida.');sellerCache={id,until:Date.now()+300000};return id;}
 const byId=async id=>(await db('?id=eq.'+id))[0];
 const orders=async id=>db('?user_id=eq.'+id+'&order=created_at.desc');
 const update=async(id,data,guard='')=>(await db('?id=eq.'+id+guard,'PATCH',data))[0];
 const now=()=>Date.now();
 const active=o=>o.state==='approved'&&Date.parse(o.active_until)>now();
 const endDate=(start,days)=>new Date(start+days*86400000).toISOString();
-function validPayment(p,o){
- return p&&pid(p.id)&&String(p.external_reference)===o.id&&String(p.collector_id)===env.MP_COLLECTOR_ID&&p.currency_id==='BRL'&&Math.round(Number(p.transaction_amount)*100)===o.amount_cents&&p.live_mode===true&&(o.kind==='intro'?p.payment_method_id==='pix':true);
+async function validPayment(p,o){
+ return p&&pid(p.id)&&String(p.external_reference)===o.id&&String(p.collector_id)===await sellerId()&&p.currency_id==='BRL'&&Math.round(Number(p.transaction_amount)*100)===o.amount_cents&&p.live_mode===true&&(o.kind==='intro'?p.payment_method_id==='pix':true);
 }
 async function reconcile(p){
- if(!uuid(p?.external_reference))return null;const o=await byId(p.external_reference);if(!o||!validPayment(p,o))return null;
+ if(!uuid(p?.external_reference))return null;const o=await byId(p.external_reference);if(!o||!await validPayment(p,o))return null;
  if(o.payment_id&&String(p.id)!==o.payment_id)return o;
  const refunded=Number(p.transaction_amount_refunded||0)>0||['refunded','charged_back'].includes(p.status);
  if(refunded&&o.payment_id){return await update(o.id,{state:'refunded'})||o;}
@@ -32,35 +33,36 @@ async function reconcile(p){
 }
 function signed(req){const id=String(req.query['data.id']||''),rid=String(req.headers['x-request-id']||'');if(!pid(id)||!rid||rid.length>200)return false;const pairs=Object.fromEntries(String(req.headers['x-signature']||'').split(',').map(x=>x.trim().split('=')));if(!/^\d+$/.test(pairs.ts||'')||!/^[a-f0-9]{64}$/i.test(pairs.v1||''))return false;const h=createHmac('sha256',env.MP_WEBHOOK_SECRET).update('id:'+id+';request-id:'+rid+';ts:'+pairs.ts+';').digest();return timingSafeEqual(h,Buffer.from(pairs.v1,'hex'));}
 function safeCheckout(s){try{const u=new URL(s);return u.protocol==='https:'&&['www.mercadopago.com.br','mercadopago.com.br','www.mercadopago.com'].includes(u.hostname)?u.href:null}catch{return null}}
-function view(o,p){const out={id:o.id,kind:o.kind,state:o.state,activeUntil:o.active_until||null,amountCents:o.amount_cents};if(o.kind==='annual'&&o.state==='pending')out.checkoutUrl=safeCheckout(o.checkout_url);if(o.kind==='intro'&&o.state==='pending'&&p&&validPayment(p,o)){const tx=p.point_of_interaction?.transaction_data||{};if(typeof tx.qr_code==='string'&&tx.qr_code.length<2000)out.pix=tx.qr_code;if(typeof tx.qr_code_base64==='string'&&tx.qr_code_base64.length<500000&&/^[A-Za-z0-9+/=]+$/.test(tx.qr_code_base64))out.qr=tx.qr_code_base64;out.expires=p.date_of_expiration||null;}return out;}
-async function refreshOrder(o){if(o.payment_id){const p=await mp('/v1/payments/'+o.payment_id);return {o:await reconcile(p)||o,p};}if(o.state==='pending'&&o.kind==='annual'){const s=await mp('/v1/payments/search?external_reference='+encodeURIComponent(o.id)+'&sort=date_created&criteria=desc&limit=20');for(const item of s.results||[]){if(pid(item.id)&&item.status==='approved'){const p=await mp('/v1/payments/'+item.id);const r=await reconcile(p);if(r?.state==='approved')return{o:r,p};}}}return{o,p:null};}
+async function view(o,p){const out={id:o.id,kind:o.kind,state:o.state,activeUntil:o.active_until||null,amountCents:o.amount_cents};if(o.kind==='annual'&&o.state==='pending')out.checkoutUrl=safeCheckout(o.checkout_url);if(o.kind==='intro'&&o.state==='pending'&&p&&await validPayment(p,o)){const tx=p.point_of_interaction?.transaction_data||{};if(typeof tx.qr_code==='string'&&tx.qr_code.length<2000)out.pix=tx.qr_code;if(typeof tx.qr_code_base64==='string'&&tx.qr_code_base64.length<500000&&/^[A-Za-z0-9+/=]+$/.test(tx.qr_code_base64))out.qr=tx.qr_code_base64;out.expires=p.date_of_expiration||null;}return out;}
+async function refreshOrder(o){if(o.payment_id){const p=await mp('/v1/payments/'+o.payment_id);return {o:await reconcile(p)||o,p};}if(['creating','pending'].includes(o.state)){const s=await mp('/v1/payments/search?external_reference='+encodeURIComponent(o.id)+'&sort=date_created&criteria=desc&limit=20');for(const item of s.results||[]){if(pid(item.id)&&(o.kind==='intro'||item.status==='approved')){const p=await mp('/v1/payments/'+item.id);const r=await reconcile(p);if(r&&(o.kind==='intro'||r.state==='approved'))return{o:r,p};}}}return{o,p:null};}
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private,no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const action=String(req.query.action||'status');
  try{
+  if(action==='health'&&req.method==='GET'){const configured=!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL;let database=false,merchant=false;if(configured){await Promise.all([db('?select=id&limit=0').then(()=>{database=true}).catch(()=>{}),sellerId().then(()=>{merchant=true}).catch(()=>{})]);}return res.status(database&&merchant?200:503).json({configured,database,merchant,active:ready(),enforced:env.RAYUS_BILLING_ENFORCE==='1'});}
   if(action==='webhook'){if(req.method!=='POST'||!ready())return res.status(503).end();if(!signed(req))return res.status(401).end();if(req.body?.type&&req.body.type!=='payment')return res.status(200).end();const p=await mp('/v1/payments/'+String(req.query['data.id']));await reconcile(p);return res.status(200).end();}
   const user=await getUser(req);if(!user)return res.status(401).json({error:'Entre na sua conta RAYUS.'});
   if(action==='status'&&req.method==='GET'){
    if(!ready())return res.status(200).json({available:false,active:false});
-   let rows=await orders(user.id);const pending=rows.find(o=>['creating','pending'].includes(o.state));let current=null;if(pending){const r=await refreshOrder(pending);current=view(r.o,r.p);rows=rows.map(o=>o.id===r.o.id?r.o:o);}
+   let rows=await orders(user.id);const pending=rows.find(o=>['creating','pending'].includes(o.state));let current=null;if(pending){const r=await refreshOrder(pending);current=await view(r.o,r.p);rows=rows.map(o=>o.id===r.o.id?r.o:o);}
    const paid=rows.filter(active).sort((a,b)=>Date.parse(b.active_until)-Date.parse(a.active_until))[0],intro=rows.find(o=>o.kind==='intro'&&o.approved_at);
    return res.status(200).json({available:true,active:!!paid,activeUntil:paid?.active_until||null,next:intro?'annual':'intro',canRenew:!!intro&&!paid&&intro.state==='approved',current,owner:env.RAYUS_OWNER_ID===user.id});
   }
   if(action!=='create'||req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});
   if(!ready())return res.status(503).json({error:'Checkout em configuração. Nenhuma cobrança foi criada.'});
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{},kind=b.kind;if(!['intro','annual'].includes(kind)||b.accepted!==true)return res.status(400).json({error:'Revise e aceite as condições de contratação.'});
-  const rows=await orders(user.id),intro=rows.find(o=>o.kind==='intro'&&o.approved_at);
+  await sellerId();const rows=await orders(user.id),intro=rows.find(o=>o.kind==='intro'&&o.approved_at);
   if(rows.some(active)||kind==='intro'&&intro||kind==='annual'&&(!intro||intro.state!=='approved'||Date.parse(intro.active_until)>now()))return res.status(409).json({error:'Esta contratação não está disponível para sua conta neste momento.'});
-  const previous=rows.find(o=>o.kind===kind&&['creating','pending'].includes(o.state));if(previous){const r=await refreshOrder(previous);return res.status(200).json(view(r.o,r.p));}
+  const previous=rows.find(o=>o.kind===kind&&['creating','pending'].includes(o.state));if(previous){const r=await refreshOrder(previous);return res.status(200).json(await view(r.o,r.p));}
   const number=String(b.document||'').replace(/\D/g,'');if(kind==='intro'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para o Pix.'});
   const cents=kind==='intro'?3999:47988;let o;
   try{o=(await db('','POST',{user_id:user.id,kind,amount_cents:cents}))[0];}catch(e){if(e.status===409)return res.status(409).json({error:'Já existe uma cobrança em processamento. Atualize a página.'});throw e;}
   if(!o||!uuid(o.id))throw Error('Pedido inválido.');
   if(kind==='intro'){
    const p=await mp('/v1/payments','POST',{transaction_amount:39.99,description:'RAYUS Start - 30 dias',payment_method_id:'pix',external_reference:o.id,notification_url:notification,payer:{email:user.email,identification:{type:number.length===11?'CPF':'CNPJ',number}},date_of_expiration:endDate(now(),1)},o.id);
-   const next=await reconcile(p);if(!next)throw Error('Não foi possível validar a cobrança.');return res.status(200).json(view(next,p));
+   const next=await reconcile(p);if(!next)throw Error('Não foi possível validar a cobrança.');return res.status(200).json(await view(next,p));
   }
   const p=await mp('/checkout/preferences','POST',{items:[{id:'rayus-start-annual',title:'RAYUS Start - 12 meses de acesso',currency_id:'BRL',quantity:1,unit_price:479.88}],payer:{email:user.email},external_reference:o.id,notification_url:notification,back_urls:{success:base+'/checkout.html',pending:base+'/checkout.html',failure:base+'/checkout.html'},auto_return:'approved',payment_methods:{installments:12,excluded_payment_types:[{id:'ticket'},{id:'bank_transfer'},{id:'debit_card'},{id:'prepaid_card'}]},expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:endDate(now(),1)});
-  const url=safeCheckout(p.init_point);if(!url||!p.id)throw Error('Checkout indisponível.');o=await update(o.id,{state:'pending',preference_id:String(p.id),checkout_url:url},'&state=eq.creating')||await byId(o.id);return res.status(200).json(view(o));
+  const url=safeCheckout(p.init_point);if(!url||!p.id)throw Error('Checkout indisponível.');o=await update(o.id,{state:'pending',preference_id:String(p.id),checkout_url:url},'&state=eq.creating')||await byId(o.id);return res.status(200).json(await view(o));
  }catch{return res.status(503).json({error:'Não foi possível concluir. Se já iniciou uma cobrança, consulte o status antes de tentar novamente.'});}
 };
