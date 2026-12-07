@@ -1,5 +1,14 @@
 'use strict';
 const {cookie,cookieName,refreshName,request,getUser,setSession,clearSession,originOK}=require('../lib/rayus-auth');
+const {createHash}=require('node:crypto');
+async function approvedCheckout(req,email){
+ const token=cookie(req,'__Host-rayus-purchase'),key=process.env.RAYUS_DB_SERVICE_ROLE_KEY;
+ if(!key||!/^[a-f0-9]{64}$/.test(token))return null;
+ const hash=createHash('sha256').update(token).digest('hex');
+ const q=new URLSearchParams({guest_claim_hash:'eq.'+hash,guest_email:'eq.'+email.toLowerCase(),user_id:'is.null',state:'eq.approved',active_until:'gt.'+new Date().toISOString(),select:'id,payment_id',limit:'1'});
+ const r=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rayus_billing_orders?'+q,{headers:{apikey:key,...(key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+key})},cache:'no-store',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error('Billing unavailable');const rows=await r.json();return rows[0]?.payment_id?hash:null;
+}
 const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(s);
 const info=u=>({id:u.id,email:u.email,name:typeof u.user_metadata?.display_name==='string'?u.user_metadata.display_name.slice(0,100):''});
 async function profileRequest(u,token,data){
@@ -12,7 +21,7 @@ const validAvatar=x=>typeof x==='string'&&x.length<=90000&&(x===''||/^data:image
 
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
- const action=String(req.query.action||'session'),signup=process.env.RAYUS_BRANDED_SIGNUP==='1';
+ const action=String(req.query.action||'session'),signup=false;
  try{
   if(req.method==='GET'&&action==='session'){const u=await getUser(req);return res.status(200).json({user:u?info(u):null,signup});}
   if(req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});
@@ -26,16 +35,17 @@ module.exports=async(req,res)=>{
   if(action==='refresh'){const refresh=cookie(req,refreshName);if(!refresh)return res.status(401).json({error:'Entre novamente.'});const r=await request('token?grant_type=refresh_token','POST',{refresh_token:refresh});if(!r.ok||!r.data.user?.email_confirmed_at){clearSession(res);return res.status(401).json({error:'Sessão encerrada. Entre novamente.'});}setSession(res,r.data);return res.status(200).json({user:info(r.data.user)});}
   if(action==='logout'){const token=cookie(req,cookieName);if(token)await request('logout?scope=local','POST',{},token).catch(()=>{});clearSession(res);return res.status(200).json({ok:true});}
   if(action==='signup'||action==='recover'||action==='confirm'){
-   if(!signup&&(action==='signup'||(action==='confirm'&&b.type!=='recovery')))return res.status(503).json({error:'Novos cadastros serão liberados em breve.'});
+   // New accounts are authorized only by an approved checkout and the database trigger.
    if(action==='confirm'){
     if(typeof b.token_hash!=='string'||!/^[a-zA-Z0-9_-]{16,256}$/.test(b.token_hash)||!['email','recovery'].includes(b.type))return res.status(400).json({error:'Link inválido.'});
     const r=await request('verify','POST',{token_hash:b.token_hash,type:b.type});if(!r.ok||!r.data.user?.email_confirmed_at)return res.status(400).json({error:'Link inválido ou expirado.'});setSession(res,r.data);return res.status(200).json({user:info(r.data.user),recovery:b.type==='recovery'});
    }
    if(!validEmail(b.email))return res.status(400).json({error:'Informe um e-mail válido.'});
    if(action==='signup'&&(typeof b.password!=='string'||b.password.length<10||b.password.length>128))return res.status(400).json({error:'Escolha uma senha de 10 a 128 caracteres.'});
-   const url='https://rayus-mu.vercel.app/';
+   const claim=action==='signup'?await approvedCheckout(req,b.email.trim()):null;if(action==='signup'&&!claim)return res.status(402).json({error:'Confirme o pagamento do Start antes de criar sua conta.'});
+   const url='https://rayus.space/';
    const path=(action==='signup'?'signup':'recover')+'?redirect_to='+encodeURIComponent(url);
-   const r=await request(path,'POST',{email:b.email.trim().toLowerCase(),...(action==='signup'?{password:b.password}:{})});
+   const r=await request(path,'POST',{email:b.email.trim().toLowerCase(),...(action==='signup'?{password:b.password,data:{rayus_checkout_claim:claim}}:{})});
    if(!r.ok)return res.status(r.status===429?429:400).json({error:'Não foi possível concluir. Confira os dados e tente novamente mais tarde.'});
    return res.status(200).json({ok:true,message:'Se o e-mail estiver apto, você receberá um link da RAYUS.'});
   }
