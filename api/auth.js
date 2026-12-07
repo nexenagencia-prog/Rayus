@@ -1,7 +1,15 @@
 'use strict';
 const {cookie,cookieName,refreshName,request,getUser,setSession,clearSession,originOK}=require('../lib/rayus-auth');
 const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(s);
-const info=u=>({id:u.id,email:u.email});
+const info=u=>({id:u.id,email:u.email,name:typeof u.user_metadata?.display_name==='string'?u.user_metadata.display_name.slice(0,100):''});
+async function profileRequest(u,token,data){
+ const key=process.env.RAYUS_AUTH_PUBLIC_KEY, base=process.env.RAYUS_AUTH_URL;
+ const url=base+'/rest/v1/rayus_account_profiles?'+(data?'on_conflict=user_id':'user_id=eq.'+encodeURIComponent(u.id)+'&select=display_name,avatar');
+ const r=await fetch(url,{method:data?'POST':'GET',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json',...(data?{Prefer:'resolution=merge-duplicates,return=representation'}:{})},...(data?{body:JSON.stringify({user_id:u.id,...data})}:{}),cache:'no-store',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error('Profile unavailable');const rows=await r.json();return rows[0]||{display_name:info(u).name,avatar:''};
+}
+const validAvatar=x=>typeof x==='string'&&x.length<=90000&&(x===''||/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(x));
+
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const action=String(req.query.action||'session'),signup=process.env.RAYUS_BRANDED_SIGNUP==='1';
@@ -37,6 +45,29 @@ module.exports=async(req,res)=>{
    const u=await request('user','GET',null,b.access_token);if(!u.ok||!u.data.id||!u.data.email_confirmed_at)return res.status(401).json({error:'Link inválido ou expirado. Solicite outro link.'});
    const r=await request('user','PUT',{password:b.password},b.access_token);if(!r.ok)return res.status(400).json({error:'Não foi possível atualizar a senha. Escolha uma senha diferente ou solicite outro link.'});
    clearSession(res);return res.status(200).json({ok:true,email:u.data.email});
+  }
+  if(['profile-read','profile-save','account-password','account-email'].includes(action)){
+   const u=await getUser(req),token=cookie(req,cookieName);
+   if(!u)return res.status(401).json({error:'Entre novamente.'});
+   if(action==='profile-read')return res.status(200).json({profile:await profileRequest(u,token),user:info(u)});
+   if(action==='profile-save'){
+    if(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>100||!validAvatar(b.avatar))return res.status(400).json({error:'Informe um nome válido e uma foto de até 90 KB.'});
+    return res.status(200).json({profile:await profileRequest(u,token,{display_name:b.name.trim(),avatar:b.avatar})});
+   }
+   if(typeof b.currentPassword!=='string'||!b.currentPassword||b.currentPassword.length>128)return res.status(400).json({error:'Informe sua senha atual.'});
+   if(action==='account-password'&&(typeof b.password!=='string'||b.password.length<10||b.password.length>128||b.password===b.currentPassword))return res.status(400).json({error:'Escolha uma nova senha diferente, com 10 a 128 caracteres.'});
+   if(action==='account-email'&&(!validEmail(b.email)||b.email.trim().toLowerCase()===u.email.toLowerCase()))return res.status(400).json({error:'Informe um novo e-mail válido.'});
+   const verified=await request('token?grant_type=password','POST',{email:u.email,password:b.currentPassword});
+   if(!verified.ok||verified.data.user?.id!==u.id)return res.status(verified.status===429?429:403).json({error:verified.status===429?'Muitas tentativas. Tente mais tarde.':'Senha atual incorreta.'});
+   const updated=await request('user','PUT',action==='account-email'?{email:b.email.trim().toLowerCase()}:{password:b.password},verified.data.access_token);
+   if(!updated.ok){await request('logout?scope=local','POST',{},verified.data.access_token).catch(()=>{});return res.status(400).json({error:action==='account-email'?'Não foi possível solicitar a troca de e-mail. Confira o endereço e tente mais tarde.':'Não foi possível alterar a senha. Escolha outra senha e tente novamente.'});}
+   if(action==='account-password'){
+    const fresh=await request('token?grant_type=password','POST',{email:u.email,password:b.password}).catch(()=>null);
+    if(fresh?.ok&&fresh.data.user?.id===u.id){setSession(res,fresh.data);return res.status(200).json({ok:true});}
+    return res.status(200).json({ok:true,reauth:true});
+   }
+   await request('logout?scope=local','POST',{},verified.data.access_token).catch(()=>{});
+   return res.status(200).json({ok:true,message:'Solicitação enviada. Confirme a alteração pelos links recebidos nos e-mails atual e novo. O endereço atual continua válido até a confirmação.'});
   }
   if(action==='password'){const u=await getUser(req);if(!u)return res.status(401).json({error:'Entre novamente.'});if(typeof b.password!=='string'||b.password.length<10||b.password.length>128)return res.status(400).json({error:'Escolha uma senha de 10 a 128 caracteres.'});const r=await request('user','PUT',{password:b.password},cookie(req,cookieName));return res.status(r.ok?200:400).json(r.ok?{ok:true}:{error:'Não foi possível atualizar a senha.'});}
   return res.status(404).json({error:'Operação não encontrada.'});
