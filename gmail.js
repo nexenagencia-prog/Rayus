@@ -17,7 +17,7 @@ window.RayusGmail=(()=>{
   return new Promise((resolve,reject)=>{
    const fail=message=>{if(seq===sequence){connecting=false;emit()}reject(Error(message));};
    try{
-    const client=google.accounts.oauth2.initTokenClient({client_id:config.clientId,scope:['openid','email',SEND,...(withReplies?[META]:[])].join(' '),include_granted_scopes:false,
+    const client=google.accounts.oauth2.initTokenClient({client_id:config.clientId,scope:['openid','email',SEND].join(' '),include_granted_scopes:false,
      callback:async response=>{
       if(seq!==sequence)return reject(Error('Conexão cancelada.'));
       if(response.error||!response.access_token)return fail('Autorização Google não concluída.');
