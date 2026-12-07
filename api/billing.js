@@ -2,7 +2,7 @@
 // Billing is fail-closed until the operator configures credentials and completes sandbox validation.
 const {getUser,originOK}=require('../lib/rayus-auth');
 const {createHmac,timingSafeEqual}=require('node:crypto');
-const env=process.env,base='https://rayus-mu.vercel.app',notification=base+'/api/billing?action=webhook';
+const env=process.env,base='https://rayus.space',notification=base+'/api/billing?action=webhook';
 const ready=()=>env.RAYUS_BILLING_ACTIVE==='1'&&!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL&&/^\d+$/.test(env.MP_COLLECTOR_ID||'');
 const uuid=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s||'');
 const pid=s=>/^\d{1,30}$/.test(String(s||''));
