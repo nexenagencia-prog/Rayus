@@ -573,6 +573,7 @@ document.addEventListener('submit',e=>{
  assistantDraft=assistantSuggestion(c,assistantQuestion);render();
 });
 document.addEventListener('click',async e=>{
+ const nav=e.target.closest('#nav a[href="#agent"]');if(nav){assistantLegacy=false;if(location.hash==='#agent')render();return;}
  const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
  if(a==='assistant-campaigns'){campaignChannel='email';campaignEditor=null;location.hash='#campaigns';render();}
  else if(a==='assistant-terms')assistantSettings(activeAssistantCampaign());
@@ -580,7 +581,6 @@ document.addEventListener('click',async e=>{
  else if(a==='assistant-clear'){assistantQuestion='';assistantDraft='';render();}
  else if(a==='assistant-copy'){const el=$('#assistantDraft');if(!el)return;try{await navigator.clipboard.writeText(el.value);notify('Resposta copiada. Revise antes de enviar.');}catch{el.focus();el.select();notify('Selecione e copie a resposta manualmente.');}}
  else if(a==='assistant-return'){assistantLegacy=false;render();}
- else if(b.matches('a[href="#agent"]')){assistantLegacy=false;render();}
 });
 function runAgentTest(text){if(agentStopped||!String(text||'').trim())return;const cfg=agentConfig(),offer=campaignContext(state.campaigns.find(c=>c.id===agentTestOffer));const reply=agentReply(String(text).slice(0,500),offer,cfg,agentAgreedPrice);if(Number.isFinite(reply.agreedPrice))agentAgreedPrice=reply.agreedPrice;agentMessages.push({text:String(text).slice(0,500),reply});agentMessages=agentMessages.slice(-20);if(['Encerrar','Encaminhar'].includes(reply.action))agentStopped=true;render();}
 
