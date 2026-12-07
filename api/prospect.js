@@ -13,6 +13,21 @@ if(/\b(podolog\w*|podologia)\b/.test(t))return '8690904';
 if(/\b(tatuag\w*|tatuador\w*|piercing|body\s*piercer)\b/.test(t))return '9609206';
 if(/\b(esteticista|estetica\s*facial|estetica\s*corporal|depilador\w*|depilacao)\b/.test(t))return '9602502';
 if(/\b(dentist\w*|odontolog\w*)\b/.test(t))return '8630504';if(/\b(advogad\w*|advocacia)\b/.test(t))return '6911701';if(/\b(arquiteto\w*|arquitetura)\b/.test(t))return '7111100';if(/\b(fisioterap\w*)\b/.test(t))return '8650004';if(/\b(psicolog\w*)\b/.test(t))return '8650003';if(/\b(editor(?:a|es|as)? de videos?|edicao de videos?|pos producao de videos?)\b/.test(t))return '5912099';if(/\b(filmmaker\w*|videomaker\w*|videograf\w*|filmagem|filmagens|cinegraf\w*|produtor audiovisual|produtora audiovisual|producao audiovisual|producao de video\w*)\b/.test(t))return '7420004';if(/\b(fotograf\w*)\b/.test(t))return '7420001';if(/\b(lancher\w*|lanchonet\w*|hamburguer\w*|xis)\b/.test(t))return '5611203';if(/\b(delivery|marmit\w*)\b/.test(t))return '5620104';if(/\b(acai\w*)\b/.test(t))return '5611203';if(/\b(estetic\w*|esthet\w*|aesthet\w*|aestetic\w*)\b/.test(t))return '9602502';if(/\b(salao de beleza|saloes de beleza|cabeleireir\w*|barbearia\w*|manicure\w*)\b/.test(t))return '9602501';return null;}
+
+// Buyer intent: these professions are prospecting potential buyers, not peers.
+const eventBuyer=n=>/^(?:(?:contratantes? de )?(?:palestrantes?|palestras?|cerimonial(?:istas?)?|mestres? de cerimonias?|speakers?))(?: (?:corporativ[ao]s?|profissionais?))?$/.test(clean(n));
+const eventCodes=['8230001','8230002','8599604','9411100','5620102','5510801'];
+const eventTerms='organizacao de eventos;organizadora de eventos;agencia de eventos;eventos corporativos;event planner;event planning;event management;event venue;event space;event centre;event center;convention center;convention centre;conference center;conference centre;centro de convencoes;centro de eventos;congressos;feiras;buffet;treinamento empresarial;associacao comercial;wedding venue;espaco de eventos;casamentos;formaturas';
+const eventDirectory=[["CI9 Eventos","São Paulo","SP","https://ci9eventos.com.br/contato","11956194369","contato@ci9eventos.com.br",true,"Agência de eventos corporativos"],["Bizz Eventos e Palestras","São Paulo","SP","https://bizzeventosepalestras.com.br/","","",false,"Agência de eventos, palestras e mestres de cerimônias"],["Tuna Eventos","São Paulo","SP","https://tunaevents.live/","","contato@tunaevents.com.br",false,"Congressos e eventos corporativos"],["JDE Organização de Eventos","São Paulo","SP","https://www.jdeeventos.com.br/Contato.aspx","","contato@jdeeventos.com.br",false,"Organização de congressos e eventos"],["Interface Eventos","São Paulo","SP","https://interfaceeventos.com.br/","","",false,"Agência de eventos corporativos"],["Shimai Eventos","São Paulo","SP","https://shimaieventos.com.br/eventos_corporativo/","","",false,"Convenções e eventos corporativos"],["Grupo EBS","São Paulo","SP","https://www.grupoebs.com.br/","","",false,"Feiras, eventos de negócios e RH"],["All Party Eventos","São Paulo","SP","https://www.allpartyeventos.com.br/assessoria-de-eventos-corporativos.php","","comercial@allpartyeventos.com.br",false,"Assessoria de eventos corporativos"],["ATO3 Eventos","São Paulo","SP","https://ato3.com.br/","","",false,"Congressos e eventos corporativos"],["BCD Meetings & Events","São Paulo","SP","https://bcdme.com/pt-br/contato/","","",false,"Eventos corporativos"],["OPUS Viagens e Eventos","São Paulo","SP","https://www.opusviagens.com.br/eventos-corporativos/","","",false,"Congressos e convenções"],["Supply Eventos","São Paulo","SP","https://www.supplyeventos.com.br/contato","11983396540","supplyeventos@uol.com.br",false,"Equipes para eventos e cerimonial"],["Trópico Eventos","Curitiba","PR","https://www.tropicoeventos.com/","41985322202","contato@tropicoeventos.com",true,"Agência de eventos corporativos"],["Onix Eventos","Curitiba","PR","https://onixeventos.com.br/","","",false,"Congressos e convenções"],["FM Agência","Curitiba","PR","https://fmagencia.com.br/","","",false,"Congressos e seminários"],["Eloar Eventos","Florianópolis","SC","https://www.eloareventos.com.br/","48991021184","contato@eloareventos.com.br",true,"Congressos científicos e eventos corporativos"],["Ziliotto Eventos","Florianópolis","SC","https://www.ziliottoeventos.com.br/","","contato@ziliottoeventos.com.br",false,"Convenções e congressos"],["Celebrare Con te","Porto Alegre","RS","https://www.celebrareconte.com.br/","","contato@celebrareconte.com.br",false,"Organização de eventos corporativos"],["Márcia Rech Eventos","Porto Alegre","RS","https://marciarech.com.br/","","",false,"Congressos e mestres de cerimônias"],["Tribeca Eventos","Porto Alegre","RS","https://www.tribecaeventos.com.br/contato","","diretoria@tribecaeventos.com.br",false,"Congressos e feiras"],["Envolve","Goiânia","GO","https://www.envolve.com.br/","62999807469","contato@envolve.com.br",true,"Eventos corporativos"],["Elo Eventos","Goiânia","GO","https://eloeventos.com/contato/","","",false,"Organização de eventos"]];
+function knownEventBuyers(all,nearby,requestedState,origin){
+ const towns=new Map(nearby.map(t=>[ufCodes[t.codigo_uf]+':'+clean(t.nome),t]));
+ return eventDirectory.flatMap(([name,city,uf,website,phone,email,wa,activity])=>{
+ const town=towns.get(uf+':'+clean(city));if(!town)return [];
+ const number=phone?'55'+phone:'';
+ return [{id:'event-buyer:'+uf+':'+clean(name).replace(/ /g,'-'),name,city,uf,activity,phone:number,phones:number?[number]:[],email,website,sourceUrl:website,source:'Site comercial público',status:'Potencial contratante — contratação não confirmada',whatsapp:wa?'divulgado':'não verificado',whatsappNumbers:wa?[number]:[],...(requestedState?{}:{distanceKm:Math.round(distance(origin,town)*10)/10})}];
+ });
+}
+
 function registeredEmail(value){const s=typeof value==='string'?value.trim():'';return s.length<=254&&/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(s)?s:'';}
 function contactNumbers(value){const values=Array.isArray(value)?value:[value],out=[];for(const v of values){let raw=typeof v==='object'&&v!==null?String(v.ddd||'')+' '+String(v.numero||v.telefone||v.number||''):String(v||'');const link=raw.match(/(?:https?:\/\/)?(?:wa\.me\/|(?:api|web)\.whatsapp\.com\/send\?[^\s#]*?phone=)(\+?\d{10,13})(?!\d)/i);const matches=link?[link[1]]:raw.match(/(?:\+?55[\s.-]*)?\(?[1-9]\d\)?[\s.-]*[2-9]\d{3,4}[\s.-]*\d{4}(?!\d)/g)||[];for(let p of matches){p=p.replace(/\D/g,'');if(p.length===10||p.length===11)p='55'+p;if(/^55[1-9]\d(?:[2-5]\d{7}|9\d{8})$/.test(p))out.push(p)}}return [...new Set(out)]}
 // Explicit WhatsApp destinations in authorized business feed fields only.
@@ -154,7 +169,7 @@ module.exports=async(req,res)=>{
  if(!await require('../lib/rayus-auth').requireUser(req,res))return;
  if(req.method!=='GET'||req.query.status==='1')return unifiedSearch(req,res);
  const requestedState=stateCode(req.query.city);
- if(!requestedState&&(!req.query.radius||req.query.radius==='municipio')){
+ if(!eventBuyer(req.query.niche)&&!requestedState&&(!req.query.radius||req.query.radius==='municipio')){
   const city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim();
   if(req.query.cursor||req.query.noSite==='yes'||!city||!niche||city.length>100||niche.length>100)return unifiedSearch(req,res);
   let mapRows=[],mapNote='';
@@ -183,7 +198,7 @@ module.exports=async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   return res.status(200).json({...body,error:undefined,results:merged,total:mapRows.length?null:body.total??null,cursor:code===200?body.cursor:null,classificationNote:[mapNote,body.classificationNote].filter(Boolean).join(' '),warning:code!==200?'A fonte CNPJ não respondeu; exibindo os registros comerciais disponíveis.':body.warning});
  }
- const radius=requestedState?200:Number(req.query.radius),city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim(),rawCursor=String(req.query.cursor||'');
+ const radius=requestedState?200:((!req.query.radius||req.query.radius==='municipio')?5:Number(req.query.radius)),city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim(),rawCursor=String(req.query.cursor||'');
  if(![5,10,20,50,100,150,200,400,500].includes(radius)||!city||!niche||city.length>100||niche.length>100||rawCursor.length>2000)return res.status(400).json({error:'Informe segmento, cidade e raio válidos.'});
  try{
   const all=await geographicCities();
@@ -209,14 +224,16 @@ module.exports=async(req,res)=>{
    const valid=(n,max)=>n===null||(Number.isInteger(n)&&n>=0&&n<=max);
    if(!Number.isInteger(pos.tile)||pos.tile<0||pos.tile>=tiles.length||!valid(pos.osm,10000)||!valid(pos.reviewed,10000)||!valid(pos.places,100000)||!valid(pos.town,nearby.length-1)||typeof pos.provider!=='string'||pos.provider.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
   }
-  const notes=[],results=[],sourceStatus={};
+  const buyer=eventBuyer(niche),mapReq=buyer?{...req,query:{...req.query,niche:eventTerms}}:req;
+  const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState,origin):[],sourceStatus={};
+  if(buyer){sourceStatus.eventDirectory={count:results.length};notes.push('Potenciais contratantes e parceiros de eventos; não significa que exista contratação aberta.');}
   const town=pos.town===null?null:nearby[pos.town];
   const collect=async(field,fn)=>{
    if(pos[field]===null)return;
    try{
     const batchSize=field==='places'?200:limit;
     const maxOffset=field==='places'?100000:10000;
-    const page=await fn(req,tiles[pos.tile],radius,pos[field],batchSize);
+    const page=await fn(mapReq,tiles[pos.tile],Math.min(radius,200),pos[field],batchSize);
     const rows=requestedState?page.results.filter(x=>stateCode(x.uf)===requestedState).map(({distanceKm,...x})=>x):page.results;
     results.push(...rows);sourceStatus[field]={count:rows.length};
     pos[field]=page.more&&pos[field]+batchSize<=maxOffset?pos[field]+batchSize:null;
@@ -226,7 +243,9 @@ module.exports=async(req,res)=>{
    if(!town)return;
    let status=200,body={};const capture={setHeader(){},status(n){status=n;return this},json(b){body=b;return b}};
    try{
-    await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:pos.provider,limit:String(Math.min(10,limit))}},capture);
+    let codeIndex=0,providerCursor=pos.provider;
+    if(buyer&&pos.provider.startsWith('evt:')){let cur;try{cur=JSON.parse(pos.provider.slice(4))}catch{}if(!Array.isArray(cur)||!Number.isInteger(cur[0])||cur[0]<0||cur[0]>=eventCodes.length||typeof cur[1]!=='string')throw Error('Cursor inválido');[codeIndex,providerCursor]=cur;}
+    await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,niche:buyer?eventCodes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(Math.min(10,limit))}},capture);
     if(status!==200){
      sourceStatus.registry={error:true,status};
      notes.push('Fonte empresarial: '+String(body.error||'consulta indisponível'));
@@ -234,10 +253,11 @@ module.exports=async(req,res)=>{
      pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';return;
     }
     const rows=Array.isArray(body.results)?body.results:[];
-    results.push(...rows.filter(x=>!requestedState||stateCode(x.uf)===requestedState).map(x=>requestedState?x:({...x,distanceKm:Math.round(town.distanceKm*10)/10})));
+    results.push(...rows.filter(x=>!requestedState||stateCode(x.uf)===requestedState).map(x=>({...x,...(buyer?{status:'Potencial contratante — contratação não confirmada'}:{}),...(requestedState?{}:{distanceKm:Math.round(town.distanceKm*10)/10})})));
     sourceStatus.registry={count:rows.length,city:town.nome};
     if(body.classificationNote)notes.push(body.classificationNote);
-    if(body.cursor&&body.cursor!==pos.provider){pos.provider=String(body.cursor);}
+    if(body.cursor&&body.cursor!==providerCursor){pos.provider=buyer?'evt:'+JSON.stringify([codeIndex,String(body.cursor)]):String(body.cursor);}
+    else if(buyer&&codeIndex+1<eventCodes.length){pos.provider='evt:'+JSON.stringify([codeIndex+1,'']);}
     else{pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';}
    }catch{sourceStatus.registry={error:true};pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';notes.push('Fonte empresarial temporariamente indisponível.');}
   };
