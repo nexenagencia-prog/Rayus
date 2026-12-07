@@ -17,7 +17,7 @@ const now=()=>Date.now();
 const active=o=>o.state==='approved'&&Date.parse(o.active_until)>now();
 const endDate=(start,days)=>new Date(start+days*86400000).toISOString();
 async function validPayment(p,o){
- return p&&pid(p.id)&&String(p.external_reference)===o.id&&String(p.collector_id)===await sellerId()&&p.currency_id==='BRL'&&Math.round(Number(p.transaction_amount)*100)===o.amount_cents&&p.live_mode===true&&(o.kind==='intro'?(o.guest_email?['pix','credit_card'].includes(p.payment_type_id)||p.payment_method_id==='pix':p.payment_method_id==='pix'):true);
+ return p&&pid(p.id)&&String(p.external_reference)===o.id&&String(p.collector_id)===await sellerId()&&p.currency_id==='BRL'&&Math.round(Number(p.transaction_amount)*100)===o.amount_cents&&p.live_mode===true&&(o.kind==='intro'?(o.guest_email?true:p.payment_method_id==='pix'):true);
 }
 async function reconcile(p){
  if(!uuid(p?.external_reference))return null;const o=await byId(p.external_reference);if(!o||!await validPayment(p,o))return null;
