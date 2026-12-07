@@ -227,6 +227,8 @@ module.exports=async(req,res)=>{
   const buyer=eventBuyer(niche),mapReq=buyer?{...req,query:{...req.query,niche:eventTerms}}:req;
   const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState,origin):[],sourceStatus={};
   if(buyer){sourceStatus.eventDirectory={count:results.length};notes.push('Potenciais contratantes e parceiros de eventos; não significa que exista contratação aberta.');}
+  // Return reviewed contacts immediately; subsequent pages continue national sources.
+  if(buyer&&!rawCursor&&results.length){res.setHeader('Cache-Control','no-store');return res.status(200).json({results:results.sort((a,b)=>Number(!!b.whatsappNumbers.length)-Number(!!a.whatsappNumbers.length)),cursor:JSON.stringify(pos),total:null,scope:requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' ')});}
   const town=pos.town===null?null:nearby[pos.town];
   const collect=async(field,fn)=>{
    if(pos[field]===null)return;
