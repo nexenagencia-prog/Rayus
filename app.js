@@ -523,6 +523,76 @@ function pipelineValue(l){const n=l.crmValue;return n!==''&&n!=null&&Number.isFi
 function pipelineTotals(rows){const stages=Object.fromEntries(crmStages.map(stage=>[stage,{count:0,cents:0}]));let unpriced=0;for(const l of rows){const n=pipelineValue(l),stage=crmStage(l);stages[stage].count++;if(n===null){unpriced++;continue;}stages[stage].cents+=Math.round(n*100);}const won=stages['Venda concluída'].cents/100,lost=stages['Perdido'].cents/100,open=crmStages.filter(stage=>stage!=='Venda concluída'&&stage!=='Perdido').reduce((sum,stage)=>sum+stages[stage].cents,0)/100;return {open,won,lost,unpriced,stages};}
 function pipelineDue(l){return !['Venda concluída','Perdido'].includes(crmStage(l))&&l.consent!=='no'&&l.crmFollowup&&new Date(l.crmFollowup+'T'+(l.crmFollowupTime||'00:00')).getTime()<=Date.now();}
 function pipelineMatches(l,q){return normText([l.name,l.niche,l.city,l.crmOpportunity,prospectEmail(l)].filter(Boolean).join(' ')).includes(normText(q));}
+
+/* CRM: independent, user-specific revenue planning. No billing or pipeline mutations. */
+const goalModes={monthly:'Mensal (recorrente)',annual:'Anual (contrato)',singleMonthly:'Avulso · vendas por mês',singleAnnual:'Avulso · vendas por ano'};
+function goalNumber(v,max,integer=false){const n=Number(v);if(!Number.isFinite(n)||n<0)return 0;return Math.min(max,integer?Math.floor(n):Math.round(n*100)/100);}
+function goalData(){
+ const raw=state.crmRevenueGoal;
+ if(!raw||typeof raw!=='object'||!Array.isArray(raw.items))state.crmRevenueGoal={target:10000,period:'monthly',items:[]};
+ return state.crmRevenueGoal;
+}
+function goalItemAnnual(item){const cents=Math.round(goalNumber(item.price,999999999)*100);return cents*(['monthly','singleMonthly'].includes(item.mode)?12:1);}
+function goalNumbers(g){
+ const annual=g.items.reduce((sum,item)=>sum+goalItemAnnual(item)*goalNumber(item.quantity,1000000,true),0)/100;
+ const monthly=annual/12, target=goalNumber(g.target,999999999), value=g.period==='annual'?annual:monthly;
+ return {annual,monthly,target,value,left:Math.max(0,target-value),pct:target>0?value/target*100:0};
+}
+function goalResults(g){
+ const n=goalNumbers(g),period=g.period==='annual'?'anual':'mensal';
+ return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px"><div><small>Equivalente mensal</small><div style="font-size:clamp(19px,3vw,28px);font-weight:600;overflow-wrap:anywhere">'+money(n.monthly)+'</div></div><div><small>Valor integral anual projetado</small><div style="font-size:clamp(19px,3vw,28px);font-weight:600;overflow-wrap:anywhere">'+money(n.annual)+'</div></div><div><small>Falta para a meta '+period+'</small><div style="font-size:clamp(19px,3vw,28px);font-weight:600;overflow-wrap:anywhere">'+money(n.left)+'</div></div></div><div class="row spread" style="flex-wrap:wrap"><small>Meta '+period+': '+money(n.target)+'</small><strong>'+n.pct.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%</strong></div><div role="progressbar" aria-label="Progresso projetado da meta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.min(100,n.pct).toFixed(1)+'" style="height:10px;border-radius:8px;background:var(--line);overflow:hidden"><div style="height:100%;border-radius:8px;background:var(--accent);width:'+Math.min(100,n.pct)+'%;transition:width .18s"></div></div><small>'+(n.target<=0?'Defina uma meta maior que zero.':n.left<=0?'Meta atingida na simulação.':'Ajuste as quantidades para simular como atingir sua meta.')+'</small>';
+}
+function goalItemResult(g,item){
+ const annual=goalItemAnnual(item)/100, monthly=annual/12, qty=goalNumber(item.quantity,1000000,true), n=goalNumbers(g), unit=g.period==='annual'?annual:monthly;
+ const more=unit>0?Math.ceil(Math.max(0,n.left-0.000001)/unit):0;
+ return '<span>Mensal: <strong>'+money(monthly*qty)+'</strong> · Anual: <strong>'+money(annual*qty)+'</strong></span>'+(unit>0&&n.left>0?'<small style="display:block;margin-top:4px">Se fechar somente este item, faltam '+more.toLocaleString('pt-BR')+' '+(['monthly','annual'].includes(item.mode)?'contrato(s)':'venda(s) no período do item')+'.</small>':'');
+}
+function goalRow(g,item,i){
+ const max=Math.max(20,100,goalNumber(item.quantity,1000000,true));
+ return '<article style="border-top:1px solid var(--line);padding:14px 0;min-width:0" data-goal-row="'+i+'"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end"><label>Produto, serviço ou plano<input data-goal-field="name" maxlength="120" placeholder="Ex.: Consultoria" value="'+esc(item.name)+'"></label><label>Valor (R$)<input data-goal-field="price" type="number" min="0" max="999999999" step="0.01" inputmode="decimal" value="'+goalNumber(item.price,999999999)+'"></label><label>Tipo de cobrança<select data-goal-field="mode">'+Object.entries(goalModes).map(([value,label])=>opt(value,label,item.mode)).join('')+'</select></label><label>Quantidade planejada<input data-goal-field="quantity" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="'+goalNumber(item.quantity,1000000,true)+'"></label></div><div class="row" style="gap:10px;margin-top:10px;flex-wrap:wrap"><input type="range" min="0" max="'+max+'" step="1" data-goal-field="range" aria-label="Simular quantidade do item '+(i+1)+'" value="'+goalNumber(item.quantity,1000000,true)+'" style="flex:1;min-width:120px;accent-color:var(--accent);padding:0"><button type="button" class="ghost" data-goal-remove="'+i+'" aria-label="Remover item '+(i+1)+'">Remover</button></div><div data-goal-item-result style="margin-top:10px;overflow-wrap:anywhere">'+goalItemResult(g,item)+'</div></article>';
+}
+function crmRevenuePlanner(){
+ const g=goalData();
+ return '<section id="crmRevenuePlanner" class="card stack" style="margin-bottom:18px;gap:16px"><div><div class="eyebrow">PLANEJAMENTO COMERCIAL</div><h2 style="margin:5px 0">Meta personalizada</h2><p style="margin:0">Defina seu objetivo e simule quantos serviços, produtos ou planos precisa vender.</p></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px"><label>Meta de faturamento (R$)<input type="number" data-goal-setting="target" min="0" max="999999999" step="0.01" inputmode="decimal" value="'+goalNumber(g.target,999999999)+'"></label><label>Período da meta<select data-goal-setting="period">'+opt('monthly','Mensal',g.period)+opt('annual','Anual',g.period)+'</select></label></div><div id="crmGoalResults" class="stack" style="gap:12px" aria-live="polite">'+goalResults(g)+'</div><details open><summary style="cursor:pointer;font-weight:500">Meus serviços, produtos e planos · '+g.items.length+'</summary><div style="margin-top:12px">'+(g.items.length?g.items.map((item,i)=>goalRow(g,item,i)).join(''):'<p>Adicione seu primeiro produto ou serviço para começar a simulação.</p>')+'</div><button type="button" class="ghost" data-goal-add style="margin-top:8px">+ Adicionar produto, serviço ou plano</button></details><small>Contratos mensais: preço × quantidade × 12 para o anual. Contratos anuais: valor cheio × quantidade. Vendas avulsas: volume planejado no período indicado. Projeção bruta, não representa vendas concluídas, recebimentos ou lucro.</small></section>';
+}
+function refreshGoalResults(root,g){
+ root.querySelector('#crmGoalResults').innerHTML=goalResults(g);
+ root.querySelectorAll('[data-goal-row]').forEach(row=>{const item=g.items[Number(row.dataset.goalRow)];if(item)row.querySelector('[data-goal-item-result]').innerHTML=goalItemResult(g,item);});
+}
+function goalEdit(e){
+ const t=e.target,root=t.closest('#crmRevenuePlanner');if(!root)return;
+ const setting=t.dataset.goalSetting,field=t.dataset.goalField;if(!setting&&!field)return;
+ if(t.type==='number'&&t.validity.badInput)return;
+ const g=goalData();
+ if(setting==='target')g.target=goalNumber(t.value,999999999);
+ else if(setting==='period'&&['monthly','annual'].includes(t.value))g.period=t.value;
+ else if(field){
+  const row=t.closest('[data-goal-row]'),item=g.items[Number(row?.dataset.goalRow)];if(!item)return;
+  if(field==='name')item.name=t.value.slice(0,120);
+  if(field==='price')item.price=goalNumber(t.value,999999999);
+  if(field==='mode'&&Object.hasOwn(goalModes,t.value))item.mode=t.value;
+  if(field==='quantity'||field==='range'){
+   item.quantity=goalNumber(t.value,1000000,true);
+   const range=row.querySelector('[data-goal-field="range"]'),quantity=row.querySelector('[data-goal-field="quantity"]');
+   if(field==='range')quantity.value=item.quantity;else{range.max=Math.max(100,item.quantity,Number(range.max));range.value=item.quantity;}
+  }
+ }
+ if(e.type==='change'&&t.type==='number')t.value=setting==='target'?g.target:g.items[Number(t.closest('[data-goal-row]').dataset.goalRow)][field];
+ refreshGoalResults(root,g);save();
+}
+document.addEventListener('input',goalEdit);
+document.addEventListener('change',goalEdit);
+document.addEventListener('click',e=>{
+ const root=e.target.closest('#crmRevenuePlanner');if(!root)return;
+ const add=e.target.closest('[data-goal-add]'),remove=e.target.closest('[data-goal-remove]');if(!add&&!remove)return;
+ const g=goalData(),previous=g.items.slice();
+ if(add){if(g.items.length>=100){notify('Limite de 100 itens por meta.');return;}g.items.push({name:'',price:0,mode:'singleMonthly',quantity:0});}
+ else{const i=Number(remove.dataset.goalRemove);if(!Number.isInteger(i)||i<0||i>=g.items.length)return;g.items.splice(i,1);}
+ if(!save()){g.items=previous;return;}
+ root.outerHTML=crmRevenuePlanner();
+ if(add)document.querySelector('#crmRevenuePlanner [data-goal-row]:last-child [data-goal-field="name"]')?.focus({preventScroll:true});
+});
+
 function crm(){
  const selected=state.leads.find(l=>l.id===crmSelected);if(selected)return crmDetail(selected);
  const all=state.leads,tot=pipelineTotals(all),due=all.filter(pipelineDue),active=all.filter(l=>!['Venda concluída','Perdido'].includes(crmStage(l)));
@@ -534,6 +604,7 @@ function crm(){
  const board=crmStages.filter(s=>pipelineFilter==='all'||pipelineFilter==='due'||pipelineFilter===s).map(stage=>{const rows=visible.filter(l=>crmStage(l)===stage);return '<section style="min-width:265px;width:265px;flex:0 0 265px;display:flex;flex-direction:column;gap:10px"><div class="row spread" style="padding:8px 4px;border-bottom:2px solid '+pipelineColors[crmStages.indexOf(stage)]+'"><strong>'+esc(stage)+'</strong><small>'+rows.length+'</small></div>'+(rows.length?rows.map(card).join(''):'<div class="card empty" style="padding:18px">Nenhuma oportunidade</div>')+'</section>';}).join('');
  return head('START / CRM','CRM de vendas','Acompanhe cada oportunidade da captação ao fechamento.','<div class="row" style="flex-wrap:wrap"><a class="button ghost" href="#leads">Meus contatos</a><button type="button" data-action="lead">+ Novo contato</button></div>')+
  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px">'+metrics+'</div>'+
+ crmRevenuePlanner()+
  '<section class="card stack" style="margin-bottom:18px"><div class="row spread" style="flex-wrap:wrap"><h2>Seu funil de vendas</h2><span class="pill">START · INCLUSO</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px">'+stages+'</div><small>Valores cadastrados manualmente. '+tot.unpriced+' contato(s) sem valor definido. Vendas perdidas: '+esc(money(tot.lost))+'.</small></section>'+
  '<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px"><button type="button" class="'+(pipelineFilter==='all'?'':'ghost')+'" data-action="pipeline-filter" data-id="all">Todas as etapas</button><button type="button" class="'+(pipelineFilter==='due'?'':'ghost')+'" data-action="pipeline-filter" data-id="due">Retornos pendentes · '+due.length+'</button><form id="pipelineSearch" class="row" style="flex:1;min-width:200px"><input name="query" aria-label="Buscar contato ou oportunidade" placeholder="Buscar contato ou oportunidade" value="'+esc(pipelineQuery)+'"><button class="ghost">Buscar</button></form>'+(pipelineQuery?'<button class="ghost" data-action="pipeline-clear">Limpar busca</button>':'')+'</div>'+
  (all.length?'<div style="display:flex;gap:14px;overflow-x:auto;padding-bottom:16px;align-items:flex-start">'+board+'</div>':'<div class="card empty"><h2>Comece a organizar suas vendas</h2><p>Salve empresas encontradas na Rayus ou cadastre seu primeiro contato. Elas aparecem no funil automaticamente.</p><a class="button" href="#search">Encontrar clientes</a></div>')+
