@@ -1,13 +1,16 @@
 'use strict';
 const {cookie,cookieName,refreshName,request,getUser,setSession,clearSession,originOK}=require('../lib/rayus-auth');
 const {createHash}=require('node:crypto');
-async function approvedCheckout(req,email){
- const token=cookie(req,'__Host-rayus-purchase'),key=process.env.RAYUS_DB_SERVICE_ROLE_KEY;
- if(!key||!/^[a-f0-9]{64}$/.test(token))return null;
+async function approvedCheckout(req,email,plan){
+ if(!['start','pro','business'].includes(plan))return null;
+ const key=process.env.RAYUS_DB_SERVICE_ROLE_KEY;if(!key)return null;
+ for(const token of [cookie(req,'__Host-rayus-purchase-'+plan),cookie(req,'__Host-rayus-purchase')]){
+ if(!/^[a-f0-9]{64}$/.test(token))continue;
  const hash=createHash('sha256').update(token).digest('hex');
- const q=new URLSearchParams({guest_claim_hash:'eq.'+hash,guest_email:'eq.'+email.toLowerCase(),user_id:'is.null',state:'eq.approved',active_until:'gt.'+new Date().toISOString(),select:'id,payment_id',limit:'1'});
+ const q=new URLSearchParams({guest_claim_hash:'eq.'+hash,plan:'eq.'+plan,guest_email:'eq.'+email.toLowerCase(),user_id:'is.null',state:'eq.approved',active_until:'gt.'+new Date().toISOString(),select:'id,payment_id',limit:'1'});
  const r=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rayus_billing_orders?'+q,{headers:{apikey:key,...(key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+key})},cache:'no-store',signal:AbortSignal.timeout(10000)});
- if(!r.ok)throw Error('Billing unavailable');const rows=await r.json();return rows[0]?.payment_id?hash:null;
+ if(!r.ok)throw Error('Billing unavailable');const rows=await r.json();if(rows[0]?.payment_id)return hash;
+ }return null;
 }
 const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(s);
 const info=u=>({id:u.id,email:u.email,name:typeof u.user_metadata?.display_name==='string'?u.user_metadata.display_name.slice(0,100):''});
@@ -42,7 +45,7 @@ module.exports=async(req,res)=>{
    }
    if(!validEmail(b.email))return res.status(400).json({error:'Informe um e-mail válido.'});
    if(action==='signup'&&(typeof b.password!=='string'||b.password.length<10||b.password.length>128))return res.status(400).json({error:'Escolha uma senha de 10 a 128 caracteres.'});
-   const claim=action==='signup'?await approvedCheckout(req,b.email.trim()):null;if(action==='signup'&&!claim)return res.status(402).json({error:'Confirme o pagamento do seu plano antes de criar sua conta.'});
+   const claim=action==='signup'?await approvedCheckout(req,b.email.trim(),b.plan===undefined?'start':b.plan):null;if(action==='signup'&&!claim)return res.status(402).json({error:'Confirme o pagamento do seu plano antes de criar sua conta.'});
    const url='https://rayus.space/';
    const path=(action==='signup'?'signup':'recover')+'?redirect_to='+encodeURIComponent(url);
    const r=await request(path,'POST',{email:b.email.trim().toLowerCase(),...(action==='signup'?{password:b.password,data:{rayus_checkout_claim:claim}}:{})});
