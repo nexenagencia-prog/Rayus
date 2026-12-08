@@ -42,7 +42,7 @@ module.exports=async(req,res)=>{
    }
    if(!validEmail(b.email))return res.status(400).json({error:'Informe um e-mail válido.'});
    if(action==='signup'&&(typeof b.password!=='string'||b.password.length<10||b.password.length>128))return res.status(400).json({error:'Escolha uma senha de 10 a 128 caracteres.'});
-   const claim=action==='signup'?await approvedCheckout(req,b.email.trim()):null;if(action==='signup'&&!claim)return res.status(402).json({error:'Confirme o pagamento do Start antes de criar sua conta.'});
+   const claim=action==='signup'?await approvedCheckout(req,b.email.trim()):null;if(action==='signup'&&!claim)return res.status(402).json({error:'Confirme o pagamento do seu plano antes de criar sua conta.'});
    const url='https://rayus.space/';
    const path=(action==='signup'?'signup':'recover')+'?redirect_to='+encodeURIComponent(url);
    const r=await request(path,'POST',{email:b.email.trim().toLowerCase(),...(action==='signup'?{password:b.password,data:{rayus_checkout_claim:claim}}:{})});

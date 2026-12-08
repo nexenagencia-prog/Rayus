@@ -285,6 +285,7 @@ function openCampaignMailPreview(campaigns,options={}){
 }
 let campaignBatchRunning=false;
 function reviewCampaignBatch(id,all=false,onlyEmails=null,listName=''){
+ if(!commercialAllowed(2)){notify('Envios coletivos disponíveis no Pro e Business.');return;}
  if(campaignBatchRunning){notify('Já existe um envio em andamento.');return;}
  const c=state.emailCampaigns.find(v=>v.id===id);if(!c)return;
  const campaigns=all?state.emailCampaigns:[c],queue=[],seen=new Set(),filter=onlyEmails?new Set(onlyEmails):null;let skipped=0,duplicates=0;
@@ -597,6 +598,7 @@ document.addEventListener('click',e=>{
 });
 
 function crm(){
+ if(!commercialAllowed(2))return head('START / CRM','CRM básico','Organize contatos, listas e registros comerciais. O funil e as metas estão no Pro.')+'<section class="card stack"><h2>Seus contatos</h2><p>Abra a ficha de cada contato para registrar interações.</p><a class="button" href="#leads">Meus contatos</a><a class="button ghost" href="https://rayuslp.space/#planos" target="_blank" rel="noopener noreferrer">Conhecer o Pro</a></section>';
  const selected=state.leads.find(l=>l.id===crmSelected);if(selected)return crmDetail(selected);
  const all=state.leads,tot=pipelineTotals(all),due=all.filter(pipelineDue),active=all.filter(l=>!['Venda concluída','Perdido'].includes(crmStage(l)));
  const visible=all.filter(l=>pipelineMatches(l,pipelineQuery)&&(pipelineFilter==='all'||(pipelineFilter==='due'?pipelineDue(l):crmStage(l)===pipelineFilter)));
@@ -605,10 +607,10 @@ function crm(){
  const stages=crmStages.map((stage,i)=>{const group=tot.stages[stage],value=group.cents/100;return '<button type="button" class="card stack '+(pipelineFilter===stage?'':'ghost')+'" data-action="pipeline-filter" data-id="'+esc(stage)+'" aria-pressed="'+(pipelineFilter===stage)+'" style="padding:14px;text-align:left;align-items:flex-start;min-height:102px;border-left:3px solid '+pipelineColors[i]+'"><small>'+esc(stage)+'</small><strong style="font-size:24px">'+group.count+'</strong><span>'+esc(money(value))+'</span></button>';}).join('');
  const card=l=>{const value=pipelineValue(l),address=prospectEmail(l);return '<article class="card stack" style="padding:14px;gap:10px"><div style="display:flex;align-items:center;gap:10px;min-width:0">'+crmAvatar(l)+'<div style="flex:1;min-width:0;overflow-wrap:anywhere"><strong>'+esc(l.name)+'</strong><small style="display:block">'+esc(l.crmOpportunity||l.niche||'Oportunidade sem descrição')+'</small></div></div><small>'+esc([l.city,address||l.phone].filter(Boolean).join(' · '))+'</small><div class="row spread"><strong>'+esc(value===null?'Valor a definir':money(value))+'</strong>'+(pipelineDue(l)?'<span class="pill">Retorno pendente</span>':'')+'</div><label>Etapa<select data-pipeline-stage="'+esc(l.id)+'">'+crmStages.map(s=>opt(s,s,crmStage(l))).join('')+'</select></label><small>Próximo retorno: '+esc(crmReturn(l))+'</small><button type="button" class="ghost" data-action="crm-open" data-id="'+esc(l.id)+'">Abrir negociação →</button></article>';};
  const board=crmStages.filter(s=>pipelineFilter==='all'||pipelineFilter==='due'||pipelineFilter===s).map(stage=>{const rows=visible.filter(l=>crmStage(l)===stage);return '<section style="min-width:265px;width:265px;flex:0 0 265px;display:flex;flex-direction:column;gap:10px"><div class="row spread" style="padding:8px 4px;border-bottom:2px solid '+pipelineColors[crmStages.indexOf(stage)]+'"><strong>'+esc(stage)+'</strong><small>'+rows.length+'</small></div>'+(rows.length?rows.map(card).join(''):'<div class="card empty" style="padding:18px">Nenhuma oportunidade</div>')+'</section>';}).join('');
- return head('START / CRM','CRM de vendas','Acompanhe cada oportunidade da captação ao fechamento.','<div class="row" style="flex-wrap:wrap"><a class="button ghost" href="#leads">Meus contatos</a><button type="button" data-action="lead">+ Novo contato</button></div>')+
+ return head('GESTÃO COMERCIAL','CRM de vendas','Acompanhe cada oportunidade da captação ao fechamento.','<div class="row" style="flex-wrap:wrap"><a class="button ghost" href="#leads">Meus contatos</a><button type="button" data-action="lead">+ Novo contato</button></div>')+
  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px">'+metrics+'</div>'+
  crmRevenuePlanner()+
- '<section class="card stack" style="margin-bottom:18px"><div class="row spread" style="flex-wrap:wrap"><h2>Seu funil de vendas</h2><span class="pill">START · INCLUSO</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px">'+stages+'</div><small>Valores cadastrados manualmente. '+tot.unpriced+' contato(s) sem valor definido. Vendas perdidas: '+esc(money(tot.lost))+'.</small></section>'+
+ '<section class="card stack" style="margin-bottom:18px"><div class="row spread" style="flex-wrap:wrap"><h2>Seu funil de vendas</h2><span class="pill">PRO · INCLUSO</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px">'+stages+'</div><small>Valores cadastrados manualmente. '+tot.unpriced+' contato(s) sem valor definido. Vendas perdidas: '+esc(money(tot.lost))+'.</small></section>'+
  '<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px"><button type="button" class="'+(pipelineFilter==='all'?'':'ghost')+'" data-action="pipeline-filter" data-id="all">Todas as etapas</button><button type="button" class="'+(pipelineFilter==='due'?'':'ghost')+'" data-action="pipeline-filter" data-id="due">Retornos pendentes · '+due.length+'</button><form id="pipelineSearch" class="row" style="flex:1;min-width:200px"><input name="query" aria-label="Buscar contato ou oportunidade" placeholder="Buscar contato ou oportunidade" value="'+esc(pipelineQuery)+'"><button class="ghost">Buscar</button></form>'+(pipelineQuery?'<button class="ghost" data-action="pipeline-clear">Limpar busca</button>':'')+'</div>'+
  (all.length?'<div style="display:flex;gap:14px;overflow-x:auto;padding-bottom:16px;align-items:flex-start">'+board+'</div>':'<div class="card empty"><h2>Comece a organizar suas vendas</h2><p>Salve empresas encontradas na Rayus ou cadastre seu primeiro contato. Elas aparecem no funil automaticamente.</p><a class="button" href="#search">Encontrar clientes</a></div>')+
  '<small>Os contatos e os valores do CRM são registros deste navegador. Nenhuma mensagem ou cobrança é enviada automaticamente.</small>';
@@ -616,11 +618,11 @@ function crm(){
 function pipelineDealForm(l){return '<section class="card stack" style="margin-bottom:16px"><div class="row spread"><h2>Oportunidade comercial</h2><span class="pill">'+esc(crmStage(l))+'</span></div><form id="pipelineDealForm" class="stack">'+field('opportunity','Produto, serviço ou proposta',l.crmOpportunity||'','text','maxlength="180"')+field('value','Valor total da oportunidade (R$)',pipelineValue(l)??'','number','min="0" max="999999999" step="0.01"')+'<div class="row" style="flex-wrap:wrap;gap:10px"><button type="submit">Salvar oportunidade</button><button type="submit" name="returnToList" value="1" class="ghost">Salvar e voltar</button></div></form><small>O valor é contabilizado no painel de acordo com a etapa comercial. Não representa pagamento confirmado.</small></section>';}
 document.addEventListener('submit',e=>{
  const f=e.target;if(f.id==='pipelineSearch'){e.preventDefault();pipelineQuery=String(new FormData(f).get('query')||'').trim().slice(0,180);render();return;}
- if(f.id!=='pipelineDealForm')return;e.preventDefault();const l=state.leads.find(x=>x.id===crmSelected);if(!l)return;
+ if(f.id!=='pipelineDealForm'||!commercialAllowed(2))return;e.preventDefault();const l=state.leads.find(x=>x.id===crmSelected);if(!l)return;
  const v=Object.fromEntries(new FormData(f)),n=v.value===''?'':Number(v.value);if(n!==''&&(!Number.isFinite(n)||n<0||n>999999999)){notify('Informe um valor válido.');return;}
  const goBack=e.submitter?.name==='returnToList';const savedValue=n===''?'':Math.round(n*100)/100;if(crmCommit(l,{crmOpportunity:String(v.opportunity||'').trim().slice(0,180),crmValue:savedValue},'Oportunidade comercial atualizada'+(savedValue===''?'':': '+money(savedValue)))){notify('Oportunidade salva'+(savedValue===''?'':': '+money(savedValue)+' · '+crmStage(l))+'.');if(goBack)returnFromCrm();}
 });
-document.addEventListener('change',e=>{const t=e.target;if(!t.dataset.pipelineStage)return;const l=state.leads.find(x=>x.id===t.dataset.pipelineStage);if(!l||!crmStages.includes(t.value)||crmStage(l)===t.value)return;if(crmCommit(l,{crmStage:t.value},'Etapa comercial alterada: '+t.value))notify('Etapa atualizada.');else render();});
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset.pipelineStage||!commercialAllowed(2))return;const l=state.leads.find(x=>x.id===t.dataset.pipelineStage);if(!l||!crmStages.includes(t.value)||crmStage(l)===t.value)return;if(crmCommit(l,{crmStage:t.value},'Etapa comercial alterada: '+t.value))notify('Etapa atualizada.');else render();});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;if(b.dataset.action==='pipeline-filter'&&['all','due',...crmStages].includes(b.dataset.id)){pipelineFilter=b.dataset.id;render();}if(b.dataset.action==='pipeline-clear'){pipelineQuery='';render();}});
 function crmNext(l,campaigns){
  const stage=crmStage(l), today=new Date();today.setHours(0,0,0,0);
@@ -676,7 +678,7 @@ function crmDetail(l){
  '<section class="card stack crm-decision" style="margin-bottom:16px"><div style="border-left:3px solid var(--accent);padding-left:14px"><small>PRÓXIMA AÇÃO SUGERIDA</small><h2 style="margin:6px 0;font-size:20px">'+esc(crmNext(l,campaigns))+'</h2><small>Orientação por regras, com base nos registros.</small></div>'+
  '<div class="row spread" style="flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px"><div><span class="pill">'+esc(crmStage(l))+'</span><p style="margin:8px 0 0">'+esc(l.phone||'Sem telefone')+'</p><small>Autorização: '+permission+'</small></div>'+(contactActions?'<div class="stack" style="gap:8px;align-items:stretch;flex:0 1 240px;max-width:100%">'+contactActions+'</div>':'')+'</div>'+
  '<div class="grid two"><div><small>Última interação</small><p>'+esc(l.crmLastInteraction?crmDate(l.crmLastInteraction):'Ainda não registrada')+'</p>'+(lastNote?'<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(lastNote.message)+'</p>':'')+'<button type="button" class="ghost" data-crm-focus="note">Registrar interação</button></div><div><small>Próximo retorno</small><p>'+esc(crmReturn(l))+'</p><button type="button" class="ghost" data-crm-focus="followup">'+(l.crmFollowup?'Reagendar retorno':'Agendar retorno')+'</button></div></div>'+
- (draft?'<details style="border-top:1px solid var(--line);padding-top:12px"><summary style="cursor:pointer">Sugestão de mensagem</summary><p style="margin-top:10px">Rascunho baseado na etapa comercial e nos registros. Revise antes de enviar.</p><textarea id="crmDraft" rows="3" style="width:100%;resize:vertical">'+esc(draft)+'</textarea><div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="ghost" data-crm-copy>Copiar mensagem</button></div></details>':'')+'</section>'+pipelineDealForm(l)+
+ (draft?'<details style="border-top:1px solid var(--line);padding-top:12px"><summary style="cursor:pointer">Sugestão de mensagem</summary><p style="margin-top:10px">Rascunho baseado na etapa comercial e nos registros. Revise antes de enviar.</p><textarea id="crmDraft" rows="3" style="width:100%;resize:vertical">'+esc(draft)+'</textarea><div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="ghost" data-crm-copy>Copiar mensagem</button></div></details>':'')+'</section>'+(commercialAllowed(2)?pipelineDealForm(l):'')+
  '<div class="grid two"><section class="card stack"><h2>Acompanhamento</h2><form id="crmPlan" class="stack"><label>Status comercial<select name="stage">'+crmStages.map(v=>opt(v,v,crmStage(l))).join('')+'</select></label>'+field('followup','Data do retorno',l.crmFollowup||'','date')+field('followupTime','Horário do retorno',l.crmFollowupTime||'','time')+'<button>Salvar acompanhamento</button><small>Alertas no sino 24 horas e 1 hora antes, no horário deste dispositivo.</small></form><form id="crmNote" class="stack">'+area('note','Registrar interesse, objeção ou resultado','')+'<button class="ghost">Registrar interação</button></form></section>'+
  '<section class="card stack"><h2>Campanhas</h2>'+(campaigns.length?campaigns.map(c=>'<div class="row spread" style="flex-wrap:wrap"><strong>'+esc(c.name)+'</strong><button class="ghost" data-action="crm-sim" data-id="'+esc(c.id)+'">Simular negociação</button></div>').join(''):'<small>Nenhuma campanha vinculada.</small>')+(!state.campaigns.length?'<a class="button" href="#campaigns">Criar campanha ↗</a>':available.length?'<form id="crmCampaign" class="stack"><label>Vincular campanha<select name="campaign" required>'+opt('','Selecione uma campanha','')+available.map(c=>opt(c.id,c.name,'')).join('')+'</select></label><button '+(!consent(l)?'disabled':'')+'>Vincular contato</button></form>':'')+(!consent(l)&&available.length?'<small>Registre a autorização real antes de vincular o contato.</small>':'')+'<small>Campanhas e simulações locais; sem envio automático ou IA conectada.</small></section></div>'+
  '<section class="card stack" style="margin-top:16px"><h2>Histórico</h2>'+(history.length?history.slice().reverse().map(h=>'<div style="border-bottom:1px solid var(--line);padding-bottom:10px;overflow-wrap:anywhere"><small>'+esc(crmDate(h.at))+'</small><p style="white-space:pre-wrap">'+esc(h.message)+'</p></div>').join(''):'<small>Nenhuma interação registrada.</small>')+'</section>';
@@ -891,11 +893,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 
 labels.tenders='Licitações públicas';
 /* Rayus commercial plan modules — local CRM rules, no AI or messaging API. */
-const rayusTier=()=>({start:1,pro:2,business:3,owner:4})[window.RAYUS_PLAN?.id]||1;
+const rayusTier=()=>({start:1,pro:2,business:3,owner:4})[window.RAYUS_PLAN?.id]||0;
 const commercialAllowed=n=>rayusTier()>=n;
 const commercialData=()=>{
  if(!state.commercialOps||typeof state.commercialOps!=='object')state.commercialOps={tasks:[],rules:false};
  if(!Array.isArray(state.commercialOps.tasks))state.commercialOps.tasks=[];
+ if(!Array.isArray(state.commercialOps.dismissed))state.commercialOps.dismissed=[];
  return state.commercialOps;
 };
 const commercialDate=()=>new Date().toLocaleDateString('en-CA');
@@ -918,7 +921,7 @@ function commercialSyncRules(){
  const data=commercialData();if(!data.rules)return;
  let changed=false;
  for(const l of state.leads||[]){if(l.consent==='no'||['Venda concluída','Perdido'].includes(crmStage(l)))continue;
- if(!l.crmFollowup||data.tasks.some(t=>t.autoKey===l.id+'|'+l.crmFollowup+'|'+(l.crmFollowupTime||'')))continue;
+ const autoKey=l.id+'|'+l.crmFollowup+'|'+(l.crmFollowupTime||'');if(!l.crmFollowup||data.dismissed.includes(autoKey)||data.tasks.some(t=>t.autoKey===autoKey))continue;
  data.tasks.push({id:uid(),title:'Retorno: '+String(l.name||'Contato').slice(0,150),date:l.crmFollowup,time:l.crmFollowupTime||'',done:false,autoKey:l.id+'|'+l.crmFollowup+'|'+(l.crmFollowupTime||'')});changed=true;
  }
  if(changed)save();
@@ -929,7 +932,7 @@ function commercialBusiness(){
  const items=data.tasks.slice().sort((a,b)=>String(a.date+a.time).localeCompare(String(b.date+b.time)));
  const list=items.map(t=>'<div class="row spread" style="gap:12px;flex-wrap:wrap"><div><strong>'+esc(t.title)+'</strong><small style="display:block">'+esc(crmDay(t.date))+' '+esc(t.time||'')+' · '+(t.done?'Concluída':'Pendente')+'</small></div><button type="button" class="ghost" data-rayus-task="'+esc(t.id)+'">'+(t.done?'Reabrir':'Concluir')+'</button><button type="button" class="ghost" data-rayus-task-delete="'+esc(t.id)+'">Excluir</button></div>').join('');
  return head('RAYUS BUSINESS','Central de operação comercial','Agenda, tarefas e regras de acompanhamento dos contatos.')+commercialMetrics()+
- '<section class="card stack" style="margin-top:16px"><h2>Agenda e tarefas</h2><p>Registre os compromissos comerciais. A agenda é interna, sem integração externa.</p><form id="rayusBusinessTask" class="stack">'+commercialInput('title','Compromisso','text','required maxlength="180"')+commercialInput('date','Data','date','required')+commercialInput('time','Horário','time')+'<button type="submit">Adicionar tarefa</button></form><hr>'+ (list||'<p>Nenhuma tarefa registrada.</p>')+'</section>'+
+ '<section class="card stack" style="margin-top:16px"><h2>Agenda e tarefas</h2><p>Registre seus compromissos comerciais. A agenda é individual, interna à sua conta.</p><form id="rayusBusinessTask" class="stack">'+commercialInput('title','Compromisso','text','required maxlength="180"')+commercialInput('date','Data','date','required')+commercialInput('time','Horário','time')+'<button type="submit">Adicionar tarefa</button></form><hr>'+ (list||'<p>Nenhuma tarefa registrada.</p>')+'</section>'+
  '<section class="card stack" style="margin-top:16px"><h2>Regra de acompanhamento</h2><label><input type="checkbox" id="rayusBusinessRule" '+(data.rules?'checked':'')+'> Criar tarefas a partir dos retornos agendados no CRM</label><small>Executada ao abrir esta central. Não envia mensagens, não usa IA e não cria tarefas para contatos que pediram interrupção.</small></section>';
 }
 document.addEventListener('change',e=>{
@@ -952,7 +955,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('click',e=>{
  if(!commercialAllowed(3))return;const b=e.target.closest('[data-rayus-task],[data-rayus-task-delete]');if(!b)return;
  const d=commercialData(),t=d.tasks.find(x=>x.id===(b.dataset.rayusTask||b.dataset.rayusTaskDelete));if(!t)return;
- if(b.hasAttribute('data-rayus-task-delete')){if(!confirm('Excluir esta tarefa?'))return;d.tasks=d.tasks.filter(x=>x.id!==t.id);}else t.done=!t.done;
+ if(b.hasAttribute('data-rayus-task-delete')){if(!confirm('Excluir esta tarefa?'))return;if(t.autoKey)d.dismissed.push(t.autoKey);d.tasks=d.tasks.filter(x=>x.id!==t.id);}else t.done=!t.done;
  save();render();
 });
 function commercialNav(){
