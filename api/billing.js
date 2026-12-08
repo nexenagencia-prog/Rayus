@@ -54,7 +54,7 @@ module.exports=async(req,res)=>{
    if(email.length>254||!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email)||data.accepted!==true)return res.status(400).json({error:'Informe seu e-mail e aceite as condições.'});
    let o=await guestOrder(req);if(o){if(o.guest_email!==email)return res.status(409).json({error:'Continue o pedido iniciado neste navegador.'});if(o.state==='creating')o=await makeGuestPreference(o);return res.status(200).json(await guestView(o));}
    await sellerId();const token=randomBytes(32).toString('hex'),hash=createHash('sha256').update(token).digest('hex');
-   o=(await db('','POST',{kind:'intro',amount_cents:3990,guest_email:email,guest_claim_hash:hash}))[0];
+   o=(await db('','POST',{kind:'intro',amount_cents:7990,guest_email:email,guest_claim_hash:hash}))[0];
    if(!o||!uuid(o.id))throw Error('Pedido inválido.');
    res.setHeader('Set-Cookie',guestCookie+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000');
    o=await makeGuestPreference(o);return res.status(200).json(await guestView(o));
@@ -74,7 +74,7 @@ module.exports=async(req,res)=>{
   if(rows.some(active)||kind==='intro'&&intro||kind==='annual'&&(!intro||intro.state!=='approved'||Date.parse(intro.active_until)>now()))return res.status(409).json({error:'Esta contratação não está disponível para sua conta neste momento.'});
   const previous=rows.find(o=>o.kind===kind&&['creating','pending'].includes(o.state));if(previous){const r=await refreshOrder(previous);return res.status(200).json(await view(r.o,r.p));}
   const number=String(b.document||'').replace(/\D/g,'');if(kind==='intro'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para o Pix.'});
-  const cents=kind==='intro'?3990:47880;let o;
+  const cents=kind==='intro'?7990:95880;let o;
   try{o=(await db('','POST',{user_id:user.id,kind,amount_cents:cents}))[0];}catch(e){if(e.status===409)return res.status(409).json({error:'Já existe uma cobrança em processamento. Atualize a página.'});throw e;}
   if(!o||!uuid(o.id))throw Error('Pedido inválido.');
   if(kind==='intro'){
