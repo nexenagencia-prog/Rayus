@@ -1,6 +1,8 @@
 'use strict';
 // Billing is fail-closed until the operator configures credentials and completes sandbox validation.
 const {getUser,originOK,cookie}=require('../lib/rayus-auth');
+const {PLANS,getPlan,isEnabled,orderPlan,annualPrice}=require('../lib/rayus-plans');
+const pixIntro=o=>o.kind==='intro'&&(!o.guest_email||(orderPlan(o).id==='start'&&!o.preference_id));
 const {createHmac,timingSafeEqual,createHash,randomBytes}=require('node:crypto');
 const env=process.env,base='https://rayus.space',notification=base+'/api/billing?action=webhook';
 const ready=()=>env.RAYUS_BILLING_ACTIVE==='1'&&!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL&&env.MP_ACCESS_TOKEN.startsWith('APP_USR-');
@@ -17,7 +19,7 @@ const now=()=>Date.now();
 const active=o=>o.state==='approved'&&Date.parse(o.active_until)>now();
 const endDate=(start,days)=>new Date(start+days*86400000).toISOString();
 async function validPayment(p,o){
- return p&&pid(p.id)&&String(p.external_reference)===o.id&&String(p.collector_id)===await sellerId()&&p.currency_id==='BRL'&&Math.round(Number(p.transaction_amount)*100)===o.amount_cents&&p.live_mode===true&&(o.kind==='intro'?(o.guest_email?true:p.payment_method_id==='pix'):true);
+ return p&&pid(p.id)&&String(p.external_reference)===o.id&&String(p.collector_id)===await sellerId()&&p.currency_id==='BRL'&&Math.round(Number(p.transaction_amount)*100)===o.amount_cents&&p.live_mode===true&&(!pixIntro(o)||p.payment_method_id==='pix');
 }
 async function reconcile(p){
  if(!uuid(p?.external_reference))return null;const o=await byId(p.external_reference);if(!o||!await validPayment(p,o))return null;
@@ -28,18 +30,19 @@ async function reconcile(p){
  if(p.status==='approved'&&!refunded){const at=Date.parse(p.date_approved);if(!Number.isFinite(at)||at>now()+60000)throw Error('Confirmação de pagamento inválida.');
   return await update(o.id,{state:'approved',payment_id:String(p.id),approved_at:new Date(at).toISOString(),active_until:endDate(at,o.kind==='intro'?30:365)},'&approved_at=is.null&state=in.(creating,pending,rejected)')||await byId(o.id);
  }
- if(o.kind==='intro'&&!o.guest_email){const state=p.status==='cancelled'?'cancelled':p.status==='rejected'?'rejected':'pending';return await update(o.id,{state,payment_id:String(p.id)},'&approved_at=is.null')||o;}
+ if(pixIntro(o)){const state=p.status==='cancelled'?'cancelled':p.status==='rejected'?'rejected':'pending';return await update(o.id,{state,payment_id:String(p.id)},'&approved_at=is.null')||o;}
  return o;
 }
 function signed(req){const id=String(req.query['data.id']||''),rid=String(req.headers['x-request-id']||'');if(!pid(id)||!rid||rid.length>200)return false;const pairs=Object.fromEntries(String(req.headers['x-signature']||'').split(',').map(x=>x.trim().split('=')));if(!/^\d+$/.test(pairs.ts||'')||!/^[a-f0-9]{64}$/i.test(pairs.v1||''))return false;const h=createHmac('sha256',env.MP_WEBHOOK_SECRET).update('id:'+id+';request-id:'+rid+';ts:'+pairs.ts+';').digest();return timingSafeEqual(h,Buffer.from(pairs.v1,'hex'));}
 function safeCheckout(s){try{const u=new URL(s);return u.protocol==='https:'&&['www.mercadopago.com.br','mercadopago.com.br','www.mercadopago.com'].includes(u.hostname)?u.href:null}catch{return null}}
-async function view(o,p){const out={id:o.id,kind:o.kind,state:o.state,activeUntil:o.active_until||null,amountCents:o.amount_cents};if((o.kind==='annual'||o.guest_email)&&o.state==='pending')out.checkoutUrl=safeCheckout(o.checkout_url);if(o.kind==='intro'&&o.state==='pending'&&p&&await validPayment(p,o)){const tx=p.point_of_interaction?.transaction_data||{};if(typeof tx.qr_code==='string'&&tx.qr_code.length<2000)out.pix=tx.qr_code;if(typeof tx.qr_code_base64==='string'&&tx.qr_code_base64.length<500000&&/^[A-Za-z0-9+/=]+$/.test(tx.qr_code_base64))out.qr=tx.qr_code_base64;out.expires=p.date_of_expiration||null;}return out;}
-async function refreshOrder(o){if(o.payment_id){const p=await mp('/v1/payments/'+o.payment_id);return {o:await reconcile(p)||o,p};}if(['creating','pending'].includes(o.state)){const s=await mp('/v1/payments/search?external_reference='+encodeURIComponent(o.id)+'&sort=date_created&criteria=desc&limit=20');for(const item of s.results||[]){if(pid(item.id)&&((o.kind==='intro'&&!o.guest_email)||item.status==='approved')){const p=await mp('/v1/payments/'+item.id);const r=await reconcile(p);if(r&&((o.kind==='intro'&&!o.guest_email)||r.state==='approved'))return{o:r,p};}}}return{o,p:null};}
+async function view(o,p){const out={id:o.id,kind:o.kind,plan:orderPlan(o).id,state:o.state,activeUntil:o.active_until||null,amountCents:o.amount_cents};if((o.kind==='annual'||o.guest_email&&!pixIntro(o))&&o.state==='pending')out.checkoutUrl=safeCheckout(o.checkout_url);if(o.kind==='intro'&&o.state==='pending'&&p&&await validPayment(p,o)){const tx=p.point_of_interaction?.transaction_data||{};if(typeof tx.qr_code==='string'&&tx.qr_code.length<2000)out.pix=tx.qr_code;if(typeof tx.qr_code_base64==='string'&&tx.qr_code_base64.length<500000&&/^[A-Za-z0-9+/=]+$/.test(tx.qr_code_base64))out.qr=tx.qr_code_base64;out.expires=p.date_of_expiration||null;}return out;}
+async function refreshOrder(o){if(o.payment_id){const p=await mp('/v1/payments/'+o.payment_id);return {o:await reconcile(p)||o,p};}if(['creating','pending'].includes(o.state)){const s=await mp('/v1/payments/search?external_reference='+encodeURIComponent(o.id)+'&sort=date_created&criteria=desc&limit=20');for(const item of s.results||[]){if(pid(item.id)&&(pixIntro(o)||item.status==='approved')){const p=await mp('/v1/payments/'+item.id);const r=await reconcile(p);if(r&&(pixIntro(o)||r.state==='approved'))return{o:r,p};}}}return{o,p:null};}
 const guestCookie='__Host-rayus-purchase';
 const guestHash=req=>{const token=cookie(req,guestCookie);return /^[a-f0-9]{64}$/.test(token)?createHash('sha256').update(token).digest('hex'):null;};
 async function guestOrder(req){const h=guestHash(req);return h?(await db('?guest_claim_hash=eq.'+h+'&user_id=is.null&limit=1'))[0]:null;}
 async function guestView(o){if(!o)return {available:true};const r=await refreshOrder(o);return {available:true,order:await view(r.o,r.p),email:r.o.guest_email,approved:active(r.o)};}
-async function makeGuestPreference(o){const p=await mp('/checkout/preferences','POST',{items:[{id:'rayus-start-intro',title:'RAYUS Start - 30 dias',currency_id:'BRL',quantity:1,unit_price:o.amount_cents/100}],payer:{email:o.guest_email},external_reference:o.id,notification_url:notification,back_urls:{success:base+'/purchase.html',pending:base+'/purchase.html',failure:base+'/purchase.html'},auto_return:'approved',payment_methods:{installments:1,excluded_payment_types:[{id:'ticket'},{id:'debit_card'},{id:'prepaid_card'}]},expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:endDate(now(),1)});const url=safeCheckout(p.init_point);if(!url||!p.id)throw Error('Checkout indisponível.');return await update(o.id,{state:'pending',preference_id:String(p.id),checkout_url:url},'&state=eq.creating')||await byId(o.id);}
+async function makeGuestPix(o,number){const p=await mp('/v1/payments','POST',{transaction_amount:o.amount_cents/100,description:'RAYUS Start - 30 dias',payment_method_id:'pix',external_reference:o.id,notification_url:notification,payer:{email:o.guest_email,identification:{type:number.length===11?'CPF':'CNPJ',number}},date_of_expiration:endDate(Date.parse(o.created_at),1)},o.id);const next=await reconcile(p);if(!next)throw Error('Não foi possível validar a cobrança.');return next;}
+async function makeGuestPreference(o){const p=await mp('/checkout/preferences','POST',{items:[{id:'rayus-'+orderPlan(o).id+'-intro',title:'RAYUS '+orderPlan(o).name+' - 30 dias',currency_id:'BRL',quantity:1,unit_price:o.amount_cents/100}],payer:{email:o.guest_email},external_reference:o.id,notification_url:notification,back_urls:{success:base+'/purchase.html',pending:base+'/purchase.html',failure:base+'/purchase.html'},auto_return:'approved',payment_methods:{installments:1,excluded_payment_types:[{id:'ticket'},{id:'debit_card'},{id:'prepaid_card'}]},expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:endDate(now(),1)});const url=safeCheckout(p.init_point);if(!url||!p.id)throw Error('Checkout indisponível.');return await update(o.id,{state:'pending',preference_id:String(p.id),checkout_url:url},'&state=eq.creating')||await byId(o.id);}
 
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private,no-store');res.setHeader('X-Content-Type-Options','nosniff');
@@ -47,17 +50,20 @@ module.exports=async(req,res)=>{
  try{
   if(action==='health'&&req.method==='GET'){const configured=!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL;let database=false,merchant=false;if(configured){await Promise.all([db('?select=id&limit=0').then(()=>{database=true}).catch(()=>{}),sellerId().then(()=>{merchant=true}).catch(()=>{})]);}return res.status(database&&merchant?200:503).json({configured,database,merchant,active:ready(),enforced:env.RAYUS_BILLING_ENFORCE==='1'});}
   if(action==='webhook'){if(req.method!=='POST'||!ready())return res.status(503).end();if(!signed(req))return res.status(401).end();if(req.body?.type&&req.body.type!=='payment')return res.status(200).end();const p=await mp('/v1/payments/'+String(req.query['data.id']));await reconcile(p);return res.status(200).end();}
+  if(action==='plans'&&req.method==='GET')return res.status(200).json({plans:Object.values(PLANS).map(p=>({...p,enabled:ready()&&isEnabled(p.id)}))});
   if(action==='guest-status'&&req.method==='GET'){if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});return res.status(200).json(await guestView(await guestOrder(req)));}
   if(action==='guest-create'&&req.method==='POST'&&originOK(req)&&String(req.headers['content-type']||'').includes('application/json')){
    if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});
    const data=typeof req.body==='string'?JSON.parse(req.body):req.body||{},email=String(data.email||'').trim().toLowerCase();
    if(email.length>254||!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email)||data.accepted!==true)return res.status(400).json({error:'Informe seu e-mail e aceite as condições.'});
-   let o=await guestOrder(req);if(o){if(o.guest_email!==email)return res.status(409).json({error:'Continue o pedido iniciado neste navegador.'});if(o.state==='creating')o=await makeGuestPreference(o);return res.status(200).json(await guestView(o));}
+   const chosen=getPlan(data.plan===undefined?'start':data.plan),number=String(data.document||'').replace(/\D/g,'');if(!chosen||!isEnabled(chosen.id))return res.status(400).json({error:'Plano ainda não disponível para contratação.'});
+   if(chosen.id==='start'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para gerar o Pix.'});
+   let o=await guestOrder(req);if(o){if(orderPlan(o).id!==chosen.id)return res.status(409).json({error:'Existe um pedido de outro plano neste navegador. Conclua o pedido anterior.'});if(o.guest_email!==email)return res.status(409).json({error:'Continue o pedido iniciado neste navegador.'});if(o.state==='creating')o=pixIntro(o)?await makeGuestPix(o,number):await makeGuestPreference(o);return res.status(200).json(await guestView(o));}
    await sellerId();const token=randomBytes(32).toString('hex'),hash=createHash('sha256').update(token).digest('hex');
-   o=(await db('','POST',{kind:'intro',amount_cents:7990,guest_email:email,guest_claim_hash:hash}))[0];
+   o=(await db('','POST',{kind:'intro',plan:chosen.id,amount_cents:chosen.monthly,terms_version:'plans-2026-12-v2',guest_email:email,guest_claim_hash:hash}))[0];
    if(!o||!uuid(o.id))throw Error('Pedido inválido.');
    res.setHeader('Set-Cookie',guestCookie+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000');
-   o=await makeGuestPreference(o);return res.status(200).json(await guestView(o));
+   o=pixIntro(o)?await makeGuestPix(o,number):await makeGuestPreference(o);return res.status(200).json(await guestView(o));
   }
   const user=await getUser(req);if(!user)return res.status(401).json({error:'Entre na sua conta RAYUS.'});
   if(action==='status'&&req.method==='GET'){
@@ -65,7 +71,7 @@ module.exports=async(req,res)=>{
    const guest=await guestOrder(req);if(guest&&guest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(guest);if(active(r.o)){const existing=await orders(user.id);if(!existing.some(o=>o.kind==='intro'&&o.approved_at))await update(guest.id,{user_id:user.id,guest_claim_hash:null},'&user_id=is.null');}}
    let rows=await orders(user.id);const pending=rows.find(o=>['creating','pending'].includes(o.state));let current=null;if(pending){const r=await refreshOrder(pending);current=await view(r.o,r.p);rows=rows.map(o=>o.id===r.o.id?r.o:o);}
    const paid=rows.filter(active).sort((a,b)=>Date.parse(b.active_until)-Date.parse(a.active_until))[0],intro=rows.find(o=>o.kind==='intro'&&o.approved_at);
-   return res.status(200).json({available:true,active:!!paid,activeUntil:paid?.active_until||null,next:intro?'annual':'intro',canRenew:!!intro&&!paid&&intro.state==='approved',current,owner:env.RAYUS_OWNER_ID===user.id});
+   return res.status(200).json({available:true,active:!!paid,activeUntil:paid?.active_until||null,plan:paid?orderPlan(paid).id:intro?orderPlan(intro).id:'start',annualAmountCents:intro?annualPrice(intro):PLANS.start.annual,next:intro?'annual':'intro',canRenew:!!intro&&!paid&&intro.state==='approved',current,owner:env.RAYUS_OWNER_ID===user.id});
   }
   if(action!=='create'||req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});
   if(!ready())return res.status(503).json({error:'Checkout em configuração. Nenhuma cobrança foi criada.'});
@@ -74,14 +80,15 @@ module.exports=async(req,res)=>{
   if(rows.some(active)||kind==='intro'&&intro||kind==='annual'&&(!intro||intro.state!=='approved'||Date.parse(intro.active_until)>now()))return res.status(409).json({error:'Esta contratação não está disponível para sua conta neste momento.'});
   const previous=rows.find(o=>o.kind===kind&&['creating','pending'].includes(o.state));if(previous){const r=await refreshOrder(previous);return res.status(200).json(await view(r.o,r.p));}
   const number=String(b.document||'').replace(/\D/g,'');if(kind==='intro'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para o Pix.'});
-  const cents=kind==='intro'?7990:95880;let o;
-  try{o=(await db('','POST',{user_id:user.id,kind,amount_cents:cents}))[0];}catch(e){if(e.status===409)return res.status(409).json({error:'Já existe uma cobrança em processamento. Atualize a página.'});throw e;}
+  const chosen=kind==='annual'?orderPlan(intro):getPlan(b.plan===undefined?'start':b.plan);if(!chosen||!isEnabled(chosen.id))return res.status(400).json({error:'Plano ainda não disponível para contratação.'});
+  const cents=kind==='intro'?chosen.monthly:annualPrice(intro);let o;
+  try{o=(await db('','POST',{user_id:user.id,kind,plan:chosen.id,amount_cents:cents,terms_version:'plans-2026-12-v2'}))[0];}catch(e){if(e.status===409)return res.status(409).json({error:'Já existe uma cobrança em processamento. Atualize a página.'});throw e;}
   if(!o||!uuid(o.id))throw Error('Pedido inválido.');
   if(kind==='intro'){
-   const p=await mp('/v1/payments','POST',{transaction_amount:o.amount_cents/100,description:'RAYUS Start - 30 dias',payment_method_id:'pix',external_reference:o.id,notification_url:notification,payer:{email:user.email,identification:{type:number.length===11?'CPF':'CNPJ',number}},date_of_expiration:endDate(now(),1)},o.id);
+   const p=await mp('/v1/payments','POST',{transaction_amount:o.amount_cents/100,description:'RAYUS '+orderPlan(o).name+' - 30 dias',payment_method_id:'pix',external_reference:o.id,notification_url:notification,payer:{email:user.email,identification:{type:number.length===11?'CPF':'CNPJ',number}},date_of_expiration:endDate(now(),1)},o.id);
    const next=await reconcile(p);if(!next)throw Error('Não foi possível validar a cobrança.');return res.status(200).json(await view(next,p));
   }
-  const p=await mp('/checkout/preferences','POST',{items:[{id:'rayus-start-annual',title:'RAYUS Start - 12 meses de acesso',currency_id:'BRL',quantity:1,unit_price:o.amount_cents/100}],payer:{email:user.email},external_reference:o.id,notification_url:notification,back_urls:{success:base+'/checkout.html',pending:base+'/checkout.html',failure:base+'/checkout.html'},auto_return:'approved',payment_methods:{installments:12,excluded_payment_types:[{id:'ticket'},{id:'bank_transfer'},{id:'debit_card'},{id:'prepaid_card'}]},expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:endDate(now(),1)});
+  const p=await mp('/checkout/preferences','POST',{items:[{id:'rayus-'+orderPlan(o).id+'-annual',title:'RAYUS '+orderPlan(o).name+' - 12 meses de acesso',currency_id:'BRL',quantity:1,unit_price:o.amount_cents/100}],payer:{email:user.email},external_reference:o.id,notification_url:notification,back_urls:{success:base+'/checkout.html',pending:base+'/checkout.html',failure:base+'/checkout.html'},auto_return:'approved',payment_methods:{installments:12,excluded_payment_types:[{id:'ticket'},{id:'bank_transfer'},{id:'debit_card'},{id:'prepaid_card'}]},expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:endDate(now(),1)});
   const url=safeCheckout(p.init_point);if(!url||!p.id)throw Error('Checkout indisponível.');o=await update(o.id,{state:'pending',preference_id:String(p.id),checkout_url:url},'&state=eq.creating')||await byId(o.id);return res.status(200).json(await view(o));
  }catch{return res.status(503).json({error:'Não foi possível concluir. Se já iniciou uma cobrança, consulte o status antes de tentar novamente.'});}
 };

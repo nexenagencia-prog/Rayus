@@ -890,8 +890,81 @@ document.addEventListener('change',e=>{if(e.target.form?.id==='tenderSearch'&&e.
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=tenderState;if(b.id==='tenderRunSearch'){const form=document.querySelector('#tenderSearch');if(!form||t.loading)return;const d=Object.fromEntries(new FormData(form));t.q=String(d.q||'').trim();t.uf=String(d.uf||'');t.draftQ=t.q;t.draftUF=t.uf;loadTenders(1);return;}if(b.dataset.tenderQuery){const form=document.querySelector('#tenderSearch');if(!form)return;t.draftQ=b.dataset.tenderQuery;t.draftUF=form.elements.uf.value;form.elements.q.value=t.draftQ;form.elements.q.focus();return;}if(b.id==='tenderRetry'){loadTenders(t.page);return;}if(b.id==='tenderPrev'&&t.page>1){loadTenders(t.page-1);return;}if(b.id==='tenderNext'&&t.next){loadTenders(t.page+1);return;}if(b.id==='tenderSaved'){t.savedOnly=!t.savedOnly;render();return;}const id=b.dataset.tenderSave||b.dataset.tenderDetail;if(!id)return;const x=t.items.find(y=>y.id===id)||state.tenders.find(y=>y.id===id);if(!x)return;if(b.dataset.tenderDetail){tenderDetail(x);return;}const old=state.tenders;state.tenders=old.some(y=>y.id===id)?old.filter(y=>y.id!==id):[...old,x];if(!save())state.tenders=old;render();});
 
 labels.tenders='Licitações públicas';
-const pages={overview,search,leads,crm,campaigns,settings,tenders};
-function render(){const oldSearchForm=document.getElementById('searchForm');const previousNiche=oldSearchForm?.elements.niche;const draft=oldSearchForm&&oldSearchForm.dataset.searchId===(selectedSearch||'')?Object.fromEntries(new FormData(oldSearchForm)):null;const focusField=oldSearchForm?.contains(document.activeElement)?document.activeElement?.name:null;const selection=focusField&&document.activeElement?.tagName==='INPUT'?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;updateCrmAlerts();const route=crmRoute(),campaignRoute=location.hash.startsWith('#campaigns/');let page=campaignRoute?'campaigns':route?.page||location.hash.slice(1);if(campaignRoute&&emailCampaignWorkspace?.dataset.route!==location.hash){emailCampaignWorkspace=null;history.replaceState(null,'','#campaigns');}else if(!campaignRoute)emailCampaignWorkspace=null;if(page==='catalog'){history.replaceState(null,'','#campaigns');page='campaigns';}if(page==='agent'||page==='whatsapp'){history.replaceState(null,'','#search');page='search';}if(!Object.hasOwn(pages,page))page='search';crmSelected=route?.id&&state.leads.some(l=>l.id===route.id)?route.id:null;if(page!=='campaigns')emailCampaignWorkspace=null;if(page!=='campaigns'&&campaignEditor){campaignEditor=null;campaignEditorSave=null;campaignImagePending={};campaignImageSaved={};}document.body.classList.toggle('capture-home',page==='search');$('#crumb').textContent=labels[page];const contactsLink=document.querySelector('#nav a[href="#leads"]');if(contactsLink&&!document.querySelector('#nav a[href="#crm"]')){const link=document.createElement('a');link.href='#crm';link.innerHTML='<span class="navicon">▤</span><span>CRM de vendas</span>';contactsLink.after(link);}const agentLink=document.querySelector('#nav a[href="#agent"] span:last-child');if(agentLink)agentLink.textContent='Meu vendedor';if(page==='campaigns'&&emailCampaignWorkspace){if(emailCampaignWorkspace.parentNode!==$('#view'))$('#view').replaceChildren(emailCampaignWorkspace);}else $('#view').innerHTML=pages[page]();if(page==='search'){const f=document.getElementById('searchForm');if(f){f.dataset.searchId=selectedSearch||'';const niche=f.elements.niche;if(draft){if(previousNiche?.dataset.submittedNiche!==undefined)niche.dataset.submittedNiche=previousNiche.dataset.submittedNiche;}else if(selectedSearch&&niche.value&&oldSearchForm){niche.dataset.submittedNiche=niche.value;}else{niche.value='';}if(draft)for(const name of ['niche','city','radius','limit'])if(draft[name]!==undefined&&f.elements[name])f.elements[name].value=draft[name];if(draft&&focusField&&f.elements[focusField]){const el=f.elements[focusField];el.focus({preventScroll:true});if(selection&&selection[0]!==null)try{el.setSelectionRange(...selection)}catch{}}}}if(page==='campaigns'&&campaignEditor){const form=$('#campaignSettingsForm');form?.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(form);campaignEditorSave?.(Object.fromEntries(fd),fd);});}document.querySelectorAll('#nav a').forEach(a=>{const active=a.hash==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});$('.sidebar').classList.remove('open');if(page==='whatsapp'){const messages=$('.live-messages');if(messages)messages.scrollTop=messages.scrollHeight;scheduleLiveDemo();}else stopLiveTimer();}
+/* Rayus commercial plan modules — local CRM rules, no AI or messaging API. */
+const rayusTier=()=>({start:1,pro:2,business:3,owner:4})[window.RAYUS_PLAN?.id]||1;
+const commercialAllowed=n=>rayusTier()>=n;
+const commercialData=()=>{
+ if(!state.commercialOps||typeof state.commercialOps!=='object')state.commercialOps={tasks:[],rules:false};
+ if(!Array.isArray(state.commercialOps.tasks))state.commercialOps.tasks=[];
+ return state.commercialOps;
+};
+const commercialDate=()=>new Date().toLocaleDateString('en-CA');
+const commercialInput=(name,label,type='text',extra='')=>'<label>'+label+'<input type="'+type+'" name="'+name+'" '+extra+'></label>';
+function commercialMetrics(){
+ const rows=state.leads||[],total=pipelineTotals(rows),won=rows.filter(l=>crmStage(l)==='Venda concluída').length,lost=rows.filter(l=>crmStage(l)==='Perdido').length,closed=won+lost;
+ return '<div class="grid two">'+[['Contatos cadastrados',rows.length],['Vendas concluídas',won],['Taxa de fechamento',closed?(won/closed*100).toFixed(1)+'%':'—'],['Valor de vendas registrado',money(total.won)],['Valor em aberto',money(total.open)],['Retornos vencidos',rows.filter(pipelineDue).length]].map(([a,b])=>'<article class="card"><small>'+a+'</small><h2>'+esc(b)+'</h2></article>').join('')+'</div><small>Taxa de fechamento = vendas concluídas ÷ oportunidades encerradas. Valores registrados manualmente, não recebimentos confirmados.</small>';
+}
+function commercialPro(){
+ if(!commercialAllowed(2))return head('PLANOS','Gestão comercial Pro','Recurso exclusivo do Pro e Business.');
+ const rows=state.leads||[];
+ const options=['Não classificado','Frio','Morno','Quente'];
+ const select=l=>'<select data-rayus-heat="'+esc(l.id)+'" aria-label="Classificação de '+esc(l.name)+'">'+options.map(o=>'<option'+((l.rayusHeat||options[0])===o?' selected':'')+'>'+o+'</option>').join('')+'</select>';
+ return head('GESTÃO COMERCIAL','Performance e propostas','Classifique contatos e acompanhe resultados sem inteligência artificial.')+commercialMetrics()+
+ '<section class="card stack" style="margin-top:16px"><h2>Classificação de contatos</h2>'+ (rows.length?rows.slice(0,500).map(l=>'<div class="row spread" style="gap:12px;flex-wrap:wrap"><strong>'+esc(l.name)+'</strong>'+select(l)+'</div>').join(''):'<p>Nenhum contato cadastrado.</p>')+'</section>'+
+ '<section class="card stack" style="margin-top:16px"><h2>Proposta comercial</h2><p>Preencha e exporte uma proposta de texto para revisar e enviar pelo canal de sua preferência.</p><form id="rayusCommercialProposal" class="stack">'+commercialInput('seller','Empresa ou profissional','text','required maxlength="160"')+commercialInput('client','Cliente','text','required maxlength="160"')+'<label>Descrição do serviço<textarea name="description" required maxlength="4000"></textarea></label>'+commercialInput('value','Valor total (R$)','number','required min="0" max="999999999" step="0.01"')+commercialInput('validity','Validade','date','required')+'<button type="submit">Baixar proposta</button></form></section>';
+}
+function commercialSyncRules(){
+ if(!commercialAllowed(3))return;
+ const data=commercialData();if(!data.rules)return;
+ let changed=false;
+ for(const l of state.leads||[]){if(l.consent==='no'||['Venda concluída','Perdido'].includes(crmStage(l)))continue;
+ if(!l.crmFollowup||data.tasks.some(t=>t.autoKey===l.id+'|'+l.crmFollowup+'|'+(l.crmFollowupTime||'')))continue;
+ data.tasks.push({id:uid(),title:'Retorno: '+String(l.name||'Contato').slice(0,150),date:l.crmFollowup,time:l.crmFollowupTime||'',done:false,autoKey:l.id+'|'+l.crmFollowup+'|'+(l.crmFollowupTime||'')});changed=true;
+ }
+ if(changed)save();
+}
+function commercialBusiness(){
+ if(!commercialAllowed(3))return head('PLANOS','Central Business','Recurso exclusivo do Business.');
+ const data=commercialData();commercialSyncRules();
+ const items=data.tasks.slice().sort((a,b)=>String(a.date+a.time).localeCompare(String(b.date+b.time)));
+ const list=items.map(t=>'<div class="row spread" style="gap:12px;flex-wrap:wrap"><div><strong>'+esc(t.title)+'</strong><small style="display:block">'+esc(crmDay(t.date))+' '+esc(t.time||'')+' · '+(t.done?'Concluída':'Pendente')+'</small></div><button type="button" class="ghost" data-rayus-task="'+esc(t.id)+'">'+(t.done?'Reabrir':'Concluir')+'</button><button type="button" class="ghost" data-rayus-task-delete="'+esc(t.id)+'">Excluir</button></div>').join('');
+ return head('RAYUS BUSINESS','Central de operação comercial','Agenda, tarefas e regras de acompanhamento dos contatos.')+commercialMetrics()+
+ '<section class="card stack" style="margin-top:16px"><h2>Agenda e tarefas</h2><p>Registre os compromissos comerciais. A agenda é interna, sem integração externa.</p><form id="rayusBusinessTask" class="stack">'+commercialInput('title','Compromisso','text','required maxlength="180"')+commercialInput('date','Data','date','required')+commercialInput('time','Horário','time')+'<button type="submit">Adicionar tarefa</button></form><hr>'+ (list||'<p>Nenhuma tarefa registrada.</p>')+'</section>'+
+ '<section class="card stack" style="margin-top:16px"><h2>Regra de acompanhamento</h2><label><input type="checkbox" id="rayusBusinessRule" '+(data.rules?'checked':'')+'> Criar tarefas a partir dos retornos agendados no CRM</label><small>Executada ao abrir esta central. Não envia mensagens, não usa IA e não cria tarefas para contatos que pediram interrupção.</small></section>';
+}
+document.addEventListener('change',e=>{
+ const el=e.target;
+ if(el.matches('[data-rayus-heat]')&&commercialAllowed(2)){const l=state.leads.find(x=>x.id===el.dataset.rayusHeat);if(l&&['Não classificado','Frio','Morno','Quente'].includes(el.value))crmCommit(l,{rayusHeat:el.value},'Classificação: '+el.value);}
+ if(el.id==='rayusBusinessRule'&&commercialAllowed(3)){commercialData().rules=el.checked;save();render();}
+});
+document.addEventListener('submit',e=>{
+ const form=e.target;
+ if(form.id==='rayusCommercialProposal'&&commercialAllowed(2)){
+  e.preventDefault();const d=Object.fromEntries(new FormData(form)),v=Number(d.value);if(!Number.isFinite(v)||v<0||v>999999999)return;
+  const txt=['PROPOSTA COMERCIAL','Emissor: '+d.seller,'Cliente: '+d.client,'Serviço: '+d.description,'Valor total: '+money(v),'Validade: '+crmDay(d.validity)].join('\n\n');
+  const url=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='proposta-rayus.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ if(form.id==='rayusBusinessTask'&&commercialAllowed(3)){
+  e.preventDefault();const d=Object.fromEntries(new FormData(form));if(!String(d.title).trim()||!/^\d{4}-\d{2}-\d{2}$/.test(d.date))return;
+  commercialData().tasks.push({id:uid(),title:String(d.title).trim().slice(0,180),date:d.date,time:d.time||'',done:false});save();render();
+ }
+});
+document.addEventListener('click',e=>{
+ if(!commercialAllowed(3))return;const b=e.target.closest('[data-rayus-task],[data-rayus-task-delete]');if(!b)return;
+ const d=commercialData(),t=d.tasks.find(x=>x.id===(b.dataset.rayusTask||b.dataset.rayusTaskDelete));if(!t)return;
+ if(b.hasAttribute('data-rayus-task-delete')){if(!confirm('Excluir esta tarefa?'))return;d.tasks=d.tasks.filter(x=>x.id!==t.id);}else t.done=!t.done;
+ save();render();
+});
+function commercialNav(){
+ for(const [id,label,level] of [['commercial-pro','Performance e propostas',2],['commercial-business','Central Business',3]]){
+  if(!commercialAllowed(level)||document.querySelector('#nav a[href="#'+id+'"]'))continue;
+  const a=document.createElement('a');a.href='#'+id;a.innerHTML='<span class="navicon">▤</span><span>'+label+'</span>';document.querySelector('#nav').append(a);
+ }
+}
+
+Object.assign(labels,{'commercial-pro':'Performance e propostas','commercial-business':'Central Business'});
+const pages={overview,search,leads,crm,campaigns,settings,tenders,'commercial-pro':commercialPro,'commercial-business':commercialBusiness};
+function render(){const oldSearchForm=document.getElementById('searchForm');const previousNiche=oldSearchForm?.elements.niche;const draft=oldSearchForm&&oldSearchForm.dataset.searchId===(selectedSearch||'')?Object.fromEntries(new FormData(oldSearchForm)):null;const focusField=oldSearchForm?.contains(document.activeElement)?document.activeElement?.name:null;const selection=focusField&&document.activeElement?.tagName==='INPUT'?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;updateCrmAlerts();const route=crmRoute(),campaignRoute=location.hash.startsWith('#campaigns/');let page=campaignRoute?'campaigns':route?.page||location.hash.slice(1);if(campaignRoute&&emailCampaignWorkspace?.dataset.route!==location.hash){emailCampaignWorkspace=null;history.replaceState(null,'','#campaigns');}else if(!campaignRoute)emailCampaignWorkspace=null;if(page==='catalog'){history.replaceState(null,'','#campaigns');page='campaigns';}if(page==='agent'||page==='whatsapp'){history.replaceState(null,'','#search');page='search';}if((page==='commercial-pro'&&!commercialAllowed(2))||(page==='commercial-business'&&!commercialAllowed(3))){history.replaceState(null,'','#search');page='search';}if(!Object.hasOwn(pages,page))page='search';commercialNav();crmSelected=route?.id&&state.leads.some(l=>l.id===route.id)?route.id:null;if(page!=='campaigns')emailCampaignWorkspace=null;if(page!=='campaigns'&&campaignEditor){campaignEditor=null;campaignEditorSave=null;campaignImagePending={};campaignImageSaved={};}document.body.classList.toggle('capture-home',page==='search');$('#crumb').textContent=labels[page];const contactsLink=document.querySelector('#nav a[href="#leads"]');if(contactsLink&&!document.querySelector('#nav a[href="#crm"]')){const link=document.createElement('a');link.href='#crm';link.innerHTML='<span class="navicon">▤</span><span>CRM de vendas</span>';contactsLink.after(link);}const agentLink=document.querySelector('#nav a[href="#agent"] span:last-child');if(agentLink)agentLink.textContent='Meu vendedor';if(page==='campaigns'&&emailCampaignWorkspace){if(emailCampaignWorkspace.parentNode!==$('#view'))$('#view').replaceChildren(emailCampaignWorkspace);}else $('#view').innerHTML=pages[page]();if(page==='search'){const f=document.getElementById('searchForm');if(f){f.dataset.searchId=selectedSearch||'';const niche=f.elements.niche;if(draft){if(previousNiche?.dataset.submittedNiche!==undefined)niche.dataset.submittedNiche=previousNiche.dataset.submittedNiche;}else if(selectedSearch&&niche.value&&oldSearchForm){niche.dataset.submittedNiche=niche.value;}else{niche.value='';}if(draft)for(const name of ['niche','city','radius','limit'])if(draft[name]!==undefined&&f.elements[name])f.elements[name].value=draft[name];if(draft&&focusField&&f.elements[focusField]){const el=f.elements[focusField];el.focus({preventScroll:true});if(selection&&selection[0]!==null)try{el.setSelectionRange(...selection)}catch{}}}}if(page==='campaigns'&&campaignEditor){const form=$('#campaignSettingsForm');form?.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(form);campaignEditorSave?.(Object.fromEntries(fd),fd);});}document.querySelectorAll('#nav a').forEach(a=>{const active=a.hash==='#'+page;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});$('.sidebar').classList.remove('open');if(page==='whatsapp'){const messages=$('.live-messages');if(messages)messages.scrollTop=messages.scrollHeight;scheduleLiveDemo();}else stopLiveTimer();}
 function modal(html,handler){$('#modalBody').innerHTML=html;$('#modal').showModal();const f=$('#modalBody form');if(f)f.addEventListener('submit',e=>{e.preventDefault();handler(Object.fromEntries(new FormData(f)),new FormData(f))})}
 function prepareSelectedSale(){
  const rows=(liveResults.get(selectedSearch)?.results||[]).filter(x=>selectedProspects.has(prospectKey(x))&&waCandidates(x).length);
