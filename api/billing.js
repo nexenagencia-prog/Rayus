@@ -2,7 +2,7 @@
 // Billing is fail-closed until the operator configures credentials and completes sandbox validation.
 const {getUser,originOK,cookie}=require('../lib/rayus-auth');
 const {PLANS,getPlan,isEnabled,orderPlan,annualPrice}=require('../lib/rayus-plans');
-const pixIntro=o=>o.kind==='intro'&&(!o.guest_email||orderPlan(o).id==='start');
+const pixIntro=o=>o.kind==='intro'&&(!o.guest_email||(orderPlan(o).id==='start'&&!o.preference_id));
 const {createHmac,timingSafeEqual,createHash,randomBytes}=require('node:crypto');
 const env=process.env,base='https://rayus.space',notification=base+'/api/billing?action=webhook';
 const ready=()=>env.RAYUS_BILLING_ACTIVE==='1'&&!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL&&env.MP_ACCESS_TOKEN.startsWith('APP_USR-');
@@ -60,7 +60,7 @@ module.exports=async(req,res)=>{
    if(chosen.id==='start'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para gerar o Pix.'});
    let o=await guestOrder(req);if(o){if(orderPlan(o).id!==chosen.id)return res.status(409).json({error:'Existe um pedido de outro plano neste navegador. Conclua o pedido anterior.'});if(o.guest_email!==email)return res.status(409).json({error:'Continue o pedido iniciado neste navegador.'});if(o.state==='creating')o=pixIntro(o)?await makeGuestPix(o,number):await makeGuestPreference(o);return res.status(200).json(await guestView(o));}
    await sellerId();const token=randomBytes(32).toString('hex'),hash=createHash('sha256').update(token).digest('hex');
-   o=(await db('','POST',{kind:'intro',plan:chosen.id,amount_cents:chosen.monthly,guest_email:email,guest_claim_hash:hash}))[0];
+   o=(await db('','POST',{kind:'intro',plan:chosen.id,amount_cents:chosen.monthly,terms_version:'plans-2026-12-v2',guest_email:email,guest_claim_hash:hash}))[0];
    if(!o||!uuid(o.id))throw Error('Pedido inválido.');
    res.setHeader('Set-Cookie',guestCookie+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000');
    o=pixIntro(o)?await makeGuestPix(o,number):await makeGuestPreference(o);return res.status(200).json(await guestView(o));
@@ -82,7 +82,7 @@ module.exports=async(req,res)=>{
   const number=String(b.document||'').replace(/\D/g,'');if(kind==='intro'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para o Pix.'});
   const chosen=kind==='annual'?orderPlan(intro):getPlan(b.plan===undefined?'start':b.plan);if(!chosen||!isEnabled(chosen.id))return res.status(400).json({error:'Plano ainda não disponível para contratação.'});
   const cents=kind==='intro'?chosen.monthly:annualPrice(intro);let o;
-  try{o=(await db('','POST',{user_id:user.id,kind,plan:chosen.id,amount_cents:cents}))[0];}catch(e){if(e.status===409)return res.status(409).json({error:'Já existe uma cobrança em processamento. Atualize a página.'});throw e;}
+  try{o=(await db('','POST',{user_id:user.id,kind,plan:chosen.id,amount_cents:cents,terms_version:'plans-2026-12-v2'}))[0];}catch(e){if(e.status===409)return res.status(409).json({error:'Já existe uma cobrança em processamento. Atualize a página.'});throw e;}
   if(!o||!uuid(o.id))throw Error('Pedido inválido.');
   if(kind==='intro'){
    const p=await mp('/v1/payments','POST',{transaction_amount:o.amount_cents/100,description:'RAYUS '+orderPlan(o).name+' - 30 dias',payment_method_id:'pix',external_reference:o.id,notification_url:notification,payer:{email:user.email,identification:{type:number.length===11?'CPF':'CNPJ',number}},date_of_expiration:endDate(now(),1)},o.id);
