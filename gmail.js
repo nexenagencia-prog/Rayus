@@ -50,7 +50,7 @@ window.RayusGmail=(()=>{
  const htmlEscape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function mime({recipient,subject,body,banner},sender){
   const related='rayus-'+crypto.randomUUID(),alt=related+'-alt';
-  const html='<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">'+(banner?'<img src="cid:rayus-banner" width="600" alt="Banner comercial" style="max-width:100%;height:auto">':'')+'<div style="padding:20px;white-space:pre-line">'+htmlEscape(body)+'</div></div>';
+  const html='<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto"><div style="padding:20px;white-space:pre-line">'+htmlEscape(body)+'</div>'+(banner?'<img src="cid:rayus-banner" width="600" alt="Banner comercial" style="display:block;width:100%;max-width:600px;height:auto">':'')+'</div>';
   const lines=['From: '+sender,'To: '+recipient,'Subject: =?UTF-8?B?'+b64(subject)+'?=','MIME-Version: 1.0','Content-Type: multipart/related; boundary="'+related+'"','','--'+related,'Content-Type: multipart/alternative; boundary="'+alt+'"','','--'+alt,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',wrap(b64(body)),'--'+alt,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',wrap(b64(html)),'--'+alt+'--'];
   if(banner)lines.push('--'+related,'Content-Type: image/jpeg; name="banner.jpg"','Content-Transfer-Encoding: base64','Content-ID: <rayus-banner>','Content-Disposition: inline; filename="banner.jpg"','',wrap(banner.split(',')[1]));
   lines.push('--'+related+'--','');return b64(lines.join('\r\n')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
