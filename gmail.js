@@ -4,8 +4,9 @@ window.RayusGmail=(()=>{
  const SEND='https://www.googleapis.com/auth/gmail.send',META='https://www.googleapis.com/auth/gmail.metadata';
  let config={enabled:false},loaded=false,token='',expires=0,email='',scopes=new Set(),records=[],busy=false,checking=false,connecting=false,scriptReady=false,sequence=0;
  const emit=(detail={})=>window.dispatchEvent(new CustomEvent('rayus-gmail-change',{detail}));
+ const sessionLimit=()=>config.enabled?Math.min(200,Math.max(0,Number(config.sessionLimit)||20)):0;
  const active=()=>!!token&&Date.now()<expires-10000;
- const status=()=>({loaded,enabled:config.enabled===true,scriptReady,connected:active(),email:active()?email:'',metadata:active()&&scopes.has(META),send:active()&&scopes.has(SEND),busy,checking,connecting,sent:active()?records.length:0,replies:active()?records.filter(r=>r.replied).length:0,records:active()?records.map(r=>({recipient:r.recipient,subject:r.subject,replied:r.replied,campaignId:r.campaignId})):[]});
+ const status=()=>({loaded,enabled:config.enabled===true,scriptReady,connected:active(),email:active()?email:'',metadata:active()&&scopes.has(META),send:active()&&scopes.has(SEND),busy,checking,connecting,sent:active()?records.length:0,remaining:active()?Math.max(0,sessionLimit()-records.length):0,sessionLimit:sessionLimit(),replies:active()?records.filter(r=>r.replied).length:0,records:active()?records.map(r=>({recipient:r.recipient,subject:r.subject,replied:r.replied,campaignId:r.campaignId})):[]});
  function reset(){sequence++;token='';expires=0;email='';scopes.clear();records=[];busy=false;checking=false;connecting=false;}
  const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[a-z0-9.!#$%&'*+/=?^_~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s)&&!/[\r\n]/.test(s);
  function loadGIS(){if(!config.enabled||document.getElementById('rayus-gis'))return;const s=document.createElement('script');s.id='rayus-gis';s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>{scriptReady=!!window.google?.accounts?.oauth2;emit()};s.onerror=()=>emit({error:'Não foi possível carregar a autorização Google.'});document.head.appendChild(s);}
@@ -61,7 +62,7 @@ window.RayusGmail=(()=>{
   if(d.authorized!==true)throw Error('Confirme que o destinatário autorizou esta mensagem.');
   if(!validEmail(d.recipient)||typeof d.subject!=='string'||!d.subject.trim()||d.subject.length>150||/[\r\n]/.test(d.subject)||typeof d.body!=='string'||!d.body.trim()||d.body.length>6000)throw Error('Confira destinatário, assunto e mensagem.');
   if(d.banner&&(!/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(d.banner)||d.banner.length>2500000))throw Error('Banner inválido ou grande demais para o piloto.');
-  if(records.length>=20)throw Error('Limite de 20 envios individuais por sessão do piloto. Não é a cota comercial.');
+  if(records.length>=sessionLimit())throw Error('Limite de '+sessionLimit()+' envios nesta sessão atingido. Respeite também a cota e as regras do Gmail.');
   const seq=sequence,started=Date.now(),recipient=d.recipient.toLowerCase();
   if(records.some(r=>r.recipient===recipient&&r.subject===d.subject&&r.campaignId===(d.campaignId||'')))throw Error('Esta mensagem já foi enviada nesta sessão.');
   busy=true;emit();

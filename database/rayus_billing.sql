@@ -13,7 +13,7 @@ create table if not exists public.rayus_billing_orders (
  active_until timestamptz,
  accepted_at timestamptz not null default now(),
  terms_version text not null default 'start-2026-12-v1',
- check ((kind='intro' and amount_cents=3999) or (kind='annual' and amount_cents=47988))
+ check ((kind='intro' and amount_cents in (3990,3999)) or (kind='annual' and amount_cents in (47880,47988)))
 );
 alter table public.rayus_billing_orders enable row level security;
 revoke all on public.rayus_billing_orders from public, anon, authenticated;

@@ -1,14 +1,17 @@
 'use strict';
-// The public OAuth client ID is not a secret. Restrict the pilot to the owner until Google verification.
+// Private test client remains owner-only. Production needs a separate verified OAuth client.
 const {requireUser}=require('../lib/rayus-auth');
+const valid=id=>/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(id);
 module.exports=async(req,res)=>{
- res.setHeader('Cache-Control','no-store');
+ res.setHeader('Cache-Control','private, no-store');
  if(req.method!=='GET')return res.status(405).json({error:'Método não permitido'});
  const id=String(process.env.GOOGLE_GMAIL_CLIENT_ID||'').trim();
- const configured=/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(id);
- const pilot=process.env.RAYUS_GMAIL_PILOT==='1', ownerConfigured=!!process.env.RAYUS_OWNER_ID;
- if(req.query?.action==='health')return res.status(configured&&pilot&&ownerConfigured?200:503).json({configured,pilot,ownerConfigured,publicEnabled:false});
+ const publicId=String(process.env.RAYUS_GMAIL_PUBLIC_CLIENT_ID||'').trim();
+ const configured=valid(id),pilot=process.env.RAYUS_GMAIL_PILOT==='1',ownerConfigured=!!process.env.RAYUS_OWNER_ID;
+ const publicEnabled=process.env.RAYUS_GMAIL_PUBLIC_VERIFIED==='1'&&valid(publicId)&&publicId!==id;
+ if(req.query?.action==='health')return res.status((configured&&pilot&&ownerConfigured)||publicEnabled?200:503).json({configured,pilot,ownerConfigured,publicEnabled});
  const u=await requireUser(req,res);if(!u)return;
- const enabled=pilot&&configured&&ownerConfigured&&u.id===process.env.RAYUS_OWNER_ID;
- return res.status(200).json({enabled,clientId:enabled?id:null});
+ const ownerPilot=pilot&&configured&&ownerConfigured&&u.id===process.env.RAYUS_OWNER_ID;
+ const enabled=publicEnabled||ownerPilot;
+ return res.status(200).json({enabled,clientId:publicEnabled?publicId:ownerPilot?id:null,sessionLimit:enabled?(publicEnabled?200:20):0});
 };

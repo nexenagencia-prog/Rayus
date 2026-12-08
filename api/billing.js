@@ -39,7 +39,7 @@ const guestCookie='__Host-rayus-purchase';
 const guestHash=req=>{const token=cookie(req,guestCookie);return /^[a-f0-9]{64}$/.test(token)?createHash('sha256').update(token).digest('hex'):null;};
 async function guestOrder(req){const h=guestHash(req);return h?(await db('?guest_claim_hash=eq.'+h+'&user_id=is.null&limit=1'))[0]:null;}
 async function guestView(o){if(!o)return {available:true};const r=await refreshOrder(o);return {available:true,order:await view(r.o,r.p),email:r.o.guest_email,approved:active(r.o)};}
-async function makeGuestPreference(o){const p=await mp('/checkout/preferences','POST',{items:[{id:'rayus-start-intro',title:'RAYUS Start - 30 dias',currency_id:'BRL',quantity:1,unit_price:39.99}],payer:{email:o.guest_email},external_reference:o.id,notification_url:notification,back_urls:{success:base+'/purchase.html',pending:base+'/purchase.html',failure:base+'/purchase.html'},auto_return:'approved',payment_methods:{installments:1,excluded_payment_types:[{id:'ticket'},{id:'debit_card'},{id:'prepaid_card'}]},expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:endDate(now(),1)});const url=safeCheckout(p.init_point);if(!url||!p.id)throw Error('Checkout indisponível.');return await update(o.id,{state:'pending',preference_id:String(p.id),checkout_url:url},'&state=eq.creating')||await byId(o.id);}
+async function makeGuestPreference(o){const p=await mp('/checkout/preferences','POST',{items:[{id:'rayus-start-intro',title:'RAYUS Start - 30 dias',currency_id:'BRL',quantity:1,unit_price:o.amount_cents/100}],payer:{email:o.guest_email},external_reference:o.id,notification_url:notification,back_urls:{success:base+'/purchase.html',pending:base+'/purchase.html',failure:base+'/purchase.html'},auto_return:'approved',payment_methods:{installments:1,excluded_payment_types:[{id:'ticket'},{id:'debit_card'},{id:'prepaid_card'}]},expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:endDate(now(),1)});const url=safeCheckout(p.init_point);if(!url||!p.id)throw Error('Checkout indisponível.');return await update(o.id,{state:'pending',preference_id:String(p.id),checkout_url:url},'&state=eq.creating')||await byId(o.id);}
 
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private,no-store');res.setHeader('X-Content-Type-Options','nosniff');
@@ -54,7 +54,7 @@ module.exports=async(req,res)=>{
    if(email.length>254||!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email)||data.accepted!==true)return res.status(400).json({error:'Informe seu e-mail e aceite as condições.'});
    let o=await guestOrder(req);if(o){if(o.guest_email!==email)return res.status(409).json({error:'Continue o pedido iniciado neste navegador.'});if(o.state==='creating')o=await makeGuestPreference(o);return res.status(200).json(await guestView(o));}
    await sellerId();const token=randomBytes(32).toString('hex'),hash=createHash('sha256').update(token).digest('hex');
-   o=(await db('','POST',{kind:'intro',amount_cents:3999,guest_email:email,guest_claim_hash:hash}))[0];
+   o=(await db('','POST',{kind:'intro',amount_cents:3990,guest_email:email,guest_claim_hash:hash}))[0];
    if(!o||!uuid(o.id))throw Error('Pedido inválido.');
    res.setHeader('Set-Cookie',guestCookie+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000');
    o=await makeGuestPreference(o);return res.status(200).json(await guestView(o));
@@ -74,14 +74,14 @@ module.exports=async(req,res)=>{
   if(rows.some(active)||kind==='intro'&&intro||kind==='annual'&&(!intro||intro.state!=='approved'||Date.parse(intro.active_until)>now()))return res.status(409).json({error:'Esta contratação não está disponível para sua conta neste momento.'});
   const previous=rows.find(o=>o.kind===kind&&['creating','pending'].includes(o.state));if(previous){const r=await refreshOrder(previous);return res.status(200).json(await view(r.o,r.p));}
   const number=String(b.document||'').replace(/\D/g,'');if(kind==='intro'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para o Pix.'});
-  const cents=kind==='intro'?3999:47988;let o;
+  const cents=kind==='intro'?3990:47880;let o;
   try{o=(await db('','POST',{user_id:user.id,kind,amount_cents:cents}))[0];}catch(e){if(e.status===409)return res.status(409).json({error:'Já existe uma cobrança em processamento. Atualize a página.'});throw e;}
   if(!o||!uuid(o.id))throw Error('Pedido inválido.');
   if(kind==='intro'){
-   const p=await mp('/v1/payments','POST',{transaction_amount:39.99,description:'RAYUS Start - 30 dias',payment_method_id:'pix',external_reference:o.id,notification_url:notification,payer:{email:user.email,identification:{type:number.length===11?'CPF':'CNPJ',number}},date_of_expiration:endDate(now(),1)},o.id);
+   const p=await mp('/v1/payments','POST',{transaction_amount:o.amount_cents/100,description:'RAYUS Start - 30 dias',payment_method_id:'pix',external_reference:o.id,notification_url:notification,payer:{email:user.email,identification:{type:number.length===11?'CPF':'CNPJ',number}},date_of_expiration:endDate(now(),1)},o.id);
    const next=await reconcile(p);if(!next)throw Error('Não foi possível validar a cobrança.');return res.status(200).json(await view(next,p));
   }
-  const p=await mp('/checkout/preferences','POST',{items:[{id:'rayus-start-annual',title:'RAYUS Start - 12 meses de acesso',currency_id:'BRL',quantity:1,unit_price:479.88}],payer:{email:user.email},external_reference:o.id,notification_url:notification,back_urls:{success:base+'/checkout.html',pending:base+'/checkout.html',failure:base+'/checkout.html'},auto_return:'approved',payment_methods:{installments:12,excluded_payment_types:[{id:'ticket'},{id:'bank_transfer'},{id:'debit_card'},{id:'prepaid_card'}]},expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:endDate(now(),1)});
+  const p=await mp('/checkout/preferences','POST',{items:[{id:'rayus-start-annual',title:'RAYUS Start - 12 meses de acesso',currency_id:'BRL',quantity:1,unit_price:o.amount_cents/100}],payer:{email:user.email},external_reference:o.id,notification_url:notification,back_urls:{success:base+'/checkout.html',pending:base+'/checkout.html',failure:base+'/checkout.html'},auto_return:'approved',payment_methods:{installments:12,excluded_payment_types:[{id:'ticket'},{id:'bank_transfer'},{id:'debit_card'},{id:'prepaid_card'}]},expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:endDate(now(),1)});
   const url=safeCheckout(p.init_point);if(!url||!p.id)throw Error('Checkout indisponível.');o=await update(o.id,{state:'pending',preference_id:String(p.id),checkout_url:url},'&state=eq.creating')||await byId(o.id);return res.status(200).json(await view(o));
  }catch{return res.status(503).json({error:'Não foi possível concluir. Se já iniciou uma cobrança, consulte o status antes de tentar novamente.'});}
 };
