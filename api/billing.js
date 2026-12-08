@@ -64,6 +64,7 @@ module.exports=async(req,res)=>{
    if(email.length>254||!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email)||data.accepted!==true)return res.status(400).json({error:'Informe seu e-mail e aceite as condições.'});
    const chosen=getPlan(data.plan===undefined?'start':data.plan),number=String(data.document||'').replace(/\D/g,'');if(!chosen||!isEnabled(chosen.id))return res.status(400).json({error:'Plano ainda não disponível para contratação.'});
    if(chosen.id==='start'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para gerar o Pix.'});
+   const buyer=await getUser(req);if(buyer&&String(buyer.email||'').toLowerCase()===email){const current=await orders(buyer.id);if(current.some(active))return res.status(409).json({error:'Já existe um plano pago ativo neste e-mail. Para evitar cobrança duplicada, aguarde o vencimento ou solicite uma mudança de plano ao suporte.'});if(chosen.id==='start'&&current.some(v=>v.kind==='intro'&&v.approved_at))return res.status(409).json({error:'O acesso inicial Start já foi utilizado nesta conta. Escolha Pro ou Business para continuar.'});}
    let o=await guestOrder(req,chosen.id);if(o){if(o.guest_email!==email)return res.status(409).json({error:'Continue o pedido deste plano com o e-mail informado anteriormente.'});return res.status(200).json(await guestView(o));}
    const token=cookie(req,planCookie(chosen.id));if(!validToken(token))return res.status(409).json({error:'Atualize esta página antes de iniciar o pagamento.'});
    await sellerId();const hash=hashToken(token);
