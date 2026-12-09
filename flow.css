@@ -137,3 +137,8 @@ body:has(#flow-root > .editor),body:has(#flow-root > .page){background:#101112}
 #flow-root > .page .flow-card > .row button{font-size:12px;padding:7px 11px}
 @media(max-width:900px){#flow-root > .editor .workspace{grid-template-columns:132px minmax(0,1fr) 211px}}
 @media(max-width:680px){#flow-root > .editor .workspace{grid-template-columns:1fr;grid-template-rows:auto auto auto;min-height:0}#flow-root > .editor{grid-template-rows:auto auto auto auto auto}#flow-root > .editor .canvas{height:480px;min-height:370px;max-height:65dvh}#flow-root > .editor .inspector{height:auto;max-height:none}#flow-root > .editor .palette-item{margin:0}#flow-root > .page .hero{min-height:0;padding:18px}#flow-root > .page .templates{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}}
+
+/* Flow list loads independently from the immediately available templates. */
+#flow-root > .page .flow-list-skeleton{display:grid;gap:9px;padding:16px;min-height:100px;border:1px solid #2c3335;border-radius:12px;background:#1a1d1f;align-content:center}
+#flow-root > .page .flow-list-skeleton span{display:block;height:9px;border-radius:4px;background:#303638;width:55%}
+#flow-root > .page .flow-list-skeleton span:nth-child(2){width:32%}#flow-root > .page .flow-list-skeleton span:nth-child(3){width:43%}

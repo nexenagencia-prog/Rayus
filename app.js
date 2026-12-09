@@ -1179,3 +1179,15 @@ $('#menu').addEventListener('click',()=>$('.sidebar').classList.toggle('open'));
  else if(['#crm','#leads'].includes(hash))render();
 });initCrmAlerts();render();checkSource();if(cloud.dirty)queueCloud();
 void rayusFlowSync();
+/* Date and time use each signed-in user's local browser timezone. */
+const rayusDateFormat=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
+const rayusTimeFormat=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function updateRayusProfileClock(){const date=document.getElementById('rayusProfileDate'),time=document.getElementById('rayusProfileTime');if(!date||!time||document.hidden)return;const now=new Date(),d=rayusDateFormat.format(now),t=rayusTimeFormat.format(now);if(date.textContent!==d){date.textContent=d;date.dateTime=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')}if(time.textContent!==t){time.textContent=t;time.dateTime=t}}
+updateRayusProfileClock();setInterval(updateRayusProfileClock,15000);document.addEventListener('visibilitychange',updateRayusProfileClock);
+/* One-use in-memory prefetch for the authenticated Flow editor; no persistent cache. */
+let rayusFlowWarm=null;
+function warmRayusFlow(){if(document.hidden||!window.RAYUS_USER?.id||location.hash==='#flow')return;if(rayusFlowWarm&&Date.now()-rayusFlowWarm.at<15000)return;const entry={at:Date.now(),user:window.RAYUS_USER.id,promise:null};entry.promise=fetch('/api/flow?action=list',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)}).then(async r=>r.ok?await r.json():null).then(x=>Array.isArray(x?.flows)?x:null).catch(()=>null);rayusFlowWarm=entry}
+window.RayusTakeWarmFlowList=function(){const entry=rayusFlowWarm;rayusFlowWarm=null;return entry&&entry.user===window.RAYUS_USER?.id&&Date.now()-entry.at<15000?entry.promise:Promise.resolve(null)};
+const rayusFlowNav=document.querySelector('#nav a[href="#flow"]');rayusFlowNav?.addEventListener('pointerenter',warmRayusFlow);rayusFlowNav?.addEventListener('focus',warmRayusFlow);
+if('requestIdleCallback' in window)window.requestIdleCallback(warmRayusFlow,{timeout:3500});else setTimeout(warmRayusFlow,2200);
+

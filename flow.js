@@ -61,14 +61,17 @@ function message(t,error=false){if(notice){notice.textContent=t;notice.classList
 function change(){dirty=true;if(notice)message('Alterações não salvas.');}
 function clearEditor(){draft=null;selected='';dirty=false;notice=null}
 async function home(){
- if(busy)return;if(dirty&&!confirm('Descartar as alterações ainda não salvas?'))return;clearEditor();root.replaceChildren(h('p',{class:'loading'},'Carregando suas automações…'));
- try{const data=await api('list');const page=h('div',{class:'page'},h('div',{class:'hero'},h('div',{},h('div',{class:'eyebrow'},'RAYUS FLOW'),h('h1',{},'Automações'),h('p',{},'Crie jornadas de atendimento e vendas. Conecte perguntas, apresente seu trabalho e receba contatos pelo seu próprio link.')),button('+ Nova automação',()=>create('blank'),'')));
+ if(busy)return;if(dirty&&!confirm('Descartar as alterações ainda não salvas?'))return;clearEditor();
+ const page=h('div',{class:'page'},h('div',{class:'hero'},h('div',{},h('div',{class:'eyebrow'},'RAYUS FLOW'),h('h1',{},'Automações'),h('p',{},'Crie jornadas de atendimento e vendas. Conecte perguntas, apresente seu trabalho e receba contatos pelo seu próprio link.')),button('+ Nova automação',()=>create('blank'),'')));
  page.append(h('h2',{},'Comece com um modelo'),h('div',{class:'templates'},[['service','↗','Venda de sites','Qualifique o cliente e apresente a solução.'],['offer','✦','Venda de serviços','Apresente ofertas e receba pedidos.'],['booking','◷','Agendamento','Organize solicitações de atendimento.'],['blank','＋','Fluxo em branco','Crie seu próprio caminho do zero.']].map(([key,ic,t,d])=>h('button',{type:'button',class:'template',onclick:()=>create(key)},h('span',{class:'template-icon'},ic),h('strong',{},t),h('small',{},d)))));
  const list=h('div',{class:'flow-list'});page.append(h('h2',{},'Meus fluxos'),list);
+ notice=h('p',{class:'notice',role:'status'});page.append(notice);root.replaceChildren(page);
+ list.setAttribute('aria-busy','true');list.append(h('div',{class:'flow-list-skeleton','aria-hidden':'true'},h('span'),h('span'),h('span')));
+ try{let data=null;try{if(window.parent!==window&&typeof window.parent.RayusTakeWarmFlowList==='function')data=await window.parent.RayusTakeWarmFlowList()}catch{}if(!data)data=await api('list');if(!page.isConnected)return;list.replaceChildren();list.removeAttribute('aria-busy');
  if(!data.flows.length)list.append(h('div',{class:'flow-card'},h('div',{},h('strong',{},'Nenhuma automação criada'),h('p',{class:'muted'},'Escolha um modelo ou comece em branco.'))));
  for(const f of data.flows){const actions=h('div',{class:'row'},button('Editar',()=>open(f.id)));if(f.active)actions.append(button('Copiar link',async()=>{await copy(publicLink(f.id));message('Link disponível para compartilhar.')}),h('a',{href:publicLink(f.id),target:'_blank',rel:'noopener noreferrer'},'Abrir'));list.append(h('article',{class:'flow-card'},h('div',{class:'stack'},h('div',{class:'row'},h('strong',{},f.name),h('span',{class:'status'+(f.active?' on':'')},f.active?'Publicado':'Rascunho')),h('small',{},f.blocks+' blocos')),actions))}
- notice=h('p',{class:'notice',role:'status'});page.append(notice);root.replaceChildren(page);
- }catch(e){root.replaceChildren(h('div',{class:'page stack'},h('h2',{},'Não foi possível abrir Automações'),h('p',{class:'notice error'},e.message),button('Tentar novamente',home),h('a',{href:'/#search',target:'_top'},'Voltar à Rayus')))}
+ }catch(e){if(!page.isConnected)return;list.removeAttribute('aria-busy');list.replaceChildren(h('div',{class:'flow-card'},h('p',{class:'notice error'},e.message),button('Tentar novamente',home)));}
+
 }
 function create(kind){record={id:'',revision:0,active:false};draft=template(kind);selected=draft.start;dirty=true;zoom=1;build()}
 async function open(id){if(busy)return;busy=true;try{const f=await api('get',id);record={id:f.id,revision:f.revision,active:f.active};draft=f.draft;selected=draft.start;dirty=false;zoom=1;build()}catch(e){message(e.message,true)}finally{busy=false}}
