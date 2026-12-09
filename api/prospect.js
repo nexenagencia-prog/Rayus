@@ -131,7 +131,7 @@ const unifiedSearch=async(req,res)=>{
  const niche=String(req.query.niche||'').trim(),city=String(req.query.city||'').trim(),cursor=String(req.query.cursor||'');
  if(!niche||!city||niche.length>100||city.length>100||cursor.length>2000||req.query.noSite==='yes')return companySearch(req,res);
  let code=200,body={};const capture={setHeader(){},status(n){code=n;return this},json(b){body=b;return b}};
- const limit=Math.min(10,Math.max(1,Number(req.query.limit)||10));
+ const limit=Math.min(50,Math.max(1,Number(req.query.limit)||10));
  let directory=null,failed=false;
  const pilot=[]; // Do not return unverified pilot fixtures as commercial listings.
  if(!cursor)try{directory=await directorySearch(req,limit)}catch{failed=true}
@@ -235,7 +235,7 @@ module.exports=async(req,res)=>{
    try{
     const batchSize=field==='places'?200:limit;
     const maxOffset=field==='places'?100000:10000;
-    const page=await fn(mapReq,tiles[pos.tile],Math.min(radius,200),pos[field],batchSize);
+    const page=await fn(mapReq,tiles[pos.tile],radius,pos[field],batchSize);
     const rows=requestedState?page.results.filter(x=>stateCode(x.uf)===requestedState).map(({distanceKm,...x})=>x):page.results;
     results.push(...rows);sourceStatus[field]={count:rows.length};
     pos[field]=page.more&&pos[field]+batchSize<=maxOffset?pos[field]+batchSize:null;
@@ -247,7 +247,7 @@ module.exports=async(req,res)=>{
    try{
     let codeIndex=0,providerCursor=pos.provider;
     if(buyer&&pos.provider.startsWith('evt:')){let cur;try{cur=JSON.parse(pos.provider.slice(4))}catch{}if(!Array.isArray(cur)||!Number.isInteger(cur[0])||cur[0]<0||cur[0]>=eventCodes.length||typeof cur[1]!=='string')throw Error('Cursor inválido');[codeIndex,providerCursor]=cur;}
-    await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,niche:buyer?eventCodes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(Math.min(10,limit))}},capture);
+    await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,niche:buyer?eventCodes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(limit)}},capture);
     if(status!==200){
      sourceStatus.registry={error:true,status};
      notes.push('Fonte empresarial: '+String(body.error||'consulta indisponível'));
