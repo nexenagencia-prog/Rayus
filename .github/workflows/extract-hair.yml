@@ -1,0 +1,64 @@
+name: Expand regional hair salon coverage
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/extract-hair.yml'
+permissions:
+  contents: read
+concurrency:
+  group: rayus-hair-extract
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install open data client
+        run: python3 -m pip install 'overturemaps==2.1.1'
+      - name: Extract relevant public commercial listings
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 900 overturemaps download --bbox=-53.32,-31.85,-49.11,-28.21 --type=place -f geojsonseq | python3 scripts/extract_overture_region.py --lat -30.0346 --lon -51.2177 --radius 200 --release 2026-11-18.0 --max-rows 100000 --output regional.ndjson
+          python3 - <<'PY'
+          import json,re
+          terms=re.compile(r'\b(?:hair salon|hairdresser|hair stylist|hairstylist|hair care|beauty salon|cabeleireir\w*|salao de beleza|estudio de cabelo|studio de cabelo)\b')
+          rows=[]
+          with open('regional.ndjson',encoding='utf-8') as f:
+              for line in f:
+                  r=json.loads(line)
+                  if r['uf']=='RS' and terms.search(r['search_text']): rows.append(r)
+          rows.sort(key=lambda r:(not bool(r['whatsapp_numbers']),not bool(r['phones']),r['id']))
+          with open('hair.ndjson','w',encoding='utf-8') as f:
+              for r in rows: f.write(json.dumps(r,ensure_ascii=False)+'\n')
+          print(json.dumps({'salons':len(rows),'with_phone':sum(bool(r['phones']) for r in rows),'explicit_whatsapp':sum(bool(r['whatsapp_numbers']) for r in rows)}))
+          PY
+      - name: Save public commercial extract
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rayus-hair-salons-rs
+          path: hair.ndjson
+          retention-days: 7
+          if-no-files-found: error
+      - name: Import if existing authorized database credentials are configured
+        env:
+          RAYUS_AUTH_URL: ${{ secrets.RAYUS_AUTH_URL }}
+          RAYUS_DB_SERVICE_ROLE_KEY: ${{ secrets.RAYUS_DB_SERVICE_ROLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os,json,sys
+          if not (os.environ.get('RAYUS_AUTH_URL') and os.environ.get('RAYUS_DB_SERVICE_ROLE_KEY')):
+              print('Import skipped: existing database credentials not configured in GitHub Actions.')
+              sys.exit(0)
+          if os.environ['RAYUS_AUTH_URL'].rstrip('/')!='https://ottdallvqrbqengodrgu.supabase.co':
+              sys.exit('Database project mismatch; import refused.')
+          sys.path.insert(0,'scripts')
+          from import_overture_places import upload
+          with open('hair.ndjson',encoding='utf-8') as f: rows=[json.loads(line) for line in f]
+          for i in range(0,len(rows),100): upload(rows[i:i+100])
+          print(json.dumps({'imported':len(rows)}))
+          PY
