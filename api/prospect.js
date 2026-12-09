@@ -136,7 +136,7 @@ const unifiedSearch=async(req,res)=>{
  const pilot=[]; // Do not return unverified pilot fixtures as commercial listings.
  if(!cursor)try{directory=await directorySearch(req,limit)}catch{failed=true}
  let local=null;try{local=await openRegistrySearch(req,limit)}catch{failed=true;if(cursor.startsWith('rfb:'))return res.status(502).json({error:'Não foi possível continuar a consulta ao índice de CNPJ.'});}
- if(local){body=local;code=200;}else await companySearch(req,capture);
+ if(local){body=local;code=200;if(!body.cursor&&process.env.APIPJ_API_KEY)body={...body,cursor:'apipj:'};}else{const externalCursor=cursor.startsWith('apipj:')?cursor.slice(6):cursor;await companySearch({...req,query:{...req.query,cursor:externalCursor}},capture);if(code===200&&body.cursor)body={...body,cursor:'apipj:'+String(body.cursor)};}
  if(code!==200&&!directory?.length&&!pilot.length){return res.status(code).json({...body,warning:failed?'Fonte complementar indisponível.':undefined});}
  const first=[...pilot,...(directory||[])],byKey=new Map(),results=[];
  for(const x of [...first,...(body.results||[])]){const k=key(x);if(!k)continue;if(byKey.has(k)){const a=results[byKey.get(k)];const phones=contactNumbers([a.phone,x.phone,...(a.phones||[]),...(x.phones||[])]);results[byKey.get(k)]={...x,...a,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(a.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:a.email||x.email,website:publicWebsite(a.website)!=='não verificado'?a.website:x.website,status:x.status||a.status};continue}byKey.set(k,results.length);results.push(x);}
