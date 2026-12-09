@@ -11,7 +11,7 @@ if(/\b(optica|otica|oculista|oculos|lentes\s*de\s*grau)\b/.test(t))return '47741
 if(/\b(nutricion\w*|nutrolog\w*)\b/.test(t))return '8650002';
 if(/\b(podolog\w*|podologia)\b/.test(t))return '8690904';
 if(/\b(tatuag\w*|tatuador\w*|piercing|body\s*piercer)\b/.test(t))return '9609206';
-if(/\b(esteticista|estetica\s*facial|estetica\s*corporal|depilador\w*|depilacao)\b/.test(t))return '9602502';
+if(/\b(esteticista|estetica\s*facial|estetica\s*corporal|limpeza\s*(?:de\s*)?pele|depilador\w*|depilacao)\b/.test(t))return '9602502';
 if(/\b(dentist\w*|odontolog\w*)\b/.test(t))return '8630504';if(/\b(advogad\w*|advocacia)\b/.test(t))return '6911701';if(/\b(arquiteto\w*|arquitetura)\b/.test(t))return '7111100';if(/\b(fisioterap\w*)\b/.test(t))return '8650004';if(/\b(psicolog\w*)\b/.test(t))return '8650003';if(/\b(editor(?:a|es|as)? de videos?|edicao de videos?|pos producao de videos?)\b/.test(t))return '5912099';if(/\b(filmmaker\w*|videomaker\w*|videograf\w*|filmagem|filmagens|cinegraf\w*|produtor audiovisual|produtora audiovisual|producao audiovisual|producao de video\w*)\b/.test(t))return '7420004';if(/\b(fotograf\w*)\b/.test(t))return '7420001';if(/\b(lancher\w*|lanchonet\w*|hamburguer\w*|xis)\b/.test(t))return '5611203';if(/\b(delivery|marmit\w*)\b/.test(t))return '5620104';if(/\b(acai\w*)\b/.test(t))return '5611203';if(/\b(estetic\w*|esthet\w*|aesthet\w*|aestetic\w*)\b/.test(t))return '9602502';if(/\b(salao de beleza|saloes de beleza|cabeleireir\w*|barbearia\w*|manicure\w*)\b/.test(t))return '9602501';return null;}
 
 // Buyer intent: these professions are prospecting potential buyers, not peers.
