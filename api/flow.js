@@ -1,5 +1,5 @@
 'use strict';
-const {requireUser,originOK}=require('../lib/rayus-auth');
+const {requireUser,originOK,complimentaryPlan}=require('../lib/rayus-auth');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const types=['message','question','image','video','capture','payment','link','end'];
 const txt=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
@@ -48,6 +48,7 @@ module.exports=async(req,res)=>{
  return ok===true?res.json({ok:true}):res.status(429).json({error:'Atendimento indisponível ou limite temporário atingido.'});
  }
  const u=await requireUser(req,res);if(!u)return;
+ if(u.id!==process.env.RAYUS_OWNER_ID){const grant=complimentaryPlan(u);let plan=grant;if(!grant){const rows=await db('rayus_billing_orders?'+query({user_id:'eq.'+u.id,state:'eq.approved',active_until:'gt.'+new Date().toISOString(),select:'plan',order:'active_until.desc',limit:'1'}));plan=rows?.[0]?.plan;}if(!['pro','business'].includes(plan))return res.status(403).json({error:'Automações bloqueadas no Start. Disponível em breve nos planos Pro e Business.'});}
  if(action==='list'&&req.method==='GET'){const rows=await db('rayus_flows?'+query({user_id:'eq.'+u.id,select:'id,draft,revision,updated_at,published',order:'updated_at.desc',limit:'100'}));return res.json({flows:rows.map(r=>({id:r.id,name:r.draft.name,blocks:r.draft.nodes.length,active:!!r.published,revision:r.revision,updated_at:r.updated_at}))});}
  if(action==='inbox'&&req.method==='GET'){const after=String(req.query.after||'0');if(!/^\d{1,15}$/.test(after))return res.status(400).json({error:'Cursor inválido.'});const rows=await db('rayus_flow_leads?'+query({user_id:'eq.'+u.id,id:'gt.'+after,select:'id,flow_name,name,email,phone,requested_contact,created_at',order:'id.asc',limit:'100'}));return res.json({entries:rows});}
  if(action==='get'&&req.method==='GET'&&uuid.test(id)){const rows=await db('rayus_flows?'+query({user_id:'eq.'+u.id,id:'eq.'+id,select:'id,draft,revision,published',limit:'1'}));return rows[0]?res.json({id:rows[0].id,draft:rows[0].draft,revision:rows[0].revision,active:!!rows[0].published}):res.status(404).json({error:'Fluxo não encontrado.'});}
