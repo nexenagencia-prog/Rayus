@@ -15,8 +15,38 @@ async function api(action,id='',data){const query=new URLSearchParams({action,..
 let draft=null,record={id:'',revision:0,active:false},selected='',dirty=false,busy=false,zoom=1,canvas=null,stage=null,edges=null,panel=null,notice=null,toolbar=null,linkRow=null;
 const node=(type,title,text,x,y)=>({id:uid(),type,title,text,url:'',buttons:type==='end'?[]:[{label:'Continuar',target:''}],x,y});
 const connect=(n,items)=>{n.buttons=items.map(([label,target])=>({label,target:target.id}))};
+const questionIdeas=[
+ ['site-status','Sites · diagnóstico','Qual é a situação do seu site hoje?','Quero entender seu momento para apresentar a solução mais adequada.',['Já tenho um site','Ainda não tenho site']],
+ ['site-goal','Sites · objetivo','O que você gostaria que seu site resolvesse?','Qual resultado faria mais diferença para o seu negócio?',['Atrair novos clientes','Melhorar a autoridade','Converter mais contatos']],
+ ['site-block','Sites · objeção','O que mais dificulta investir em um novo site agora?','Assim consigo apresentar opções que façam sentido para você.',['Investimento','Tempo para implementar','Não sei qual solução escolher']],
+ ['site-time','Sites · prazo','Quando você gostaria de colocar seu novo site no ar?','Isso ajuda a definir a melhor estratégia de lançamento.',['Ainda neste mês','Nos próximos 60 dias','Estou avaliando']],
+ ['service-goal','Serviços · necessidade','Qual resultado você deseja alcançar?','Conte em qual etapa você está para direcionarmos a proposta.',['Resolver uma necessidade imediata','Melhorar meus resultados','Conhecer possibilidades']],
+ ['photo','Fotografia · finalidade','Qual tipo de fotografia você precisa?','Assim podemos indicar a cobertura ou produção mais adequada.',['Evento','Retrato profissional','Produtos ou marca']],
+ ['health','Estética e saúde · interesse','Qual atendimento você gostaria de conhecer?','Escolha uma opção para receber informações sobre os serviços, sem substituir uma avaliação profissional.',['Conhecer tratamentos','Agendar avaliação','Tirar dúvidas']],
+ ['speaker','Palestras · público','Qual é o perfil do público do seu evento?','Isso ajuda a direcionar o tema e a abordagem da apresentação.',['Equipe comercial','Lideranças','Público geral']],
+ ['marketing','Marketing · objetivo','Qual é sua prioridade comercial neste momento?','Vamos identificar o foco antes de recomendar uma estratégia.',['Gerar leads','Aumentar conversões','Fortalecer a marca']],
+ ['decision','Comercial · próximo passo','Qual próximo passo faz mais sentido para você?','Você pode explorar as opções ou conversar com nossa equipe.',['Receber proposta','Ver exemplos','Falar com alguém']]
+];
 function template(kind){
  const blank=kind==='blank',service=kind==='service',booking=kind==='booking';
+ if(service){
+ const a=node('question','Qual é a situação do seu site hoje?','Quero entender seu momento para apresentar a solução mais adequada ao seu negócio.',40,210);
+ const b=node('question','O que mais precisa melhorar no seu site atual?','Vamos identificar o que está impedindo seu site de gerar mais resultados.',340,40);
+ const c=node('question','O que você espera do seu primeiro site?','Um site pode fortalecer sua autoridade, gerar contatos e preparar o visitante para comprar.',340,350);
+ const d=node('message','Um site que trabalha a favor do seu negócio','Nossa proposta é construir uma experiência digital personalizada, com navegação intuitiva, conteúdo estratégico e caminhos claros para o atendimento.',640,80);
+ const g=node('question','Qual é sua maior preocupação neste momento?','Quero apresentar uma solução compatível com o que você precisa.',940,80);
+ const v=node('message','Vamos encontrar o melhor formato','Podemos conversar sobre escopo, investimento, prazo e exemplos de projetos antes de você decidir.',1240,40);
+ const e=node('capture','Receba uma proposta personalizada','Deixe seu contato para conversarmos sobre seu projeto, sem compromisso.',1540,40);
+ const f=node('end','Obrigado pelo interesse!','Recebemos sua solicitação. Nossa equipe poderá entrar em contato sobre seu projeto.',1840,40);
+ connect(a,[['Já tenho um site',b],['Ainda não tenho site',c]]);
+ connect(b,[['Atrair mais clientes',d],['Modernizar o design',d],['Melhorar as conversões',d]]);
+ connect(c,[['Construir autoridade',d],['Gerar contatos',d],['Apresentar meus serviços',d]]);
+ connect(d,[['Conhecer as possibilidades',g],['Solicitar proposta',e]]);
+ connect(g,[['Investimento',v],['Prazo de entrega',v],['Quero ver exemplos',v]]);
+ connect(v,[['Conversar sobre meu projeto',e],['Voltar',g]]);
+ connect(e,[['Finalizar',f],['Voltar',v]]);
+ return {name:'Venda de sites',brand:'Minha empresa',color:'#3455d7',logo:'',start:a.id,nodes:[a,b,c,d,g,v,e,f]};
+ }
  const a=node('question',blank?'Boas-vindas':service?'Você já possui um site?':booking?'Como podemos ajudar?':'O que você procura?',blank?'Olá! Como podemos ajudar?':service?'Escolha a opção que melhor representa o seu negócio.':booking?'Escolha o tipo de atendimento.':'Escolha o que deseja conhecer.',40,160);
  const b=node('message',service?'Redesign de site':booking?'Agendar atendimento':'Apresentação','Personalize aqui a apresentação, os diferenciais e as condições.',340,40);
  const c=node('message',service?'Seu primeiro site':booking?'Solicitar informações':'Orçamento personalizado','Explique a solução para este perfil de cliente.',340,280);
@@ -51,7 +81,7 @@ function renderLink(){linkRow.replaceChildren(h('span',{class:'status'+(record.a
 function build(){
  root.replaceChildren();const wrap=h('div',{class:'editor'});toolbar=h('div',{class:'toolbar'},h('div',{class:'row'},button('← Fluxos',home),h('div',{},h('div',{class:'eyebrow'},'EDITOR VISUAL'),h('h1',{},'Rayus Flow'))),h('div',{class:'row'},button('Testar fluxo',preview),button('Salvar',()=>persist('save')),button('Publicar',()=>persist('publish'),'')));
  notice=h('p',{class:'notice',role:'status'},dirty?'Alterações não salvas.':'Rascunho carregado.');linkRow=h('div',{class:'public-link'});
- const palette=h('aside',{class:'palette'},h('h3',{},'Adicionar bloco'),h('small',{},'Clique para inserir.'));for(const [type,name] of Object.entries(types))palette.append(button(icons[type]+'  '+name,()=>add(type)));
+ const palette=h('aside',{class:'palette'},h('h3',{},'Adicionar bloco'),h('small',{},'Use + para inserir na sequência.'));for(const [type,name] of Object.entries(types)){const main=button(icons[type]+'  '+name,()=>add(type)),plus=button('+',()=>add(type,true),'secondary palette-plus');plus.setAttribute('aria-label','Adicionar outra etapa: '+name);plus.title='Inserir '+name+' após o bloco selecionado';palette.append(h('div',{class:'palette-item'},main,plus));}
  const tools=h('div',{class:'row spread'},h('small',{},'Arraste os blocos. Conecte os botões no painel.'),h('div',{class:'canvas-tools'},button('−',()=>setZoom(zoom-.15)),button('100%',()=>setZoom(1)),button('+',()=>setZoom(zoom+.15)),button('Organizar',layout)));
  canvas=h('div',{class:'canvas',tabindex:'0','aria-label':'Editor de blocos'});panel=h('aside',{class:'inspector'});wrap.append(toolbar,linkRow,notice,tools,h('div',{class:'workspace'},palette,canvas,panel));root.append(wrap);renderLink();draw();inspect();
 }
@@ -76,13 +106,35 @@ function drag(handle,card,n){
  handle.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();handle.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY,x=n.x,y=n.y;let moved=false;const move=ev=>{const dx=(ev.clientX-sx)/zoom,dy=(ev.clientY-sy)/zoom;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;if(!moved)return;n.x=Math.round(Math.max(0,Math.min(40000,x+dx)));n.y=Math.round(Math.max(0,Math.min(40000,y+dy)));card.style.left=n.x+'px';card.style.top=n.y+'px';drawEdges()};const end=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',end);if(moved)change();choose(n.id)};handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end)})
 }
 function choose(id){selected=id;draw();inspect()}
-function add(type){if(draft.nodes.length>=300){message('Limite técnico de 300 blocos por fluxo.',true);return}const n=node(type,types[type],'',Math.max(20,Math.round(canvas.scrollLeft/zoom)+40),Math.max(20,Math.round(canvas.scrollTop/zoom)+40));const previous=draft.nodes.find(x=>x.id===selected);if(previous){n.x=Math.min(40000,previous.x+300);n.y=Math.min(40000,previous.y+60);const empty=previous.buttons.find(b=>!b.target);if(empty)empty.target=n.id}draft.nodes.push(n);selected=n.id;change();draw();inspect();canvas.scrollLeft=Math.max(0,n.x*zoom-canvas.clientWidth/3);canvas.scrollTop=Math.max(0,n.y*zoom-80)}
+function add(type,sequential=false){
+ if(draft.nodes.length>=300){message('Limite técnico de 300 blocos por fluxo.',true);return}
+ const previous=draft.nodes.find(x=>x.id===selected),n=node(type,types[type],'',Math.max(20,Math.round(canvas.scrollLeft/zoom)+40),Math.max(20,Math.round(canvas.scrollTop/zoom)+40));
+ let hint='';
+ if(previous){
+  n.x=Math.min(40000,previous.x+300);n.y=Math.min(40000,previous.y+(sequential?0:60));
+  while(draft.nodes.some(v=>Math.abs(v.x-n.x)<242&&Math.abs(v.y-n.y)<190)&&n.y<39800)n.y+=200;
+  const empty=previous.buttons.find(b=>!b.target);
+  if(empty)empty.target=n.id;
+  else if(sequential&&previous.type!=='end'&&type!=='end'&&previous.buttons.length===1&&previous.buttons[0].target){
+   const next=previous.buttons[0].target;previous.buttons[0].target=n.id;n.buttons[0].target=next;
+  }else if(sequential&&previous.type!=='end'&&previous.buttons.length<12){
+   previous.buttons.push({label:'Continuar para '+types[type].toLowerCase(),target:n.id});
+   hint='Nova opção conectada. Os caminhos existentes foram preservados.';
+  }else if(sequential)hint='Bloco adicionado. Conecte-o manualmente ao caminho desejado.';
+ }
+ draft.nodes.push(n);selected=n.id;change();draw();inspect();canvas.scrollLeft=Math.max(0,n.x*zoom-canvas.clientWidth/3);canvas.scrollTop=Math.max(0,n.y*zoom-80);if(hint)message(hint);
+}
 function layout(){const levels=new Map([[draft.start,0]]),q=[draft.start];while(q.length){const id=q.shift(),n=draft.nodes.find(v=>v.id===id);if(!n)continue;for(const b of n.buttons)if(b.target&&!levels.has(b.target)){levels.set(b.target,levels.get(id)+1);q.push(b.target)}}const rows={};for(const n of draft.nodes){const level=levels.get(n.id)||0,idx=rows[level]||0;rows[level]=idx+1;n.x=40+level*300;n.y=40+idx*300}change();draw()}
 function imageUpload(done){const file=h('input',{type:'file',accept:'image/jpeg,image/png,image/webp'});file.addEventListener('change',async()=>{try{const f=file.files[0];if(!f)return;if(f.size>12000000||!['image/jpeg','image/png','image/webp'].includes(f.type))throw Error('Use JPG, PNG ou WebP até 12 MB.');const bitmap=await createImageBitmap(f),c=document.createElement('canvas'),scale=Math.min(1,900/Math.max(bitmap.width,bitmap.height));c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bitmap,0,0,c.width,c.height);bitmap.close();let result=c.toDataURL('image/jpeg',.76);if(result.length>340000)result=c.toDataURL('image/jpeg',.45);if(result.length>340000)throw Error('Imagem muito grande. Use um link HTTPS.');done(result);change();draw();inspect()}catch(e){message(e.message,true)}});return file}
 function inspect(){
  panel.replaceChildren();const settings=h('details',{},h('summary',{},'Identidade do atendimento'));settings.append(label('Nome do fluxo',input(draft.name,v=>{draft.name=v;change()},{maxlength:120})),label('Nome da marca',input(draft.brand,v=>{draft.brand=v;change()},{maxlength:120})),label('Cor dos botões',input(draft.color,v=>{draft.color=v;change()},{type:'color'})),label('Link HTTPS do logo',input(draft.logo.startsWith('data:')?'':draft.logo,v=>{draft.logo=v;change()},{type:'url',placeholder:'https://...'})),label('Ou carregar logo',imageUpload(v=>draft.logo=v)));panel.append(settings,h('hr',{}));
  const n=draft.nodes.find(x=>x.id===selected);if(!n){panel.append(h('small',{},'Selecione um bloco para editar.'));return}
  panel.append(h('h3',{},icons[n.type]+' '+types[n.type]),label('Título',input(n.title,v=>{n.title=v;change();draw()},{maxlength:120})),label('Texto',textarea(n.text,v=>{n.text=v;change();draw()})));
+ if(n.type==='question'){
+ const picker=select('',[['','Escolher sugestão de pergunta'],...questionIdeas.map(q=>[q[0],q[1]])],()=>{});
+ const apply=button('Aplicar sugestão',()=>{const q=questionIdeas.find(v=>v[0]===picker.value);if(!q){message('Escolha uma sugestão de pergunta.',true);return}if((n.text||n.title!==types[n.type])&&!confirm('Substituir o título e o texto da pergunta? As conexões existentes serão preservadas.'))return;n.title=q[2];n.text=q[3];if(n.buttons.length===1&&!n.buttons[0].target&&n.buttons[0].label==='Continuar')n.buttons=q[4].map(label=>({label,target:''}));change();draw();inspect();message('Sugestão aplicada. Confira os botões e destinos.');});
+ panel.append(h('div',{class:'question-ideas'},h('small',{},'Sugestões por nicho'),picker,apply));
+ }
  if(['image','video','payment','link'].includes(n.type)){const hint=n.type==='video'?'YouTube ou arquivo MP4 HTTPS':n.type==='payment'?'Link de checkout HTTPS':'Endereço HTTPS';panel.append(label(hint,input(n.url.startsWith('data:')?'':n.url,v=>{n.url=v;change()},{type:'url',placeholder:'https://...'})));if(n.type==='image')panel.append(label('Ou carregar fotografia',imageUpload(v=>n.url=v)));if(n.url.startsWith('data:'))panel.append(h('small',{},'Imagem carregada.'))}
  if(n.type==='capture')panel.append(h('small',{},'Solicita nome e telefone ou e-mail. O contato entra no CRM após sincronização. Não inscreve em campanhas automaticamente.'));
  if(n.type==='payment')panel.append(h('small',{},'Abre o checkout em nova aba. Não confirma pagamento nem marca venda automaticamente.'));
@@ -100,6 +152,7 @@ function customer(host,flow,test=false){
  const n=map.get(current);host.replaceChildren();const shell=h('div',{class:'customer'+(test?' preview':''),style:'--brand:'+(/^#[0-9a-f]{6}$/i.test(flow.color)?flow.color:'#3455d7')});const logo=url(flow.logo,true),head=h('header',{class:'chat-head'},logo?h('img',{src:logo,alt:'',referrerpolicy:'no-referrer'}):null,h('div',{},h('strong',{},flow.brand||flow.name),h('small',{},'Atendimento automático'+(test?' · prévia':''))));
  const body=h('section',{class:'chat-body'});const status=h('p',{class:'notice',role:'status'});const foot=h('footer',{class:'chat-foot'},'Powered by RAYUS · ',h('a',{href:'/privacidade.html',target:'_blank',rel:'noopener noreferrer'},'Privacidade'),h('div',{},'Nunca informe senhas ou dados de cartão neste atendimento.'));
  shell.append(h('article',{class:'chat'},head,body,foot));host.append(shell);if(!n){body.append(h('h2',{},'Atendimento indisponível'));return}if(steps>500){body.append(h('h2',{},'Reinicie o atendimento'),button('Recomeçar',()=>{steps=0;history.length=0;current=flow.start;drawCustomer()}));return}
+ if(test)body.append(h('div',{class:'preview-step'},h('span',{},icons[n.type]+' '+types[n.type]),h('span',{},'Etapa '+(history.length+1))),h('div',{class:'preview-glow'}));
  body.append(h('h2',{},n.title||types[n.type]),h('p',{},n.text||''));
  const media=url(n.url,n.type==='image');if(n.type==='image'&&media)body.append(h('img',{src:media,alt:n.title||'Imagem do atendimento',referrerpolicy:'no-referrer',loading:'lazy'}));
  if(n.type==='video'&&media){const embed=yt(media);if(embed)body.append(h('iframe',{src:embed,title:'Vídeo de apresentação',allow:'fullscreen; encrypted-media; picture-in-picture',allowfullscreen:'',referrerpolicy:'strict-origin-when-cross-origin',loading:'lazy'}));else if(/\.(mp4|webm|ogg)(?:[?#]|$)/i.test(media))body.append(h('video',{src:media,controls:'',playsinline:'',preload:'metadata'}));else body.append(h('a',{href:media,target:'_blank',rel:'noopener noreferrer',class:'cta'},'Assistir vídeo'))}
@@ -112,6 +165,7 @@ function customer(host,flow,test=false){
  form.addEventListener('submit',async e=>{e.preventDefault();if(!name.value.trim()||(!email.value.trim()&&!phone.value.trim())){status.textContent='Informe nome e pelo menos um contato.';return}submit.disabled=true;try{if(!test)await api('capture',publicId,{submission,node:n.id,name:name.value,email:email.value,phone:phone.value,requested:permission.checked});captured.add(n.id);drawCustomer();}catch(e){status.textContent=e.message;submit.disabled=false}});body.append(form)
  }else{if(n.type==='capture')body.append(h('p',{},test?'Dados recebidos na simulação.':'Dados recebidos. Obrigado!'));body.append(choices)}
  if(history.length)body.append(button('← Voltar',()=>{current=history.pop();steps++;drawCustomer()},'back'));if(n.type==='end')body.append(button('Recomeçar',()=>{history.length=0;current=flow.start;steps=0;drawCustomer()},'back'));
+ if(test&&n.type!=='end')body.append(button('↻ Reiniciar teste',()=>{history.length=0;current=flow.start;steps=0;captured.clear();drawCustomer()},'back preview-reset'));
  body.append(status);if(test)host.scrollTop=0;else window.scrollTo({top:0,behavior:'auto'});
  }
  drawCustomer()
