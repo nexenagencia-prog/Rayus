@@ -1,43 +1,46 @@
 name: Expand commercial index by region (all niches)
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/expand-commercial-index.yml']
   workflow_dispatch:
     inputs:
       latitude:
-        description: "Latitude of regional center (Brazil)"
+        description: 'Latitude of regional center (Brazil)'
         required: true
-        default: "-30.0346"
+        default: '-30.0346'
       longitude:
-        description: "Longitude of regional center (Brazil)"
+        description: 'Longitude of regional center (Brazil)'
         required: true
-        default: "-51.2177"
+        default: '-51.2177'
       radius:
-        description: "Radius in km (1–200)"
+        description: 'Radius in km (1–200)'
         required: true
-        default: "200"
+        default: '200'
       max_rows:
-        description: "Maximum eligible records to import (1–20000)"
+        description: 'Maximum eligible records (1–20000)'
         required: true
-        default: "10000"
+        default: '10000'
 permissions:
   contents: read
 concurrency:
   group: rayus-commercial-import
   cancel-in-progress: false
 jobs:
-  expand:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Validate region and calculate geographic bounds
+      - name: Validate region
         id: bounds
         env:
-          LAT: ${{ inputs.latitude }}
-          LON: ${{ inputs.longitude }}
-          RADIUS: ${{ inputs.radius }}
-          MAX_ROWS: ${{ inputs.max_rows }}
+          LAT: ${{ inputs.latitude || '-30.0346' }}
+          LON: ${{ inputs.longitude || '-51.2177' }}
+          RADIUS: ${{ inputs.radius || '200' }}
+          MAX_ROWS: ${{ inputs.max_rows || '10000' }}
         run: |
           python3 - <<'PY'
           import math, os
@@ -51,39 +54,86 @@ jobs:
           PY
       - name: Install open data client
         run: python3 -m pip install 'overturemaps==2.1.1'
-      - name: Extract eligible commercial establishments across all categories
+      - name: Extract all eligible commercial categories
         env:
           BBOX: ${{ steps.bounds.outputs.bbox }}
           LAT: ${{ steps.bounds.outputs.lat }}
           LON: ${{ steps.bounds.outputs.lon }}
           RADIUS: ${{ steps.bounds.outputs.radius }}
           MAX_ROWS: ${{ steps.bounds.outputs.limit }}
-          RELEASE: "2026-11-18.0"
+          RELEASE: '2026-11-18.0'
         run: |
           set -euo pipefail
           timeout 900 overturemaps download --bbox="$BBOX" --type=place -f geojsonseq | python3 scripts/extract_overture_region.py --lat "$LAT" --lon "$LON" --radius "$RADIUS" --release "$RELEASE" --max-rows "$MAX_ROWS" --output regional.ndjson
-      - name: Import only into authorized Rayus database
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: open-commercial-region
+          path: regional.ndjson
+          retention-days: 1
+          if-no-files-found: error
+  import:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: open-commercial-region
+          path: input
+      - name: Recover existing reviewed hair salon extraction on initial push
+        if: github.event_name == 'push'
         env:
-          RAYUS_AUTH_URL: ${{ secrets.RAYUS_AUTH_URL }}
-          RAYUS_DB_SERVICE_ROLE_KEY: ${{ secrets.RAYUS_DB_SERVICE_ROLE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 48199214036 --repo "$GITHUB_REPOSITORY" --name rayus-hair-salons-rs --dir input/hair
+      - name: Import bounded batches using short-lived GitHub identity
         run: |
           python3 - <<'PY'
-          import json, os, sys
-          if not (os.environ.get('RAYUS_AUTH_URL') and os.environ.get('RAYUS_DB_SERVICE_ROLE_KEY')):
-              raise SystemExit('Import blocked: configure authorized database credentials in GitHub Actions secrets.')
-          if os.environ['RAYUS_AUTH_URL'].rstrip('/')!='https://ottdallvqrbqengodrgu.supabase.co':
-              raise SystemExit('Database project mismatch')
-          sys.path.insert(0,'scripts')
-          from import_overture_places import upload
-          count=0; batch=[]
-          with open('regional.ndjson',encoding='utf-8') as f:
-              for line in f:
-                  batch.append(json.loads(line))
+          import os,json,urllib.request,urllib.parse,urllib.error,time,re
+          from pathlib import Path
+          url='https://ottdallvqrbqengodrgu.supabase.co/functions/v1/rayus-import-open-places'
+          audience='rayus-open-commercial-import'
+          token=None; issued=0
+          def get_token():
+              global token,issued
+              if token and time.monotonic()-issued<120: return token
+              u=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']
+              u+=('&' if '?' in u else '?')+urllib.parse.urlencode({'audience':audience})
+              req=urllib.request.Request(u,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+              with urllib.request.urlopen(req,timeout=20) as r: token=json.load(r)['value']
+              issued=time.monotonic()
+              return token
+          def send(rows):
+              payload=json.dumps(rows,ensure_ascii=False,separators=(',',':')).encode()
+              for attempt in range(4):
+                  req=urllib.request.Request(url,data=payload,headers={'Authorization':'Bearer '+get_token(),'Content-Type':'application/json'},method='POST')
+                  try:
+                      with urllib.request.urlopen(req,timeout=45) as r:
+                          result=json.load(r)
+                      if result.get('imported')!=len(rows): raise RuntimeError('Batch count mismatch')
+                      return len(rows)
+                  except urllib.error.HTTPError as e:
+                      if e.code not in (429,500,502,503,504) or attempt==3: raise RuntimeError('Import rejected: HTTP '+str(e.code)) from None
+                      time.sleep(2**attempt)
+              raise RuntimeError('Import failed')
+          seen=set(); batch=[]; count=0; skipped=0
+          paths=sorted(Path('input').rglob('*.ndjson'),key=lambda p:('hair' not in str(p),str(p)))
+          if not paths: raise SystemExit('Missing extraction')
+          for p in paths:
+              for line in p.open(encoding='utf-8'):
+                  x=json.loads(line)
+                  if not re.fullmatch('[A-Z]{2}',x.get('uf','')) or x.get('id') in seen:
+                      skipped+=1;continue
+                  seen.add(x['id']);batch.append(x)
+                  if len(seen)>26000: raise SystemExit('Run record cap exceeded')
                   if len(batch)==100:
-                      upload(batch); count+=len(batch); batch=[]
-              if batch: upload(batch); count+=len(batch)
-          print(json.dumps({'imported':count,'all_niches':True}))
+                      count+=send(batch);batch=[]
+              if batch:count+=send(batch);batch=[]
+          print(json.dumps({'imported':count,'skipped':skipped,'all_niches':True}))
           PY
       - name: Remove temporary data
         if: always()
-        run: rm -f regional.ndjson
+        run: rm -rf input
