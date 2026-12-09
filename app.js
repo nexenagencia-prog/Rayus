@@ -157,6 +157,7 @@ function rayusSearchCounterStyles(){
  .rayus-counter-track>span:first-child,.rayus-counter-track>span:last-child{color:#96989c;opacity:.54}
  .rayus-counter-track>span:nth-child(2){text-shadow:0 1px 8px #ffffff20}
  .rayus-counter-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ @media(min-width:551px){.rayus-counter-reel:first-child[data-digit="0"]:nth-last-child(4){display:none}}
  @media(max-width:550px){.rayus-search-counter{margin-left:0;align-items:flex-start}}
  `;
  document.head.append(style);
