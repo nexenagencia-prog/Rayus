@@ -1012,11 +1012,25 @@ function prepareSelectedSale(){
  c.leadIds=[...ids];if(!save()){state.leads=oldLeads;c.leadIds=oldIds;return;}selectedProspects.clear();$('#modal').close();location.hash='#campaigns';render();notify('Contatos vinculados; pendentes disponíveis em Meus contatos.');
  });
 }
-function deleteWorkspaceItem(action,id){
+function confirmContactRemoval(name){
+ const d=document.createElement('dialog');
+ d.setAttribute('aria-labelledby','rayusDeleteContactTitle');
+ d.setAttribute('aria-describedby','rayusDeleteContactName');
+ d.style.cssText='width:min(360px,calc(100vw - 32px));max-width:360px;box-sizing:border-box;padding:22px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-family:var(--font);margin:auto;';
+ d.innerHTML='<style>dialog.rayus-delete-contact::backdrop{background:rgba(0,0,0,.58)}.rayus-delete-contact h2{margin:0;font-size:16px;line-height:1.4;font-weight:600;letter-spacing:-.02em}.rayus-delete-contact p{margin:8px 0 22px;font-size:14px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}.rayus-delete-contact .delete-actions{display:flex;gap:8px;justify-content:flex-end}.rayus-delete-contact .delete-actions button{min-height:38px;padding:8px 15px;font-size:13px;border-radius:9px;width:auto;transition:background-color 140ms ease}.rayus-delete-contact button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media(prefers-reduced-motion:reduce){.rayus-delete-contact button{transition:none!important}}</style><h2 id="rayusDeleteContactTitle">Você deseja excluir esse contato?</h2><p id="rayusDeleteContactName"></p><form method="dialog" class="delete-actions"><button type="submit" value="cancel" class="ghost" autofocus>Cancelar</button><button type="submit" value="delete" class="danger">Excluir</button></form>';
+ d.className='rayus-delete-contact';
+ d.querySelector('#rayusDeleteContactName').textContent=String(name||'Contato');
+ document.body.append(d);
+ return new Promise(resolve=>{
+  d.addEventListener('close',()=>{const confirmed=d.returnValue==='delete';d.remove();resolve(confirmed);},{once:true});
+  try{d.showModal();}catch{d.remove();resolve(false);}
+ });
+}
+async function deleteWorkspaceItem(action,id){
  const contact=action==='delete-contact', email=action==='delete-email-campaign', keyName=contact?'leads':email?'emailCampaigns':'campaigns';
  const item=state[keyName].find(x=>x.id===id);if(!item)return;
  const message=contact?'Excluir este contato também remove sua ficha do CRM e o vínculo com campanhas de WhatsApp. Destinatários já adicionados separadamente a campanhas de e-mail permanecem nelas.':'Excluir a campanha e seu histórico de acompanhamento? Os contatos salvos continuam em Meus contatos. Mensagens já enviadas não são desfeitas.';
- if(!window.confirm('Excluir '+item.name+'?\n\n'+message))return;
+ if(contact){if(!await confirmContactRemoval(item.name))return;if(!state[keyName].some(x=>x.id===id))return;}else if(!window.confirm('Excluir '+item.name+'?\n\n'+message))return;
  const old=state[keyName], oldCampaigns=state.campaigns;
  state[keyName]=old.filter(x=>x.id!==id);
  if(contact)state.campaigns=oldCampaigns.map(c=>{const tracking={...(c.startTracking||{})};delete tracking[id];return {...c,leadIds:(c.leadIds||[]).filter(x=>x!==id),startTracking:tracking};});
