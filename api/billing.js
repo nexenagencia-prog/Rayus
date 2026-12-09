@@ -1,6 +1,6 @@
 'use strict';
 // Billing is fail-closed until the operator configures credentials and completes sandbox validation.
-const {getUser,originOK,cookie}=require('../lib/rayus-auth');
+const {getUser,originOK,cookie,complimentaryPlan}=require('../lib/rayus-auth');
 const {PLANS,getPlan,isEnabled,orderPlan,annualPrice}=require('../lib/rayus-plans');
 const cardVersion='card-monthly-2026-12-v1';
 const directCard=o=>o.terms_version===cardVersion;
@@ -75,7 +75,7 @@ module.exports=async(req,res)=>{
    const chosen=getPlan(data.plan===undefined?'start':data.plan),number=String(data.document||'').replace(/\D/g,'');if(!chosen||!isEnabled(chosen.id))return res.status(400).json({error:'Plano ainda não disponível para contratação.'});
    const wantsCard=data.card!==undefined;if(wantsCard&&(!cardReady()||chosen.id==='start'))return res.status(400).json({error:'Pagamento integrado indisponível para este plano.'});
    if(chosen.id==='start'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para gerar o Pix.'});
-   const buyer=await getUser(req);if(buyer&&String(buyer.email||'').toLowerCase()===email){const current=await orders(buyer.id);if(current.some(active))return res.status(409).json({error:'Já existe um plano pago ativo neste e-mail. Para evitar cobrança duplicada, aguarde o vencimento ou solicite uma mudança de plano ao suporte.'});if(chosen.id==='start'&&current.some(v=>v.kind==='intro'&&v.approved_at))return res.status(409).json({error:'O acesso inicial Start já foi utilizado nesta conta. Escolha Pro ou Business para continuar.'});}
+   const buyer=await getUser(req);if(buyer&&String(buyer.email||'').toLowerCase()===email){if(complimentaryPlan(buyer))return res.status(409).json({error:'Esta conta possui acesso cortesia ativo.'});const current=await orders(buyer.id);if(current.some(active))return res.status(409).json({error:'Já existe um plano pago ativo neste e-mail. Para evitar cobrança duplicada, aguarde o vencimento ou solicite uma mudança de plano ao suporte.'});if(chosen.id==='start'&&current.some(v=>v.kind==='intro'&&v.approved_at))return res.status(409).json({error:'O acesso inicial Start já foi utilizado nesta conta. Escolha Pro ou Business para continuar.'});}
    let o=await guestOrder(req,chosen.id);if(o){if(o.guest_email!==email)return res.status(409).json({error:'Continue o pedido deste plano com o e-mail informado anteriormente.'});return res.status(200).json(await guestView(o));}
    const token=cookie(req,planCookie(chosen.id));if(!validToken(token))return res.status(409).json({error:'Atualize esta página antes de iniciar o pagamento.'});
    const card=wantsCard?await validateCard(data.card,1):null;if(wantsCard&&!card)return res.status(400).json({error:'Confira os dados do cartão e tente novamente.'});
@@ -87,6 +87,7 @@ module.exports=async(req,res)=>{
   }
   const user=await getUser(req);if(!user)return res.status(401).json({error:'Entre na sua conta RAYUS.'});
   if(action==='status'&&req.method==='GET'){
+   const grant=complimentaryPlan(user);if(grant)return res.status(200).json({available:true,active:true,activeUntil:null,plan:grant,complimentary:true,annualAmountCents:null,next:null,canRenew:false,current:null,owner:false});
    if(!ready())return res.status(200).json({available:false,active:false});
    const existing=await orders(user.id);if(!existing.some(active)){const prior=existing.some(o=>o.kind==='intro'&&o.approved_at),candidates=[];for(const plan of Object.keys(PLANS)){if(prior&&plan==='start')continue;const guest=await guestOrder(req,plan);if(guest&&guest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(guest);if(active(r.o))candidates.push(r.o);}}if(candidates.length===1)await update(candidates[0].id,{user_id:user.id,guest_claim_hash:null,...(prior?{kind:'monthly'}:{})},'&user_id=is.null');}
    let rows=await orders(user.id);const pending=rows.find(o=>['creating','pending'].includes(o.state));let current=null;if(pending){const r=await refreshOrder(pending);current=await view(r.o,r.p);rows=rows.map(o=>o.id===r.o.id?r.o:o);}
@@ -94,6 +95,7 @@ module.exports=async(req,res)=>{
    return res.status(200).json({available:true,active:!!paid,activeUntil:paid?.active_until||null,plan,annualAmountCents:plan==='start'?(intro?annualPrice(intro):PLANS.start.annual):null,next:current?.kind||(plan!=='start'?'monthly':intro?'annual':'intro'),canRenew:plan==='start'&&!!intro&&!paid&&intro.state==='approved',current,owner:env.RAYUS_OWNER_ID===user.id});
   }
   if(action!=='create'||req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});
+  if(complimentaryPlan(user))return res.status(409).json({error:'Esta conta possui acesso cortesia ativo.'});
   if(!ready())return res.status(503).json({error:'Checkout em configuração. Nenhuma cobrança foi criada.'});
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{},kind=b.kind;if(!['intro','annual','monthly'].includes(kind)||b.accepted!==true)return res.status(400).json({error:'Revise e aceite as condições de contratação.'});
   await sellerId();const rows=await orders(user.id),intro=rows.find(o=>o.kind==='intro'&&o.approved_at);
