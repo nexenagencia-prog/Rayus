@@ -1,0 +1,89 @@
+name: Expand commercial index by region (all niches)
+on:
+  workflow_dispatch:
+    inputs:
+      latitude:
+        description: "Latitude of regional center (Brazil)"
+        required: true
+        default: "-30.0346"
+      longitude:
+        description: "Longitude of regional center (Brazil)"
+        required: true
+        default: "-51.2177"
+      radius:
+        description: "Radius in km (1–200)"
+        required: true
+        default: "200"
+      max_rows:
+        description: "Maximum eligible records to import (1–20000)"
+        required: true
+        default: "10000"
+permissions:
+  contents: read
+concurrency:
+  group: rayus-commercial-import
+  cancel-in-progress: false
+jobs:
+  expand:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate region and calculate geographic bounds
+        id: bounds
+        env:
+          LAT: ${{ inputs.latitude }}
+          LON: ${{ inputs.longitude }}
+          RADIUS: ${{ inputs.radius }}
+          MAX_ROWS: ${{ inputs.max_rows }}
+        run: |
+          python3 - <<'PY'
+          import math, os
+          lat=float(os.environ['LAT']); lon=float(os.environ['LON'])
+          radius=float(os.environ['RADIUS']); limit=int(os.environ['MAX_ROWS'])
+          if not (-34<=lat<=6 and -74<=lon<=-28 and 1<=radius<=200 and 1<=limit<=20000):
+              raise SystemExit('Invalid region or import bounds')
+          dy=radius/110; dx=radius/(110*math.cos(math.radians(lat)))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write(f'bbox={lon-dx:.6f},{lat-dy:.6f},{lon+dx:.6f},{lat+dy:.6f}\nlat={lat}\nlon={lon}\nradius={radius}\nlimit={limit}\n')
+          PY
+      - name: Install open data client
+        run: python3 -m pip install 'overturemaps==2.1.1'
+      - name: Extract eligible commercial establishments across all categories
+        env:
+          BBOX: ${{ steps.bounds.outputs.bbox }}
+          LAT: ${{ steps.bounds.outputs.lat }}
+          LON: ${{ steps.bounds.outputs.lon }}
+          RADIUS: ${{ steps.bounds.outputs.radius }}
+          MAX_ROWS: ${{ steps.bounds.outputs.limit }}
+          RELEASE: "2026-11-18.0"
+        run: |
+          set -euo pipefail
+          timeout 900 overturemaps download --bbox="$BBOX" --type=place -f geojsonseq | python3 scripts/extract_overture_region.py --lat "$LAT" --lon "$LON" --radius "$RADIUS" --release "$RELEASE" --max-rows "$MAX_ROWS" --output regional.ndjson
+      - name: Import only into authorized Rayus database
+        env:
+          RAYUS_AUTH_URL: ${{ secrets.RAYUS_AUTH_URL }}
+          RAYUS_DB_SERVICE_ROLE_KEY: ${{ secrets.RAYUS_DB_SERVICE_ROLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          if not (os.environ.get('RAYUS_AUTH_URL') and os.environ.get('RAYUS_DB_SERVICE_ROLE_KEY')):
+              raise SystemExit('Import blocked: configure authorized database credentials in GitHub Actions secrets.')
+          if os.environ['RAYUS_AUTH_URL'].rstrip('/')!='https://ottdallvqrbqengodrgu.supabase.co':
+              raise SystemExit('Database project mismatch')
+          sys.path.insert(0,'scripts')
+          from import_overture_places import upload
+          count=0; batch=[]
+          with open('regional.ndjson',encoding='utf-8') as f:
+              for line in f:
+                  batch.append(json.loads(line))
+                  if len(batch)==100:
+                      upload(batch); count+=len(batch); batch=[]
+              if batch: upload(batch); count+=len(batch)
+          print(json.dumps({'imported':count,'all_niches':True}))
+          PY
+      - name: Remove temporary data
+        if: always()
+        run: rm -f regional.ndjson
