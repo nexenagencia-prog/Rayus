@@ -106,3 +106,34 @@ body:has(#flow-root > .editor),body:has(#flow-root > .page){background:#101112}
 #flow-preview .chat-body :is(img,video,iframe){background:#111514;border:1px solid #3c4741}
 #flow-preview :is(button,input,a):focus-visible{outline:2px solid #75b1ff;outline-offset:3px}
 @media(max-width:680px){#flow-root > .editor .palette-item{flex:none;margin:0}#flow-root > .editor .palette-item > button:first-child{padding:8px 9px;white-space:nowrap}#flow-preview .customer.preview{padding:14px 9px}#flow-preview .chat-body{padding:16px}}
+
+/* Edge-to-edge editor and unified automation landing; public customer view unaffected. */
+#flow-root > .editor{padding:0;gap:7px;min-height:100dvh;grid-template-rows:auto auto auto auto minmax(0,1fr);align-content:stretch}
+#flow-root > .editor .toolbar{margin:0;padding:10px 14px;border:0;border-bottom:1px solid #303536;border-radius:0;background:linear-gradient(110deg,#202526,#17191b 55%,#172323);box-shadow:none}
+#flow-root > .editor .public-link,#flow-root > .editor .notice,#flow-root > .editor > .spread{padding-left:14px;padding-right:14px}
+#flow-root > .editor .workspace{min-height:480px;border:0;border-top:1px solid #303536;border-radius:0;box-shadow:none;grid-template-columns:152px minmax(0,1fr) 242px;align-items:stretch}
+#flow-root > .editor .canvas,#flow-root > .editor .inspector{min-height:0;max-height:none;height:100%;min-width:0}
+#flow-root > .editor .workspace{grid-template-rows:minmax(480px,1fr)}
+#flow-root > .editor .palette-item{align-items:center;gap:3px}
+#flow-root > .editor .palette-item > .palette-plus{flex:0 0 24px;width:24px;height:24px;min-height:24px;padding:0;align-self:center;border:1px solid transparent;background:transparent;color:#9bdcb5;box-shadow:none;font-size:17px;line-height:1;border-radius:5px}
+#flow-root > .editor .palette-item > .palette-plus:hover,#flow-root > .editor .palette-item > .palette-plus:focus-visible{background:#263a30;border-color:#42634f;box-shadow:none;color:#b4f4cd}
+#flow-root > .page{max-width:none;width:100%;padding:18px clamp(14px,3vw,44px) 26px}
+#flow-root > .page .hero{position:relative;isolation:isolate;overflow:hidden;min-height:170px;padding:24px clamp(16px,3vw,36px);margin:0 0 26px;border:1px solid #303b40;border-radius:12px;background:radial-gradient(ellipse at 85% 0%,#3978a329,transparent 60%),radial-gradient(ellipse at 90% 100%,#3e9c7922,transparent 55%),linear-gradient(130deg,#202426,#141719 72%);box-shadow:0 12px 32px #0003,inset 0 1px 0 #ffffff0b}
+#flow-root > .page .hero:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(circle,#708a9430 .75px,transparent 1px);background-size:20px 20px;mask-image:linear-gradient(90deg,transparent 35%,#000)}
+#flow-root > .page .hero h1{font-size:clamp(28px,4vw,42px);line-height:1.08}
+#flow-root > .page .hero p{font-size:13px;line-height:1.6;max-width:580px;color:#aab5b8}
+#flow-root > .page .hero button{padding:11px 16px;background:#e6ecea;color:#141a18;box-shadow:0 0 24px #78c8a31c}
+#flow-root > .page .templates{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin:12px 0 30px}
+#flow-root > .page .template{position:relative;overflow:hidden;min-height:142px;padding:16px;align-content:start;background:radial-gradient(ellipse at 95% 0%,#31688e20,transparent 65%),linear-gradient(145deg,#232729,#191b1d 72%);border-color:#343d40;border-radius:12px}
+#flow-root > .page .template:before{content:"";position:absolute;top:0;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,#73b7dc75,transparent);pointer-events:none}
+#flow-root > .page .template:nth-child(2n){background:radial-gradient(ellipse at 95% 0%,#43896825,transparent 65%),linear-gradient(145deg,#242a28,#191c1b 72%)}
+#flow-root > .page .template:nth-child(2n):before{background:linear-gradient(90deg,transparent,#6cce9c75,transparent)}
+#flow-root > .page .template:hover{border-color:#638fa8;background:radial-gradient(ellipse at 95% 0%,#397ba832,transparent 75%),linear-gradient(145deg,#263036,#1b2225);box-shadow:0 0 18px #5d9fcd24}
+#flow-root > .page .template-icon{width:32px;height:32px;border-radius:8px;background:#24353b;border-color:#3b5865;color:#9ed4f5;font-size:17px}
+#flow-root > .page .template:nth-child(2n) .template-icon{background:#233b30;border-color:#3b5d4b;color:#a0e5bb}
+#flow-root > .page .flow-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+#flow-root > .page .flow-card{grid-template-columns:minmax(0,1fr);align-content:start;gap:14px;padding:16px;background:radial-gradient(ellipse at 100% 0%,#377ba51b,transparent 65%),linear-gradient(145deg,#242829,#191c1d);border-color:#343d3e}
+#flow-root > .page .flow-card > .row{padding-top:9px;border-top:1px solid #ffffff0d}
+#flow-root > .page .flow-card > .row button{font-size:12px;padding:7px 11px}
+@media(max-width:900px){#flow-root > .editor .workspace{grid-template-columns:132px minmax(0,1fr) 211px}}
+@media(max-width:680px){#flow-root > .editor .workspace{grid-template-columns:1fr;grid-template-rows:auto auto auto;min-height:0}#flow-root > .editor{grid-template-rows:auto auto auto auto auto}#flow-root > .editor .canvas{height:480px;min-height:370px;max-height:65dvh}#flow-root > .editor .inspector{height:auto;max-height:none}#flow-root > .editor .palette-item{margin:0}#flow-root > .page .hero{min-height:0;padding:18px}#flow-root > .page .templates{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}}

@@ -156,3 +156,8 @@ h1,h2,h3,.card h2,.card h3,.sample-title h3,.live-identity h3,.capture-home .res
 .rayus-result-compact .rayus-result-actions .button,.rayus-result-compact .rayus-result-actions button{min-height:32px;white-space:normal!important;text-align:center;line-height:1.25;padding:7px 9px!important}
 .rayus-result-compact .rayus-result-actions .check-inline{justify-content:flex-start!important;line-height:1.3}
 @media(max-width:600px){.rayus-result-compact{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}.rayus-result-compact .rayus-result-actions .sample-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important}.rayus-result-compact .rayus-result-actions .check-inline{justify-content:flex-start!important}}
+
+/* Rayus Flow: full-width tab, isolated from other application areas. */
+body #view[data-rayus-route="flow"]{width:100%;max-width:none;padding:8px 0 0;margin:0;min-width:0}
+body #view[data-rayus-route="flow"] #rayusFlowFrame{border-radius:0!important;background:#101112!important;height:calc(100dvh - 120px)!important;min-height:620px}
+@media(max-width:760px){body #view[data-rayus-route="flow"]{padding-top:5px}body #view[data-rayus-route="flow"] #rayusFlowFrame{height:calc(100dvh - 145px)!important;min-height:540px}}
