@@ -66,3 +66,43 @@ body:has(#flow-root > .editor),body:has(#flow-root > .page){background:#101112}
 @media(max-width:900px){#flow-root > .editor .workspace{grid-template-columns:116px minmax(0,1fr) 211px}#flow-root > .editor :is(.palette,.inspector){padding:8px}}
 @media(max-width:680px){#flow-root > .editor{padding:4px}#flow-root > .editor .workspace{grid-template-columns:1fr}#flow-root > .editor .palette{border:0;border-bottom:1px solid #303333}#flow-root > .editor .canvas{min-height:370px;max-height:480px}#flow-root > .editor .inspector{max-height:none;border:0;border-top:1px solid #303333}#flow-root > .editor .toolbar{padding:8px}#flow-root > .editor .toolbar h1{font-size:17px}#flow-root > .editor .toolbar button{padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){#flow-root > :is(.editor,.page) button{transition:none}}
+
+
+/* Sequential node controls and private simulator — published journeys retain their own identity. */
+#flow-root > .editor .palette-item{display:flex;align-items:stretch;gap:4px;margin:6px 0}
+#flow-root > .editor .palette-item button{margin:0;min-height:37px}
+#flow-root > .editor .palette-item > button:first-child{flex:1;min-width:0;width:auto;padding:8px 5px;font-size:11px;overflow-wrap:anywhere}
+#flow-root > .editor .palette-item > .palette-plus{flex:0 0 27px;width:27px;justify-content:center;padding:0;font-size:17px;font-weight:400;color:#9aeabb;background:#20342a;border-color:#385b46}
+#flow-root > .editor .palette-item > .palette-plus:hover{background:#28583c;border-color:#65cf92;box-shadow:0 0 12px #55e78d32}
+#flow-root > .editor .question-ideas{display:grid;gap:7px;margin:0 0 15px;padding:10px;border:1px solid #365545;border-radius:10px;background:linear-gradient(140deg,#203027,#1b2220)}
+#flow-root > .editor .question-ideas small{color:#a1e0b9;font-weight:550}
+#flow-root > .editor .question-ideas button{color:#a9efc3;border-color:#41634e}
+#flow-preview{color-scheme:dark;width:min(570px,96vw);border:1px solid #363e3b;border-radius:17px;background:#171a19;color:#f1f3f2;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;box-shadow:0 24px 90px #000b}
+#flow-preview::backdrop{background:#080a0bd9;backdrop-filter:blur(6px)}
+#flow-preview .preview-header{padding:14px 18px;border-color:#343a37;background:linear-gradient(160deg,#242827,#1c1e1f)}
+#flow-preview .preview-header strong{font-size:13px;font-weight:550;letter-spacing:-.02em}
+#flow-preview .preview-header button{background:#272c29;border-color:#3c4540;font-size:12px;padding:7px 12px}
+#flow-preview .customer.preview{color-scheme:dark;background-color:#111413;background-image:radial-gradient(ellipse at 65% 0%,#27674024,transparent 65%),radial-gradient(circle,#49574e72 .7px,transparent 1px);background-size:100% 100%,20px 20px;padding:24px 18px;color:#eff4f1}
+#flow-preview .chat{background:linear-gradient(150deg,#252928,#191c1b 65%);border:1px solid #414d45;border-radius:16px;box-shadow:0 16px 40px #0007,inset 0 1px 0 #ffffff0e}
+#flow-preview .chat-head{background:linear-gradient(135deg,#303b37,#1b2421);border-bottom:1px solid #3b4940;padding:20px;color:#f4f7f4}
+#flow-preview .chat-head strong{font-size:16px;letter-spacing:-.03em;font-weight:600}
+#flow-preview .chat-head small{color:#a8b6ae}
+#flow-preview .chat-body{padding:22px;gap:14px}
+#flow-preview .preview-step{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:#a4b3ab}
+#flow-preview .preview-step span:first-child{color:#9beab9;background:#244131;border:1px solid #39664c;border-radius:6px;padding:3px 8px}
+#flow-preview .preview-glow{height:1px;background:linear-gradient(90deg,#69e6a3,#4f93ff88,transparent);box-shadow:0 0 12px #5be5a36b}
+#flow-preview .chat-body h2{color:#f2f5f3;font-size:23px;font-weight:600;letter-spacing:-.04em}
+#flow-preview .chat-body p{color:#bfc8c2;font-size:13px;line-height:1.6}
+#flow-preview .chat-body small{color:#a4b1a9}
+#flow-preview .chat-body button:not(.back),#flow-preview .chat-body a.cta{background:linear-gradient(150deg,#254b35,#1d3428);border:1px solid #447e58;color:#b1f5c9;font-size:13px;font-weight:550;box-shadow:0 0 15px #55e78d10}
+#flow-preview .chat-body button:not(.back):hover,#flow-preview .chat-body a.cta:hover{background:#2c6140;border-color:#70e6a0;box-shadow:0 0 16px #55e78d35}
+#flow-preview .chat-body button.back{background:#262b28;border:1px solid #3a443e;color:#bccac2;font-size:12px;font-weight:500}
+#flow-preview .chat-body button.preview-reset{background:transparent;border-color:#323d36;color:#a3b0a8}
+#flow-preview .chat-body label{color:#b9c6bd}
+#flow-preview .chat-body input{background:#141817;border:1px solid #414c45;color:#f1f4f2;accent-color:#69d797}
+#flow-preview .chat-body .notice{color:#f4a5a0;font-size:12px}
+#flow-preview .chat-foot{color:#9ca9a0;border-color:#343e38;background:#181c1a}
+#flow-preview .chat-foot a{color:#bdd7c8}
+#flow-preview .chat-body :is(img,video,iframe){background:#111514;border:1px solid #3c4741}
+#flow-preview :is(button,input,a):focus-visible{outline:2px solid #75b1ff;outline-offset:3px}
+@media(max-width:680px){#flow-root > .editor .palette-item{flex:none;margin:0}#flow-root > .editor .palette-item > button:first-child{padding:8px 9px;white-space:nowrap}#flow-preview .customer.preview{padding:14px 9px}#flow-preview .chat-body{padding:16px}}
