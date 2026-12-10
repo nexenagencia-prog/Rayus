@@ -11,9 +11,45 @@
  const pd=el('rayusProfileDialog'),status=el('rayusProfileStatus');
  function pmsg(msg,error=false){status.textContent=msg;status.dataset.error=String(error);}
  function avatarInto(node,src,name){node.replaceChildren();if(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(src||'')){const img=document.createElement('img');img.src=src;img.alt='';node.append(img);}else node.textContent=(name||'R').trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()).join('')||'R';}
- function drawProfile(){const name=profile.display_name||user?.name||'';el('rayusProfileGreeting').textContent=name?'Olá, '+name.trim().split(/\s+/)[0]+'!':'Olá!';avatarInto(el('rayusProfileAvatar'),profile.avatar,name);el('rayusProfileEmail').textContent=user?.email||'';}
+ function drawProfile(){const custom=String(profile.display_name||'').trim();const name=custom||String(user?.name||'').trim();const greeting=el('rayusProfileGreeting');greeting.textContent=name?'Olá, '+(custom||name.split(/\s+/)[0])+'!':'Olá!';greeting.title=name;avatarInto(el('rayusProfileAvatar'),profile.avatar,name);el('rayusProfileEmail').textContent=user?.email||'';}
  async function loadProfile(){profileReady=false;try{const r=await api('profile-read',{});profile=r.profile;profileReady=true;if(r.user?.id===user?.id)user=r.user;}catch{profile={display_name:user?.name||'',avatar:''};}drawProfile();}
- el('rayusProfileOpen').addEventListener('click',async()=>{if(!user)return;el('rayusProfileName').value=profile.display_name||user.name||'';draftAvatar=profile.avatar||'';avatarInto(el('rayusProfilePreview'),draftAvatar,el('rayusProfileName').value);pmsg('');pd.showModal();if(!profileReady){await loadProfile();if(!pd.open)return;if(profileReady){el('rayusProfileName').value=profile.display_name||user.name||'';draftAvatar=profile.avatar||'';avatarInto(el('rayusProfilePreview'),draftAvatar,el('rayusProfileName').value);}else pmsg('Não foi possível carregar seu perfil. Feche e tente novamente.',true);}});
+
+ // Inline display-name editing; uses the existing authenticated profile store.
+ const profileOpen=el('rayusProfileOpen'), profileGroup=document.createElement('div');
+ profileGroup.id='rayusQuickProfile';profileOpen.before(profileGroup);profileGroup.append(profileOpen);
+ const quickStyle=document.createElement('style');quickStyle.textContent=
+ '#rayusQuickProfile{display:flex;align-items:center;gap:2px;max-width:100%;min-width:0;position:relative;flex-wrap:wrap}'+
+ '#rayusQuickProfile #rayusProfileOpen{flex:0 1 auto;min-width:0;max-width:calc(100% - 34px);padding-right:2px}'+
+ '#rayusQuickProfile #rayusProfileOpen>span:last-child{display:none!important}'+
+ '#rayusQuickProfile button.rayus-name-pencil{display:inline-grid;place-items:center;background:transparent;border:0;color:#a3aaa7;padding:0;width:30px;height:32px;min-height:0;flex:none;box-shadow:none;cursor:pointer;border-radius:5px}'+
+ '#rayusQuickProfile button.rayus-name-pencil:hover{color:#fff;background:#ffffff09}'+
+ '#rayusQuickProfile button.rayus-name-pencil:focus-visible{outline:2px solid #a7b7ba;outline-offset:2px}'+
+ '#rayusQuickProfile .rayus-name-form{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;flex-wrap:wrap;margin:0}'+
+ '#rayusQuickProfile .rayus-name-form input{width:clamp(115px,30vw,230px);max-width:100%;min-width:0;background:#171a19;color:#f2f4f3;border:1px solid #4b5650;border-radius:6px;padding:7px 9px;font-size:16px;box-sizing:border-box}'+
+ '#rayusQuickProfile .rayus-name-form button{min-height:32px;font-size:12px;padding:6px 9px;white-space:nowrap}'+
+ '#rayusQuickProfile[data-editing=true] #rayusProfileOpen{max-width:44px;flex:none}'+
+ '#rayusQuickProfile[data-editing=true] #rayusProfileGreeting{display:none}'+
+ '#rayusQuickProfile .rayus-name-feedback{flex:0 0 100%;font-size:11px;color:#c5d6cb;line-height:1.4}'+
+ '#rayusQuickProfile .rayus-name-feedback[data-error=true]{color:#ffb5ad}';
+ document.head.append(quickStyle);
+ const pencil=document.createElement('button');pencil.type='button';pencil.className='rayus-name-pencil';pencil.title='Editar nome de exibição';pencil.setAttribute('aria-label',pencil.title);
+ const penSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const [k,v] of Object.entries({width:'13',height:'13',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.65','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))penSvg.setAttribute(k,v);
+ const penPath=document.createElementNS('http://www.w3.org/2000/svg','path');penPath.setAttribute('d','M12 20H4v-8L16 0'.replace('M12 20H4v-8L16 0','M13.5 5.5l5 5M4 20l1.2-5.1L16.8 3.3a2.2 2.2 0 0 1 3.1 0l.8.8a2.2 2.2 0 0 1 0 3.1L9.1 18.8 4 20Z'));penSvg.append(penPath);pencil.append(penSvg);
+ const quickForm=document.createElement('form');quickForm.className='rayus-name-form';quickForm.hidden=true;
+ const quickName=document.createElement('input');quickName.type='text';quickName.maxLength=100;quickName.required=true;quickName.autocomplete='name';quickName.placeholder='Seu nome ou empresa';quickName.setAttribute('aria-label','Nome de exibição');
+ const quickSave=document.createElement('button');quickSave.type='submit';quickSave.textContent='Salvar';
+ const quickCancel=document.createElement('button');quickCancel.type='button';quickCancel.className='ghost';quickCancel.textContent='Cancelar';
+ const quickFeedback=document.createElement('small');quickFeedback.className='rayus-name-feedback';quickFeedback.setAttribute('role','status');quickFeedback.hidden=true;
+ quickForm.append(quickName,quickSave,quickCancel);profileGroup.append(pencil,quickForm,quickFeedback);
+ function quickMessage(t,error=false){quickFeedback.textContent=t;quickFeedback.dataset.error=String(error);quickFeedback.hidden=!t;}
+ let quickBusy=false;
+ function closeQuick(focus=true){profileGroup.dataset.editing='false';quickForm.hidden=true;pencil.hidden=false;quickMessage('');if(focus)pencil.focus();}
+ pencil.addEventListener('click',()=>{if(!user||pd.open||quickBusy)return;quickName.value=profile.display_name||user.name||'';quickMessage('');profileGroup.dataset.editing='true';pencil.hidden=true;quickForm.hidden=false;quickName.focus();quickName.select();});
+ quickCancel.addEventListener('click',()=>{if(!quickBusy)closeQuick();});
+ quickForm.addEventListener('keydown',e=>{if(e.key==='Escape'&&!quickBusy){e.preventDefault();closeQuick();}});
+ quickForm.addEventListener('submit',async e=>{e.preventDefault();if(quickBusy||!user)return;const name=quickName.value.trim();if(!name){quickMessage('Digite um nome válido.',true);quickName.focus();return;}quickBusy=true;quickSave.disabled=true;quickCancel.disabled=true;quickName.disabled=true;quickSave.textContent='Salvando…';quickMessage('');
+ try{const current=await api('profile-read',{});const r=await api('profile-save',{name,avatar:current.profile.avatar||''});profile=r.profile;profileReady=true;drawProfile();closeQuick();quickMessage('Nome atualizado.');setTimeout(()=>{if(profileGroup.dataset.editing!=='true'&&quickFeedback.textContent==='Nome atualizado.')quickMessage('');},2500);}catch(err){quickMessage(err.message||'Não foi possível salvar o nome.',true);}finally{quickBusy=false;quickSave.disabled=false;quickCancel.disabled=false;quickName.disabled=false;quickSave.textContent='Salvar';}});
+ el('rayusProfileOpen').addEventListener('click',async()=>{if(!user||quickBusy)return;if(profileGroup.dataset.editing==='true')closeQuick(false);el('rayusProfileName').value=profile.display_name||user.name||'';draftAvatar=profile.avatar||'';avatarInto(el('rayusProfilePreview'),draftAvatar,el('rayusProfileName').value);pmsg('');pd.showModal();if(!profileReady){await loadProfile();if(!pd.open)return;if(profileReady){el('rayusProfileName').value=profile.display_name||user.name||'';draftAvatar=profile.avatar||'';avatarInto(el('rayusProfilePreview'),draftAvatar,el('rayusProfileName').value);}else pmsg('Não foi possível carregar seu perfil. Feche e tente novamente.',true);}});
  el('rayusProfileClose').addEventListener('click',()=>pd.close());
  pd.addEventListener('close',()=>{el('rayusProfilePassword').reset();el('rayusProfileChangeEmail').reset();el('rayusProfileFile').value='';});
  el('rayusProfileLogout').addEventListener('click',()=>{pd.close();el('rayusSignOut').click();});
