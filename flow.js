@@ -53,7 +53,7 @@ function template(kind){
  const d=node('question','Próximo passo','Deseja receber uma proposta ou conhecer mais?',640,160);
  const e=node('capture','Vamos conversar','Deixe seu nome e contato para receber atendimento.',940,40);
  const f=node('end','Obrigado!','Recebemos sua solicitação. Até breve!',1240,40);
- if(blank){a.type='message';a.buttons=[{label:'Continuar',target:f.id}];f.x=340;f.y=160;return {name:'Nova automação',brand:'Minha empresa',color:'#3455d7',logo:'',start:a.id,nodes:[a,f]}}
+ if(blank){a.title='Olá! Seja bem-vindo';a.text='Personalize esta mensagem de boas-vindas e escolha as respostas abaixo.';a.x=40;a.y=180;b.x=400;b.y=40;c.x=400;c.y=430;b.title='Conhecer soluções';c.title='Solicitar orçamento';connect(a,[['Conhecer soluções',b],['Solicitar orçamento',c]]);return {name:'Nova automação',brand:'Minha empresa',color:'#3455d7',logo:'',start:a.id,nodes:[a,b,c]}}
  connect(a,[[service?'Sim':booking?'Agendar':'Conhecer serviços',b],[service?'Ainda não':booking?'Tirar dúvidas':'Pedir orçamento',c]]);connect(b,[['Continuar',d],['Voltar',a]]);connect(c,[['Continuar',d],['Voltar',a]]);connect(d,[['Quero conversar',e],['Voltar ao início',a]]);connect(e,[['Finalizar',f],['Voltar',d]]);
  return {name:service?'Venda de sites':booking?'Agendamento':'Venda de serviços',brand:'Minha empresa',color:'#3455d7',logo:'',start:a.id,nodes:[a,b,c,d,e,f]};
 }
@@ -84,27 +84,50 @@ function renderLink(){linkRow.replaceChildren(h('span',{class:'status'+(record.a
 function build(){
  root.replaceChildren();const wrap=h('div',{class:'editor'});toolbar=h('div',{class:'toolbar'},h('div',{class:'row'},button('← Fluxos',home),h('div',{},h('div',{class:'eyebrow'},'EDITOR VISUAL'),h('h1',{},'Rayus Flow'))),h('div',{class:'row'},button('Testar fluxo',preview),button('Salvar',()=>persist('save')),button('Publicar',()=>persist('publish'),'')));
  notice=h('p',{class:'notice',role:'status'},dirty?'Alterações não salvas.':'Rascunho carregado.');linkRow=h('div',{class:'public-link'});
- const palette=h('aside',{class:'palette'},h('h3',{},'Adicionar bloco'),h('small',{},'Use + para inserir na sequência.'));for(const [type,name] of Object.entries(types)){const main=button(icons[type]+'  '+name,()=>add(type)),plus=button('+',()=>add(type,true),'secondary palette-plus');plus.setAttribute('aria-label','Adicionar outra etapa: '+name);plus.title='Inserir '+name+' após o bloco selecionado';palette.append(h('div',{class:'palette-item'},main,plus));}
- const tools=h('div',{class:'row spread'},h('small',{},'Arraste os blocos. Conecte os botões no painel.'),h('div',{class:'canvas-tools'},button('−',()=>setZoom(zoom-.15)),button('100%',()=>setZoom(1)),button('+',()=>setZoom(zoom+.15)),button('Organizar',layout)));
+ const palette=h('aside',{class:'palette'},h('h3',{},'Adicionar bloco'),h('small',{},'Selecione um cartão e adicione a próxima etapa.'));for(const [type,name] of Object.entries(types)){const main=button(icons[type]+'  '+name,()=>add(type,true)),plus=button('+',()=>add(type,true),'secondary palette-plus');plus.setAttribute('aria-label','Adicionar outra etapa: '+name);plus.title='Inserir '+name+' após o bloco selecionado';palette.append(h('div',{class:'palette-item'},main,plus));}
+ const tools=h('div',{class:'row spread'},h('small',{},'Arraste o cabeçalho para mover. Arraste o ponto de uma resposta até outro cartão para conectar.'),h('div',{class:'canvas-tools'},button('−',()=>setZoom(zoom-.15)),button('100%',()=>setZoom(1)),button('+',()=>setZoom(zoom+.15)),button('Organizar',layout)));
  canvas=h('div',{class:'canvas',tabindex:'0','aria-label':'Editor de blocos'});panel=h('aside',{class:'inspector'});wrap.append(toolbar,linkRow,notice,tools,h('div',{class:'workspace'},palette,canvas,panel));root.append(wrap);renderLink();draw();inspect();
 }
 function setZoom(v){zoom=Math.max(.4,Math.min(1.3,v));draw()}
 function draw(){
- const w=Math.max(960,...draft.nodes.map(n=>n.x+300)),ht=Math.max(570,...draft.nodes.map(n=>n.y+360));
+ const w=Math.max(960,...draft.nodes.map(n=>n.x+370)),ht=Math.max(570,...draft.nodes.map(n=>n.y+260+n.buttons.length*35));
  const scroll=[canvas.scrollLeft,canvas.scrollTop],sizer=h('div',{style:'position:relative;width:'+Math.ceil(w*zoom)+'px;height:'+Math.ceil(ht*zoom)+'px;'});
  stage=h('div',{class:'stage',style:'width:'+w+'px;height:'+ht+'px;transform:scale('+zoom+');'});
  edges=document.createElementNS('http://www.w3.org/2000/svg','svg');edges.setAttribute('class','edges');edges.setAttribute('width',w);edges.setAttribute('height',ht);stage.append(edges);
  for(const n of draft.nodes){
- const head=h('div',{class:'node-head'},h('span',{},icons[n.type]+' '+types[n.type]),h('span',{},n.id===draft.start?'INÍCIO':'⋮⋮'));
- const body=h('div',{class:'node-body',onclick:()=>choose(n.id)},h('strong',{},n.title||types[n.type]),h('p',{},n.text||'Clique para editar'),h('div',{class:'node-choices'},n.buttons.map(b=>h('span',{class:b.target?'':'unlinked'},(b.target?'↗ ':'○ ')+(b.label||'Sem texto')))));
- const card=h('article',{class:'node'+(n.id===selected?' selected':''),style:'left:'+n.x+'px;top:'+n.y+'px;', 'data-node':n.id},head,body);stage.append(card);drag(head,card,n);
+ const head=h('div',{class:'node-head'},h('span',{},icons[n.type]+' '+types[n.type]),h('span',{},n.id===draft.start?'● INÍCIO':'⋮⋮'));
+ const activate=()=>{if(selected===n.id)return;selected=n.id;stage.querySelectorAll('.node').forEach(el=>el.classList.toggle('selected',el.dataset.node===n.id));inspect()};
+ const title=input(n.title,v=>{n.title=v;change()},{maxlength:120,placeholder:'Título da etapa','aria-label':'Título da etapa'});
+ const copy=textarea(n.text,v=>{n.text=v;change()});copy.placeholder='Escreva a mensagem ou pergunta…';copy.setAttribute('aria-label','Mensagem da etapa');
+ const choices=h('div',{class:'node-choices'});
+ for(const opt of n.buttons){
+  const field=input(opt.label,v=>{opt.label=v;change()},{maxlength:100,placeholder:'Resposta','aria-label':'Texto da resposta'});
+  const port=button(opt.target?'●':'○',()=>{},'flow-port');port.title='Arraste para conectar ou mudar o destino';port.setAttribute('aria-label','Arrastar conexão desta resposta');
+  const unlink=button('×',()=>{opt.target='';change();draw();inspect()},'flow-unlink');unlink.title='Desvincular destino';unlink.disabled=!opt.target;
+  const row=h('div',{class:'flow-choice-row'},field,unlink,port);choices.append(row);wire(port,n,opt);
+ }
+ const extra=n.type==='end'?null:button('+ Resposta',()=>{if(n.buttons.length>=12)return;n.buttons.push({label:'Nova opção',target:''});change();choose(n.id)},'flow-add-choice');
+ const body=h('div',{class:'node-body',onfocusin:activate,onclick:activate},title,copy,choices,extra);
+ const card=h('article',{class:'node'+(n.id===selected?' selected':'')+(n.id===draft.start?' flow-start':''),style:'left:'+n.x+'px;top:'+n.y+'px;', 'data-node':n.id},head,body);stage.append(card);drag(head,card,n);
  }
  sizer.append(stage);canvas.replaceChildren(sizer);canvas.scrollLeft=scroll[0];canvas.scrollTop=scroll[1];drawEdges();
 }
 function drawEdges(){
  edges.replaceChildren();const ns='http://www.w3.org/2000/svg',defs=document.createElementNS(ns,'defs'),marker=document.createElementNS(ns,'marker');for(const [k,v] of Object.entries({id:'arrow',markerWidth:'8',markerHeight:'8',refX:'7',refY:'4',orient:'auto'}))marker.setAttribute(k,v);const triangle=document.createElementNS(ns,'path');triangle.setAttribute('d','M0 0 L8 4 L0 8Z');triangle.setAttribute('fill','#8298d4');marker.append(triangle);defs.append(marker);edges.append(defs);
- const map=new Map(draft.nodes.map(n=>[n.id,n]));for(const n of draft.nodes){const card=stage.querySelector('[data-node="'+n.id+'"]');for(let i=0;i<n.buttons.length;i++){const b=n.buttons[i],target=map.get(b.target);if(!target)continue;const t=stage.querySelector('[data-node="'+target.id+'"]'),x=n.x+224,y=n.y+Math.min(card.offsetHeight-10,70+i*16),tx=target.x,ty=target.y+Math.min(t.offsetHeight/2,65),bend=Math.max(44,Math.abs(tx-x)*.35);const p=document.createElementNS(ns,'path');p.setAttribute('d',n.id===target.id?'M '+x+' '+y+' C '+(x+65)+' '+(y+80)+' '+(tx-65)+' '+(ty+80)+' '+tx+' '+ty:'M '+x+' '+y+' C '+(x+bend)+' '+y+' '+(tx-bend)+' '+ty+' '+tx+' '+ty);p.setAttribute('fill','none');p.setAttribute('stroke','#8298d4');p.setAttribute('stroke-width','1.6');p.setAttribute('marker-end','url(#arrow)');edges.append(p)}}
+ const map=new Map(draft.nodes.map(n=>[n.id,n]));for(const n of draft.nodes){const card=stage.querySelector('[data-node="'+n.id+'"]');for(let i=0;i<n.buttons.length;i++){const b=n.buttons[i],target=map.get(b.target);if(!target)continue;const t=stage.querySelector('[data-node="'+target.id+'"]'),port=card.querySelectorAll('.flow-port')[i],x=n.x+card.offsetWidth,y=port?((port.getBoundingClientRect().top-card.getBoundingClientRect().top)/zoom+n.y+port.offsetHeight/2):n.y+65,tx=target.x,ty=target.y+Math.min(t.offsetHeight/2,65),bend=Math.max(44,Math.abs(tx-x)*.35);const p=document.createElementNS(ns,'path');p.setAttribute('d',n.id===target.id?'M '+x+' '+y+' C '+(x+65)+' '+(y+80)+' '+(tx-65)+' '+(ty+80)+' '+tx+' '+ty:'M '+x+' '+y+' C '+(x+bend)+' '+y+' '+(tx-bend)+' '+ty+' '+tx+' '+ty);p.setAttribute('fill','none');p.setAttribute('stroke','#8298d4');p.setAttribute('stroke-width','1.6');p.setAttribute('marker-end','url(#arrow)');edges.append(p)}}
 }
+
+function wire(port,n,opt){
+ port.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;e.preventDefault();e.stopPropagation();port.setPointerCapture(e.pointerId);
+  const ns='http://www.w3.org/2000/svg',p=document.createElementNS(ns,'path');p.setAttribute('fill','none');p.setAttribute('stroke','#8ee7b6');p.setAttribute('stroke-width','2');p.setAttribute('stroke-dasharray','5 4');edges.append(p);
+  let moved=false;const sx=e.clientX,sy=e.clientY;
+  const move=ev=>{if(Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)>4)moved=true;const box=stage.getBoundingClientRect(),x=(sx-box.left)/zoom,y=(sy-box.top)/zoom,tx=(ev.clientX-box.left)/zoom,ty=(ev.clientY-box.top)/zoom;p.setAttribute('d','M '+x+' '+y+' C '+(x+60)+' '+y+' '+(tx-60)+' '+ty+' '+tx+' '+ty);stage.querySelectorAll('.flow-drop').forEach(a=>a.classList.remove('flow-drop'));const card=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-node]');if(card&&card.dataset.node!==n.id)card.classList.add('flow-drop')};
+  const end=ev=>{port.removeEventListener('pointermove',move);port.removeEventListener('pointerup',end);port.removeEventListener('pointercancel',end);p.remove();stage.querySelectorAll('.flow-drop').forEach(a=>a.classList.remove('flow-drop'));if(ev.type==='pointercancel')return;const dest=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-node]');if(moved&&dest&&dest.dataset.node!==n.id){opt.target=dest.dataset.node;change();draw();inspect();message('Conexão atualizada.')}else if(!moved)message('Arraste o ponto até o cartão de destino ou use × para desvincular.');};
+  port.addEventListener('pointermove',move);port.addEventListener('pointerup',end);port.addEventListener('pointercancel',end);
+ });
+}
+
 function drag(handle,card,n){
  handle.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();handle.setPointerCapture(e.pointerId);const sx=e.clientX,sy=e.clientY,x=n.x,y=n.y;let moved=false;const move=ev=>{const dx=(ev.clientX-sx)/zoom,dy=(ev.clientY-sy)/zoom;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;if(!moved)return;n.x=Math.round(Math.max(0,Math.min(40000,x+dx)));n.y=Math.round(Math.max(0,Math.min(40000,y+dy)));card.style.left=n.x+'px';card.style.top=n.y+'px';drawEdges()};const end=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',end);if(moved)change();choose(n.id)};handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end)})
 }
@@ -114,8 +137,8 @@ function add(type,sequential=false){
  const previous=draft.nodes.find(x=>x.id===selected),n=node(type,types[type],'',Math.max(20,Math.round(canvas.scrollLeft/zoom)+40),Math.max(20,Math.round(canvas.scrollTop/zoom)+40));
  let hint='';
  if(previous){
-  n.x=Math.min(40000,previous.x+300);n.y=Math.min(40000,previous.y+(sequential?0:60));
-  while(draft.nodes.some(v=>Math.abs(v.x-n.x)<242&&Math.abs(v.y-n.y)<190)&&n.y<39800)n.y+=200;
+  n.x=Math.min(40000,previous.x+360);n.y=Math.min(40000,previous.y);
+  while(draft.nodes.some(v=>Math.abs(v.x-n.x)<290&&Math.abs(v.y-n.y)<Math.max(320,220+v.buttons.length*35))&&n.y<39000)n.y+=340;
   const empty=previous.buttons.find(b=>!b.target);
   if(empty)empty.target=n.id;
   else if(sequential&&previous.type!=='end'&&type!=='end'&&previous.buttons.length===1&&previous.buttons[0].target){
@@ -127,7 +150,13 @@ function add(type,sequential=false){
  }
  draft.nodes.push(n);selected=n.id;change();draw();inspect();canvas.scrollLeft=Math.max(0,n.x*zoom-canvas.clientWidth/3);canvas.scrollTop=Math.max(0,n.y*zoom-80);if(hint)message(hint);
 }
-function layout(){const levels=new Map([[draft.start,0]]),q=[draft.start];while(q.length){const id=q.shift(),n=draft.nodes.find(v=>v.id===id);if(!n)continue;for(const b of n.buttons)if(b.target&&!levels.has(b.target)){levels.set(b.target,levels.get(id)+1);q.push(b.target)}}const rows={};for(const n of draft.nodes){const level=levels.get(n.id)||0,idx=rows[level]||0;rows[level]=idx+1;n.x=40+level*300;n.y=40+idx*300}change();draw()}
+function layout(){
+ const levels=new Map([[draft.start,0]]),q=[draft.start],byId=new Map(draft.nodes.map(n=>[n.id,n]));
+ while(q.length){const id=q.shift(),n=byId.get(id);if(!n)continue;for(const b of n.buttons)if(b.target&&byId.has(b.target)&&!levels.has(b.target)){levels.set(b.target,levels.get(id)+1);q.push(b.target)}}
+ const max=Math.max(0,...levels.values()),columns=new Map();for(const n of draft.nodes){const level=levels.has(n.id)?levels.get(n.id):max+1;if(!columns.has(level))columns.set(level,[]);columns.get(level).push(n)}
+ for(const [level,nodes] of columns){let y=40;for(const n of nodes){const height=stage?.querySelector('[data-node="'+n.id+'"]')?.offsetHeight||220+n.buttons.length*35;n.x=Math.min(40000,40+level*360);n.y=Math.min(40000,y);y+=height+52}}
+ change();draw();
+}
 function imageUpload(done){const file=h('input',{type:'file',accept:'image/jpeg,image/png,image/webp'});file.addEventListener('change',async()=>{try{const f=file.files[0];if(!f)return;if(f.size>12000000||!['image/jpeg','image/png','image/webp'].includes(f.type))throw Error('Use JPG, PNG ou WebP até 12 MB.');const bitmap=await createImageBitmap(f),c=document.createElement('canvas'),scale=Math.min(1,900/Math.max(bitmap.width,bitmap.height));c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bitmap,0,0,c.width,c.height);bitmap.close();let result=c.toDataURL('image/jpeg',.76);if(result.length>340000)result=c.toDataURL('image/jpeg',.45);if(result.length>340000)throw Error('Imagem muito grande. Use um link HTTPS.');done(result);change();draw();inspect()}catch(e){message(e.message,true)}});return file}
 function inspect(){
  panel.replaceChildren();const settings=h('details',{},h('summary',{},'Identidade do atendimento'));settings.append(label('Nome do fluxo',input(draft.name,v=>{draft.name=v;change()},{maxlength:120})),label('Nome da marca',input(draft.brand,v=>{draft.brand=v;change()},{maxlength:120})),label('Cor dos botões',input(draft.color,v=>{draft.color=v;change()},{type:'color'})),label('Link HTTPS do logo',input(draft.logo.startsWith('data:')?'':draft.logo,v=>{draft.logo=v;change()},{type:'url',placeholder:'https://...'})),label('Ou carregar logo',imageUpload(v=>draft.logo=v)));panel.append(settings,h('hr',{}));
