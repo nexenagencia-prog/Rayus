@@ -53,7 +53,7 @@ function template(kind){
  const d=node('question','Próximo passo','Deseja receber uma proposta ou conhecer mais?',640,160);
  const e=node('capture','Vamos conversar','Deixe seu nome e contato para receber atendimento.',940,40);
  const f=node('end','Obrigado!','Recebemos sua solicitação. Até breve!',1240,40);
- if(blank){a.title='Olá! Seja bem-vindo';a.text='Personalize esta mensagem de boas-vindas e escolha as respostas abaixo.';a.x=40;a.y=180;b.x=400;b.y=40;c.x=400;c.y=430;b.title='Conhecer soluções';c.title='Solicitar orçamento';connect(a,[['Conhecer soluções',b],['Solicitar orçamento',c]]);return {name:'Nova automação',brand:'Minha empresa',color:'#3455d7',logo:'',start:a.id,nodes:[a,b,c]}}
+ if(blank){a.title='Olá! Seja bem-vindo';a.text='Personalize esta mensagem de boas-vindas e escolha as respostas abaixo.';a.x=40;a.y=180;b.x=400;b.y=40;c.x=400;c.y=430;b.title='Conhecer soluções';c.title='Solicitar orçamento';connect(a,[['Conhecer soluções',b],['Solicitar orçamento',c]]);connect(b,[['Finalizar',f]]);connect(c,[['Finalizar',f]]);f.x=760;f.y=180;return {name:'Nova automação',brand:'Minha empresa',color:'#3455d7',logo:'',start:a.id,nodes:[a,b,c,f]}}
  connect(a,[[service?'Sim':booking?'Agendar':'Conhecer serviços',b],[service?'Ainda não':booking?'Tirar dúvidas':'Pedir orçamento',c]]);connect(b,[['Continuar',d],['Voltar',a]]);connect(c,[['Continuar',d],['Voltar',a]]);connect(d,[['Quero conversar',e],['Voltar ao início',a]]);connect(e,[['Finalizar',f],['Voltar',d]]);
  return {name:service?'Venda de sites':booking?'Agendamento':'Venda de serviços',brand:'Minha empresa',color:'#3455d7',logo:'',start:a.id,nodes:[a,b,c,d,e,f]};
 }
@@ -73,7 +73,7 @@ async function home(){
  }catch(e){if(!page.isConnected)return;list.removeAttribute('aria-busy');list.replaceChildren(h('div',{class:'flow-card'},h('p',{class:'notice error'},e.message),button('Tentar novamente',home)));}
 
 }
-function create(kind){record={id:'',revision:0,active:false};draft=template(kind);selected=draft.start;dirty=true;zoom=1;build()}
+function create(kind){record={id:'',revision:0,active:false};draft=template(kind);selected=draft.start;dirty=true;zoom=1;build();layout()}
 async function open(id){if(busy)return;busy=true;try{const f=await api('get',id);record={id:f.id,revision:f.revision,active:f.active};draft=f.draft;selected=draft.start;dirty=false;zoom=1;build()}catch(e){message(e.message,true)}finally{busy=false}}
 function publicLink(id=record.id){return location.origin+'/flow.html?id='+encodeURIComponent(id)}
 function markBusy(flag){busy=flag;toolbar?.querySelectorAll('button').forEach(b=>b.disabled=flag)}
@@ -146,7 +146,7 @@ function add(type,sequential=false){
   }else if(sequential&&previous.type!=='end'&&previous.buttons.length<12){
    previous.buttons.push({label:'Continuar para '+types[type].toLowerCase(),target:n.id});
    hint='Nova opção conectada. Os caminhos existentes foram preservados.';
-  }else if(sequential)hint='Bloco adicionado. Conecte-o manualmente ao caminho desejado.';
+  }else if(sequential){message('Selecione uma etapa com espaço para uma nova conexão.',true);return;}
  }
  draft.nodes.push(n);selected=n.id;change();draw();inspect();canvas.scrollLeft=Math.max(0,n.x*zoom-canvas.clientWidth/3);canvas.scrollTop=Math.max(0,n.y*zoom-80);if(hint)message(hint);
 }
