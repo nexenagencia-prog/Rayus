@@ -17,11 +17,11 @@ function drawPlan(){
  if(!plan)throw Error('Plano inválido.');
  const name=annual?'R-2':plan.name;
  $('docLabel').hidden=!pix;$('document').required=pix;$('pixMethod').hidden=!pix;
- $('rayusPay').textContent='Contratar Rayus '+name+' — '+money(amount());
- $('planTerms').textContent=annual?'12 meses de acesso. Cartão de crédito em até 12 parcelas, conforme as condições exibidas no pagamento. Sem renovação automática.':pix?'30 dias de acesso. Exclusivamente via Pix. Sem renovação automática.':'Mensalidade. Renove mês a mês, sem compromisso anual. Nesta modalidade, a renovação é manual.';
+ $('rayusPay').textContent='Contratar Rayus '+name+(annual?'':' — '+money(amount()));
+ $('planTerms').textContent=annual?'12 meses de acesso. Parcelamento conforme as condições exibidas no pagamento. Sem renovação automática.':pix?'30 dias de acesso. Exclusivamente via Pix. Sem renovação automática.':'Mensalidade. Renove mês a mês, sem compromisso anual. Nesta modalidade, a renovação é manual.';
  $('planLabel').textContent='CONTRATAÇÃO SEGURA · '+name.toUpperCase();
  $('checkoutTitle').textContent='Rayus '+name;
- $('planPrice').textContent=money(amount())+(annual?' /ano':pix?'':' /mês');
+ $('planPrice').textContent=annual?'12x de '+money(amount()/12):money(amount())+(pix?'':' /mês');
  document.querySelector('.form-description').textContent=annual?'Preencha os dados e pague com cartão de crédito no checkout seguro da Rayus.':'Preencha os dados para gerar o Pix seguro na própria Rayus.';
  $('agreement').textContent='Aceito contratar o '+name+' por '+money(amount())+(annual?' por 12 meses':pix?' por 30 dias':' por mês');
 }
