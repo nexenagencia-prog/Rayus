@@ -1,3 +1,4 @@
+const {protect:securityProtect}=require('../lib/rayus-security');
 const ROOT='https://pncp.gov.br';
 const UFS='AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const str=v=>typeof v==='string'?v:'';
@@ -41,7 +42,7 @@ function relevance(item,tokens,profile){if(!tokens.length)return 100;
  return 0;
 }
 function matching(item,tokens,uf,min,max,profile){return item&&(!uf||item.uf===uf)&&(!item.status||!/(suspens|revog|anulad|cancel|homolog|encerr)/.test(fold(item.status)))&&Number.isFinite(stamp(item.deadline))&&stamp(item.deadline)>Date.now()&&(!item.opening||!Number.isFinite(stamp(item.opening))||stamp(item.opening)<=Date.now())&&(!min||item.value!=null&&item.value>=min)&&(!max||item.value!=null&&item.value<=max)&&relevance(item,tokens,profile)>0;}
-module.exports=async(req,res)=>{if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({error:'Método não permitido.'});}const q=req.query||{};
+module.exports=async(req,res)=>{if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({error:'Método não permitido.'});}const q=req.query||{};const securityUser=await require('../lib/rayus-auth').requireUser(req,res);if(!securityUser)return;if(!await securityProtect(req,res,'tenders',{user:securityUser.id}))return;
 try{if(q.id){const id=String(q.id);if(!/^\d{14}\/\d{4}\/\d{1,10}$/.test(id))return res.status(400).json({error:'Edital inválido.'});const [c,y,s]=id.split('/');const x=await get(ROOT+'/api/pncp/v1/orgaos/'+c+'/compras/'+y+'/'+s);if(!x)return res.status(404).json({error:'Edital não encontrado.'});const item=norm({...x,orgao_cnpj:c,ano:y,sequencial:s});if(!item)throw Error('Formato inválido');return res.json({item});}
 const page=Math.max(1,Math.min(500,parseInt(q.page,10)||1)),uf=UFS.includes(String(q.uf||'').toUpperCase())?String(q.uf).toUpperCase():'',mode=/^(?:[1-9]|1[0-3])$/.test(String(q.mode||''))?String(q.mode):'',term=String(q.q||'').trim().slice(0,160),tokens=fold(term).split(/\s+/).filter(Boolean),min=Math.max(0,Number(q.min)||0),max=Math.max(0,Number(q.max)||0);
 const key=JSON.stringify([page,uf,mode,term,min,max]);const previous=cache.get(key);if(previous&&Date.now()-previous.time<90000)return res.json(previous.data);

@@ -1,3 +1,4 @@
+const {protect:securityProtect}=require('../lib/rayus-security');
 'use strict';
 // Billing is fail-closed until the operator configures credentials and completes sandbox validation.
 const {getUser,originOK,cookie,complimentaryPlan}=require('../lib/rayus-auth');
@@ -74,12 +75,13 @@ module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private,no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const action=String(req.query.action||'status');
  try{
-  if(action==='health'&&req.method==='GET'){const configured=!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL;let database=false,merchant=false;if(configured){await Promise.all([db('?select=id&limit=0').then(()=>{database=true}).catch(()=>{}),sellerId().then(()=>{merchant=true}).catch(()=>{})]);}return res.status(database&&merchant?200:503).json({configured,database,merchant,active:ready(),enforced:env.RAYUS_BILLING_ENFORCE==='1'});}
+  if(action==='health'&&req.method==='GET'){if(!await securityProtect(req,res,'billing_health'))return;const configured=!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL;let database=false,merchant=false;if(configured){await Promise.all([db('?select=id&limit=0').then(()=>{database=true}).catch(()=>{}),sellerId().then(()=>{merchant=true}).catch(()=>{})]);}return res.status(database&&merchant?200:503).json({configured,database,merchant,active:ready(),enforced:env.RAYUS_BILLING_ENFORCE==='1'});}
   if(action==='webhook'){if(req.method!=='POST'||!ready())return res.status(503).end();if(!signed(req))return res.status(401).end();if(req.body?.type&&req.body.type!=='payment')return res.status(200).end();const p=await mp('/v1/payments/'+String(req.query['data.id']));await reconcile(p);return res.status(200).end();}
   if(action==='card-config'&&req.method==='GET')return res.status(200).json({enabled:cardReady(),...(cardReady()?{publicKey:env.MP_PUBLIC_KEY}:{})});
   if(action==='plans'&&req.method==='GET')return res.status(200).json({plans:Object.values(PLANS).map(p=>({...p,annual:p.id==='start'?p.annual:null,enabled:ready()&&isEnabled(p.id)}))});
   if(action==='guest-status'&&req.method==='GET'){if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});const plan=getPlan(req.query.plan===undefined?'start':req.query.plan);if(!plan)return res.status(400).json({error:'Plano inválido.'});const o=await guestOrder(req,plan.id);if(plan.id==='start'&&await expiredLegacyStart(o)){setPlanCookie(res,plan.id,freshToken());return res.status(200).json({available:true});}if(!o&&!validToken(cookie(req,planCookie(plan.id))))setPlanCookie(res,plan.id,freshToken());return res.status(200).json(await guestView(o));}
   if(action==='guest-create'&&req.method==='POST'&&originOK(req)&&String(req.headers['content-type']||'').includes('application/json')){
+   if(!await securityProtect(req,res,'billing_create'))return;
    if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});
    const data=typeof req.body==='string'?JSON.parse(req.body):req.body||{},email=String(data.email||'').trim().toLowerCase();
    if(email.length>254||!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email)||data.accepted!==true)return res.status(400).json({error:'Informe seu e-mail e aceite as condições.'});
@@ -106,6 +108,7 @@ module.exports=async(req,res)=>{
    return res.status(200).json({available:true,active:!!paid,activeUntil:paid?.active_until||null,plan,annualAmountCents:plan==='start'?(intro?annualPrice(intro):PLANS.start.annual):null,next:current?.kind||(plan!=='start'?'monthly':intro?'annual':'intro'),canRenew:plan==='start'&&!!intro&&!paid&&intro.state==='approved',current,owner:env.RAYUS_OWNER_ID===user.id});
   }
   if(action!=='create'||req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});
+  if(!await securityProtect(req,res,'billing_create'))return;
   if(complimentaryPlan(user))return res.status(409).json({error:'Esta conta possui acesso cortesia ativo.'});
   if(!ready())return res.status(503).json({error:'Checkout em configuração. Nenhuma cobrança foi criada.'});
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{},kind=b.kind;if(!['intro','annual','monthly'].includes(kind)||b.accepted!==true)return res.status(400).json({error:'Revise e aceite as condições de contratação.'});

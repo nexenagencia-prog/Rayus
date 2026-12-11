@@ -1,3 +1,4 @@
+const {protect:securityProtect}=require('../lib/rayus-security');
 'use strict';
 const {requireUser,originOK,complimentaryPlan}=require('../lib/rayus-auth');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,12 +37,14 @@ module.exports=async(req,res)=>{
  if(req.method==='POST'&&(!originOK(req)||!String(req.headers['content-type']||'').includes('application/json')))return res.status(403).json({error:'Origem inválida.'});
  const b=req.method==='POST'?(typeof req.body==='string'?JSON.parse(req.body):req.body)||{}:{};
  if(action==='public'&&req.method==='GET'){
+ if(!await securityProtect(req,res,'flow_public'))return;
  if(!uuid.test(id))return res.status(404).json({error:'Atendimento não encontrado.'});
  const rows=await db('rayus_flows?'+query({id:'eq.'+id,published:'not.is.null',select:'published',limit:'1'}));if(!rows?.[0])return res.status(404).json({error:'Atendimento indisponível.'});
  const d=rows[0].published;return res.json({flow:d});
  }
 
  if(action==='visit'&&req.method==='POST'){
+ if(!await securityProtect(req,res,'flow_write'))return;
   if(!uuid.test(b.submission)||!Number.isInteger(b.seq)||b.seq<1||b.seq>500||!['open','progress','contact','checkout','finish'].includes(b.event)||(!uuid.test(id)&&id!=='demo-start'))return res.status(400).json({error:'Acesso inválido.'});
   if(!Array.isArray(b.answers)||b.answers.length>30)return res.status(400).json({error:'Respostas inválidas.'});
   let owner,flowName,published=null;
@@ -56,6 +59,7 @@ module.exports=async(req,res)=>{
  }
 
  if(action==='capture'&&req.method==='POST'){
+ if(!await securityProtect(req,res,'flow_write'))return;
  if(!uuid.test(id)||!uuid.test(b.submission)||!uuid.test(b.node))return res.status(400).json({error:'Dados inválidos.'});
  const name=txt(b.name,120),email=txt(b.email,254),phone=txt(b.phone,32);
  if(!name||(!email&&!phone)||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))||(phone&&!/^[+\d().\s-]{8,32}$/.test(phone)))return res.status(400).json({error:'Informe seu nome e um contato válido.'});
@@ -75,6 +79,7 @@ module.exports=async(req,res)=>{
  if(action==='inbox'&&req.method==='GET'){const after=String(req.query.after||'0');if(!/^\d{1,15}$/.test(after))return res.status(400).json({error:'Cursor inválido.'});const rows=await db('rayus_flow_leads?'+query({user_id:'eq.'+u.id,id:'gt.'+after,select:'id,flow_name,name,email,phone,requested_contact,created_at',order:'id.asc',limit:'100'}));return res.json({entries:rows});}
  if(action==='get'&&req.method==='GET'&&uuid.test(id)){const rows=await db('rayus_flows?'+query({user_id:'eq.'+u.id,id:'eq.'+id,select:'id,draft,revision,published',limit:'1'}));return rows[0]?res.json({id:rows[0].id,draft:rows[0].draft,revision:rows[0].revision,active:!!rows[0].published}):res.status(404).json({error:'Fluxo não encontrado.'});}
  if(['save','publish','unpublish'].includes(action)&&req.method==='POST'){
+ if(!await securityProtect(req,res,'flow_edit',{user:u.id}))return;
  let d;try{if(action!=='unpublish')d=clean(b.draft,action==='publish')}catch(e){return res.status(400).json({error:e.message})}
  if(!id&&action!=='unpublish'){const rows=await db('rayus_flows','POST',{user_id:u.id,draft:d,published:action==='publish'?d:null});return res.json({id:rows[0].id,revision:rows[0].revision,active:!!rows[0].published});}
  if(!uuid.test(id)||!Number.isSafeInteger(b.revision)||b.revision<1)return res.status(400).json({error:'Versão inválida.'});

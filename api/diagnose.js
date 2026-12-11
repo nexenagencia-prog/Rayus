@@ -1,3 +1,4 @@
+const {protect:securityProtect}=require('../lib/rayus-security');
 'use strict';
 function analyze(articles,name,city){
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -39,7 +40,8 @@ async function rssNews(name){
 
 const cache=new Map();let lastCall=0;
 module.exports=async(req,res)=>{
- if(!await require('../lib/rayus-auth').requireUser(req,res))return;
+ const securityUser=await require('../lib/rayus-auth').requireUser(req,res);if(!securityUser)return;
+ if(req.method==='GET'&&!await securityProtect(req,res,'diagnose',{user:securityUser.id}))return;
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='GET')return res.status(405).json({error:'Método não permitido.'});
  const clean=v=>String(v||'').normalize('NFC').replace(/[^\p{L}\p{N} .&'-]/gu,' ').trim().replace(/\s+/g,' ');

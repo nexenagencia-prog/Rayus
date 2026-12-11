@@ -1,3 +1,4 @@
+const {protect:securityProtect}=require('../lib/rayus-security');
 'use strict';
 const osmIndex=require('../lib/osm-prospect');
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -168,7 +169,8 @@ async function geographicCities(){
  return geoCities;
 }
 module.exports=async(req,res)=>{
- if(!await require('../lib/rayus-auth').requireUser(req,res))return;
+ const securityUser=await require('../lib/rayus-auth').requireUser(req,res);if(!securityUser)return;
+ if(req.method==='GET'&&req.query.status!=='1'&&!await securityProtect(req,res,'prospect',{user:securityUser.id}))return;
  if(req.method!=='GET'||req.query.status==='1')return unifiedSearch(req,res);
  const requestedState=stateCode(req.query.city);
  if(!eventBuyer(req.query.niche)&&!requestedState&&(!req.query.radius||req.query.radius==='municipio')){

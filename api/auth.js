@@ -1,3 +1,4 @@
+const {protect:securityProtect}=require('../lib/rayus-security');
 'use strict';
 const {cookie,cookieName,refreshName,request,getUser,setSession,clearSession,originOK}=require('../lib/rayus-auth');
 const {createHash}=require('node:crypto');
@@ -29,6 +30,8 @@ module.exports=async(req,res)=>{
   if(req.method==='GET'&&action==='session'){const u=await getUser(req);return res.status(200).json({user:u?info(u):null,signup});}
   if(req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
+  const securityAction=['login','signup','recover','confirm'].includes(action)?action:['account-password','account-email','password','reset'].includes(action)?'account':null;
+  if(securityAction&&!await securityProtect(req,res,securityAction,{email:b.email}))return;
   if(action==='login'){
    if(!validEmail(b.email)||typeof b.password!=='string'||!b.password||b.password.length>128)return res.status(400).json({error:'Informe e-mail e senha válidos.'});
    const r=await request('token?grant_type=password','POST',{email:b.email.trim().toLowerCase(),password:b.password});
