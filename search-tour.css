@@ -31,3 +31,6 @@
 #rayusSearchTour .rst-grip{font-size:18px;line-height:1;color:#c4c6cf}
 #rayusSearchTour .rst-count{margin-left:auto}
 #rayusSearchTour .rst-top:focus-visible{outline:2px solid #a9c7ff;outline-offset:2px;border-radius:4px}
+
+#rayusSearchTour .rst-never{display:block;width:max-content;max-width:100%;margin:4px 0 0 auto;padding:5px 7px;border:0;background:transparent;color:#b9bcc6;font-size:11px;font-weight:500;text-decoration:underline;text-underline-offset:3px;border-radius:4px;min-height:28px}
+#rayusSearchTour .rst-never:hover{color:#fff;background:#35373d}
