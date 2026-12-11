@@ -67,7 +67,7 @@
  async function prepareWorkspace(u,requestPromise){
   const key='rayus.pilot.v1:'+u.id, mk=key+'.sync';const ctx={revision:0,status:'offline',dirty:false};window.RAYUS_WORKSPACE=ctx;
   try{const raw=localStorage.getItem(key);let meta={};try{meta=JSON.parse(localStorage.getItem(mk)||'{}')||{};}catch{}const r=await (requestPromise||fetch('/api/workspace',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(10000)}));if(!r.ok)throw Error();const d=await r.json();const remote=d.workspace;
-   if(remote){ctx.revision=Number(remote.revision);const remoteRaw=JSON.stringify(remote.data);if(raw&&raw!==remoteRaw&&(meta.dirty||!meta.revision)&&Number(meta.revision||0)!==ctx.revision){ctx.status='conflict';return;}
+   if(remote){ctx.revision=Number(remote.revision);const remoteRaw=JSON.stringify(remote.data);let localReset;try{localReset=JSON.parse(raw||'{}')?._workspaceReset}catch{}if(remote.data?._workspaceReset&&remote.data._workspaceReset!==localReset){localStorage.setItem(key,remoteRaw);localStorage.setItem(mk,JSON.stringify({revision:ctx.revision,dirty:false}));ctx.status='synced';return;}if(raw&&raw!==remoteRaw&&(meta.dirty||!meta.revision)&&Number(meta.revision||0)!==ctx.revision){ctx.status='conflict';return;}
     if(raw&&meta.dirty&&Number(meta.revision)===ctx.revision){ctx.dirty=true;ctx.status='pending';return;}
     if(raw!==remoteRaw)localStorage.setItem(key,remoteRaw);if(meta.revision!==ctx.revision||meta.dirty!==false)localStorage.setItem(mk,JSON.stringify({revision:ctx.revision,dirty:false}));ctx.status='synced';
    }else{ctx.dirty=!!raw;ctx.status=raw?'pending':'ready';localStorage.setItem(mk,JSON.stringify({revision:0,dirty:!!raw}));}
