@@ -59,6 +59,15 @@ async function expiredLegacyStart(o){
  const payments=await mp('/v1/payments/search?external_reference='+encodeURIComponent(o.id)+'&limit=20');
  return Array.isArray(payments.results)&&payments.results.length===0&&Number(payments.paging?.total)===0;
 }
+async function retryableGuestStart(o){
+ if(!o||orderPlan(o).id!=='start'||o.kind!=='intro'||o.approved_at||o.state==='approved'||o.state==='refunded')return false;
+ if(await expiredLegacyStart(o))return true;
+ if(!o.payment_id||!pixIntro(o))return false;
+ const p=await mp('/v1/payments/'+o.payment_id);
+ if(!await validPayment(p,o)||String(p.id)!==String(o.payment_id)||!['cancelled','rejected'].includes(p.status)||p.date_approved||Number(p.transaction_amount_refunded||0)>0)return false;
+ const next=await reconcile(p);
+ return !!next&&!next.approved_at&&['cancelled','rejected'].includes(next.state);
+}
 async function guestView(o){if(!o)return {available:true};const r=await refreshOrder(o);return {available:true,order:await view(r.o,r.p),email:r.o.guest_email,approved:active(r.o)};}
 function validCPF(number){if(!/^\d{11}$/.test(number)||/^(\d)\1{10}$/.test(number))return false;for(let length=9;length<=10;length++){let sum=0;for(let i=0;i<length;i++)sum+=Number(number[i])*(length+1-i);const digit=(sum*10)%11;if(Number(number[length])!==(digit===10?0:digit))return false;}return true;}
 function guestBuyer(data){const fullName=typeof data.fullName==='string'?data.fullName.trim().replace(/\s+/g,' '):'',phone=typeof data.whatsapp==='string'?data.whatsapp.replace(/\D/g,''):'';const parts=fullName.split(' ');if(fullName.length>120||parts.length<2||!parts.every(p=>/[\p{L}]/u.test(p))||/[\p{Cc}<>]/u.test(fullName)||!(/^[1-9]\d9\d{8}$/.test(phone)))return null;return {first_name:parts[0],last_name:parts.slice(1).join(' '),phone:{area_code:phone.slice(0,2),number:phone.slice(2)}};}
@@ -79,7 +88,11 @@ module.exports=async(req,res)=>{
   if(action==='webhook'){if(req.method!=='POST'||!ready())return res.status(503).end();if(!signed(req))return res.status(401).end();if(req.body?.type&&req.body.type!=='payment')return res.status(200).end();const p=await mp('/v1/payments/'+String(req.query['data.id']));await reconcile(p);return res.status(200).end();}
   if(action==='card-config'&&req.method==='GET')return res.status(200).json({enabled:cardReady(),...(cardReady()?{publicKey:env.MP_PUBLIC_KEY}:{})});
   if(action==='plans'&&req.method==='GET')return res.status(200).json({plans:Object.values(PLANS).map(p=>({...p,annual:p.id==='start'?p.annual:null,enabled:ready()&&isEnabled(p.id)}))});
-  if(action==='guest-status'&&req.method==='GET'){if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});const plan=getPlan(req.query.plan===undefined?'start':req.query.plan);if(!plan)return res.status(400).json({error:'Plano inválido.'});const o=await guestOrder(req,plan.id);if(plan.id==='start'&&await expiredLegacyStart(o)){setPlanCookie(res,plan.id,freshToken());return res.status(200).json({available:true});}if(!o&&!validToken(cookie(req,planCookie(plan.id))))setPlanCookie(res,plan.id,freshToken());return res.status(200).json(await guestView(o));}
+  if(action==='guest-status'&&req.method==='GET'){if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});const plan=getPlan(req.query.plan===undefined?'start':req.query.plan);if(!plan)return res.status(400).json({error:'Plano inválido.'});if(plan.id==='start'&&req.query.entry==='1'){
+ const token=cookie(req,planCookie(plan.id)),legacy=cookie(req,guestCookie);
+ if(!validToken(token))setPlanCookie(res,plan.id,validToken(legacy)?legacy:freshToken());
+ return res.status(200).json({available:true});
+ }const o=await guestOrder(req,plan.id);if(plan.id==='start'&&await expiredLegacyStart(o)){setPlanCookie(res,plan.id,freshToken());return res.status(200).json({available:true});}if(!o&&!validToken(cookie(req,planCookie(plan.id))))setPlanCookie(res,plan.id,freshToken());return res.status(200).json(await guestView(o));}
   if(action==='guest-create'&&req.method==='POST'&&originOK(req)&&String(req.headers['content-type']||'').includes('application/json')){
    if(!await securityProtect(req,res,'billing_create'))return;
    if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});
@@ -89,11 +102,20 @@ module.exports=async(req,res)=>{
    const wantsCard=data.card!==undefined;if(wantsCard&&(!cardReady()||chosen.id==='start'))return res.status(400).json({error:'Pagamento integrado indisponível para este plano.'});
    const purchaseBuyer=guestBuyer(data);if(chosen.id==='start'&&!validCPF(number))return res.status(400).json({error:'Informe um CPF válido para gerar o Pix.'});if(chosen.id==='start'&&!purchaseBuyer)return res.status(400).json({error:'Informe seu nome completo e WhatsApp com DDD.'});
    const buyer=await getUser(req);if(buyer&&String(buyer.email||'').toLowerCase()===email){if(complimentaryPlan(buyer))return res.status(409).json({error:'Esta conta possui acesso cortesia ativo.'});const current=await orders(buyer.id);if(current.some(active))return res.status(409).json({error:'Já existe um plano pago ativo neste e-mail. Para evitar cobrança duplicada, aguarde o vencimento ou solicite uma mudança de plano ao suporte.'});if(chosen.id==='start'&&current.some(v=>v.kind==='intro'&&v.approved_at))return res.status(409).json({error:'O acesso inicial Start já foi utilizado nesta conta. Escolha Pro ou Business para continuar.'});}
-   let o=await guestOrder(req,chosen.id);if(o){if(o.guest_email!==email)return res.status(409).json({error:'Continue o pedido deste plano com o e-mail informado anteriormente.'});return res.status(200).json(await guestView(o));}
-   const token=cookie(req,planCookie(chosen.id));if(!validToken(token))return res.status(409).json({error:'Atualize esta página antes de iniciar o pagamento.'});
+   let o=await guestOrder(req,chosen.id);
+   let token=cookie(req,planCookie(chosen.id));
+   if(o&&chosen.id==='start'&&await retryableGuestStart(o)){
+    const previous=validToken(token)?token:cookie(req,guestCookie);
+    if(!validToken(previous))return res.status(409).json({error:'Atualize esta página antes de iniciar o pagamento.'});
+    token=createHmac('sha256',env.MP_WEBHOOK_SECRET).update('guest-start-retry:'+o.id+':'+previous).digest('hex');
+    setPlanCookie(res,chosen.id,token);
+    o=(await db('?guest_claim_hash=eq.'+hashToken(token)+'&plan=eq.start&user_id=is.null&limit=1'))[0]||null;
+   }
+   if(o){if(o.guest_email!==email)return res.status(409).json({error:'Já existe uma contratação em andamento neste navegador. Para contratar com outro e-mail, abra o link em uma janela privativa.'});return res.status(200).json(await guestView(o));}
+   if(!validToken(token))return res.status(409).json({error:'Atualize esta página antes de iniciar o pagamento.'});
    const card=wantsCard?await validateCard(data.card,1):null;if(wantsCard&&!card)return res.status(400).json({error:'Confira os dados do cartão e tente novamente.'});
    await sellerId();const hash=hashToken(token);
-   try{o=(await db('','POST',{kind:'intro',plan:chosen.id,amount_cents:chosen.monthly,terms_version:wantsCard?cardVersion:'monthly-2026-12-v1',guest_email:email,guest_claim_hash:hash}))[0];}catch(e){if(e.status===409){o=await guestOrder(req,chosen.id);if(o&&o.guest_email===email)return res.status(200).json(await guestView(o));return res.status(409).json({error:'Já existe um pedido em processamento. Verifique novamente.'});}throw e;}
+   try{o=(await db('','POST',{kind:'intro',plan:chosen.id,amount_cents:chosen.monthly,terms_version:wantsCard?cardVersion:'monthly-2026-12-v1',guest_email:email,guest_claim_hash:hash}))[0];}catch(e){if(e.status===409){o=(await db('?guest_claim_hash=eq.'+hash+'&plan=eq.'+chosen.id+'&user_id=is.null&limit=1'))[0];if(o&&o.guest_email===email)return res.status(200).json(await guestView(o));return res.status(409).json({error:'Já existe um pedido em processamento. Verifique novamente.'});}throw e;}
    if(!o||!uuid(o.id))throw Error('Pedido inválido.');
    if(card){const r=await makeCardPayment(o,card,email);return res.status(200).json({available:true,order:await view(r.o,r.p),email,approved:active(r.o)});}
    o=pixIntro(o)?await makeGuestPix(o,number,purchaseBuyer):await makeGuestPreference(o);return res.status(200).json(await guestView(o));
