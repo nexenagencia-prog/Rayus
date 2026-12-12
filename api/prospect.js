@@ -6,7 +6,11 @@ const aliases={'xis':'5611203','xis / lancheria':'5611203','lancheria':'5611203'
 const clean=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 const iceCreamNiche=n=>/^(?:(?:sorvet\w*|gelat(?:o|os|eria|erias)|ice cream(?: shop| parlor)?|milkshakes?)(?: (?:gourmet|artesanal|artesanais|premium|especial|especiais))?)$/.test(clean(n));
 const iceCreamEvidence=x=>/\b(?:sorvet\w*|gelat(?:o|os|eria|erias)|ice cream|milkshakes?)\b/.test(clean([x.name,x.legalName,x.activity,x.website].filter(Boolean).join(' ')));
-function resolveAlias(niche){const t=clean(niche).replace(/\b(?:film\s*maker|filme\s*maker|video\s*maker|video\s*grafo|film\s*making)\b/g,'filmmaker');const compact=t.replace(/ /g,'');if(/^[0-9]{7}$/.test(compact))return compact;const direct=Object.entries(aliases).find(([k])=>clean(k)===t);if(direct)return direct[1];if(/^(alfaiatarias?|alfaiates?|tailors?|tailoring|costura sob medida)$/.test(t))return '1412602';if(/^(vendedor(?:a|es|as)?|representante comercial|representantes comerciais|agente comercial|agentes comerciais)$/.test(t))return '4619200';if(/^(sdr|closers?|sales closer|sales development representative|pre vendas|promotores? de vendas|promocao de vendas)$/.test(t))return '7319002';if(iceCreamNiche(t))return '5611203';if(/\b(cirurgiao plastico|cirurgioes plasticos|cirurgia plastica|abdominoplastia)\b/.test(t))return '8630503';if(/\b(ortoped\w*|traumatolog\w*|cardiolog\w*|dermatolog\w*|neurolog\w*|ginecolog\w*|pediatr\w*|urolog\w*|psiquiatr\w*|oftalmolog\w*|endocrinolog\w*|medic\w*)\b/.test(t))return '8630503';if(/\b(lash\s*designer|extensionista\s*de\s*cilios|extensao\s*de\s*cilios|cilios|ciliar)\b/.test(t))return '9602502';
+const generalServices=n=>/^(?:(?:empresa[s]?|prestador(?:a|es|as)?|prestacao|terceirizacao|auxiliar(?:es)?) de )?(?:servicos? gera(?:l|is)|limpeza e conservacao|apoio predial|facilities|facility management)$/.test(clean(n));
+const graphicServices=n=>/^(?:(?:empresa[s]?|servicos?) (?:de )?)?(?:graficas?|graficas? rapidas?|graficas? digitais?|grafico[s]?|industria grafica|impressao grafica|impressao digital|impressao offset|impressao comercial|servicos graficos)$/.test(clean(n));
+const salesPerson=n=>/^(?:vendedor(?:a|es|as)?)(?: autonom[oa]s?)?$/.test(clean(n));
+const serviceCodes=n=>generalServices(n)?['8111700','8121400','8129000']:graphicServices(n)?['1813001','1813099','1811302','1822901']:[];
+function resolveAlias(niche){const t=clean(niche).replace(/\b(?:film\s*maker|filme\s*maker|video\s*maker|video\s*grafo|film\s*making)\b/g,'filmmaker');const compact=t.replace(/ /g,'');if(/^[0-9]{7}$/.test(compact))return compact;const direct=Object.entries(aliases).find(([k])=>clean(k)===t);if(direct)return direct[1];if(/^(alfaiatarias?|alfaiates?|tailors?|tailoring|costura sob medida)$/.test(t))return '1412602';if(/^(representante comercial|representantes comerciais|agente comercial|agentes comerciais)$/.test(t))return '4619200';if(salesPerson(t))return null;if(serviceCodes(t).length)return serviceCodes(t)[0];if(/^(sdr|closers?|sales closer|sales development representative|pre vendas|promotores? de vendas|promocao de vendas)$/.test(t))return '7319002';if(iceCreamNiche(t))return '5611203';if(/\b(cirurgiao plastico|cirurgioes plasticos|cirurgia plastica|abdominoplastia)\b/.test(t))return '8630503';if(/\b(ortoped\w*|traumatolog\w*|cardiolog\w*|dermatolog\w*|neurolog\w*|ginecolog\w*|pediatr\w*|urolog\w*|psiquiatr\w*|oftalmolog\w*|endocrinolog\w*|medic\w*)\b/.test(t))return '8630503';if(/\b(lash\s*designer|extensionista\s*de\s*cilios|extensao\s*de\s*cilios|cilios|ciliar)\b/.test(t))return '9602502';
 if(/\b(designer\s*de\s*sobrancelhas?|design\s*de\s*sobrancelhas?|sobrancelhas?|brow\s*designer|micropigmenta\w*)\b/.test(t))return '9602502';
 if(/\b(nail\s*designer|nail\s*artist|nails?|unhas?|manicure|pedicure|alongamento\s*de\s*unhas?)\b/.test(t))return '9602501';
 if(/\b(massoterap\w*|massag\w*|massoterapia|massagista|drenagem\s*linfatica)\b/.test(t))return '9602502';
@@ -74,6 +78,7 @@ const found=municipalityMatches(cities.map(x=>({nome:x['municipio-nome'],codigo_
 if(found.length!==1)return res.status(400).json({error:found.length?'Município ambíguo: informe cidade, UF.':'Município não encontrado. Informe cidade, UF.'});
 municipality=String(found[0].codigo_ibge);
 }
+if(salesPerson(niche))return res.status(200).json({results:[],total:0,cursor:null,classificationNote:'Vendedor é uma profissão, não um CNAE específico. A consulta usa perfis comerciais identificáveis, sem incluir representantes automaticamente.'});
 let cnae=resolveAlias(niche);
 if(!cnae){
 activities ||= await get('https://servicodados.ibge.gov.br/api/v2/cnae/subclasses');
@@ -173,7 +178,7 @@ module.exports=async(req,res)=>{
  if(req.method==='GET'&&req.query.status!=='1'&&!await securityProtect(req,res,'prospect',{user:securityUser.id}))return;
  if(req.method!=='GET'||req.query.status==='1')return unifiedSearch(req,res);
  const cityInput=String(req.query.city||'').trim(),cityKey=clean(cityInput);const explicitRadius=!!req.query.radius&&req.query.radius!=='municipio';const requestedState=explicitRadius&&['sao paulo','rio de janeiro'].includes(cityKey)?null:stateCode(cityInput);
- if(!eventBuyer(req.query.niche)&&!requestedState&&(!req.query.radius||req.query.radius==='municipio')){
+ if(!eventBuyer(req.query.niche)&&!serviceCodes(req.query.niche).length&&!requestedState&&(!req.query.radius||req.query.radius==='municipio')){
   const city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim();
   if(req.query.cursor||req.query.noSite==='yes'||!city||!niche||city.length>100||niche.length>100)return unifiedSearch(req,res);
   let mapRows=[],mapNote='';
@@ -228,7 +233,7 @@ module.exports=async(req,res)=>{
    const valid=(n,max)=>n===null||(Number.isInteger(n)&&n>=0&&n<=max);
    if(!Number.isInteger(pos.tile)||pos.tile<0||pos.tile>=tiles.length||!valid(pos.osm,10000)||!valid(pos.reviewed,10000)||!valid(pos.places,100000)||!valid(pos.town,nearby.length-1)||typeof pos.provider!=='string'||pos.provider.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
   }
-  const buyer=eventBuyer(niche),mapReq=buyer?{...req,query:{...req.query,niche:eventTerms}}:req;
+  const buyer=eventBuyer(niche),codes=buyer?eventCodes:serviceCodes(niche),mapReq=buyer?{...req,query:{...req.query,niche:eventTerms}}:req;
   const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState,origin):[],sourceStatus={};
   if(buyer){sourceStatus.eventDirectory={count:results.length};notes.push('Potenciais contratantes e parceiros de eventos; não significa que exista contratação aberta.');}
   // Return reviewed contacts immediately; subsequent pages continue national sources.
@@ -250,8 +255,8 @@ module.exports=async(req,res)=>{
    let status=200,body={};const capture={setHeader(){},status(n){status=n;return this},json(b){body=b;return b}};
    try{
     let codeIndex=0,providerCursor=pos.provider;
-    if(buyer&&pos.provider.startsWith('evt:')){let cur;try{cur=JSON.parse(pos.provider.slice(4))}catch{}if(!Array.isArray(cur)||!Number.isInteger(cur[0])||cur[0]<0||cur[0]>=eventCodes.length||typeof cur[1]!=='string')throw Error('Cursor inválido');[codeIndex,providerCursor]=cur;}
-    await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,niche:buyer?eventCodes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(limit)}},capture);
+    if(codes.length&&pos.provider.startsWith('evt:')){let cur;try{cur=JSON.parse(pos.provider.slice(4))}catch{}if(!Array.isArray(cur)||!Number.isInteger(cur[0])||cur[0]<0||cur[0]>=codes.length||typeof cur[1]!=='string')throw Error('Cursor inválido');[codeIndex,providerCursor]=cur;}
+    await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,niche:codes.length?codes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(limit)}},capture);
     if(status!==200){
      sourceStatus.registry={error:true,status};
      notes.push('Fonte empresarial: '+String(body.error||'consulta indisponível'));
@@ -263,8 +268,8 @@ module.exports=async(req,res)=>{
      results.push(...rows.filter(x=>!requestedState||stateCode(x.uf)===requestedState).map(x=>({...x,...(buyer?{status:'Potencial contratante — contratação não confirmada'}:broadRole?{status:'Atividade comercial relacionada — confirme a função'}:{}),...(requestedState?{}:{distanceKm:undefined,locationUnverified:true})})));
     sourceStatus.registry={count:rows.length,city:town.nome};
     if(body.classificationNote)notes.push(body.classificationNote);
-    if(body.cursor&&body.cursor!==providerCursor){pos.provider=buyer?'evt:'+JSON.stringify([codeIndex,String(body.cursor)]):String(body.cursor);}
-    else if(buyer&&codeIndex+1<eventCodes.length){pos.provider='evt:'+JSON.stringify([codeIndex+1,'']);}
+    if(body.cursor&&body.cursor!==providerCursor){pos.provider=codes.length?'evt:'+JSON.stringify([codeIndex,String(body.cursor)]):String(body.cursor);}
+    else if(codes.length&&codeIndex+1<codes.length){pos.provider='evt:'+JSON.stringify([codeIndex+1,'']);}
     else{pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';}
    }catch{sourceStatus.registry={error:true};pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';notes.push('Fonte empresarial temporariamente indisponível.');}
   };
@@ -279,7 +284,7 @@ module.exports=async(req,res)=>{
    merged.set(k,{...x,...old,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(old.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:old.email||x.email,website:publicWebsite(old.website)!=='não verificado'?old.website:x.website,sourceUrl:old.sourceUrl||x.sourceUrl});
   }
   const mobile=x=>contactNumbers([x.phone,...(x.phones||[])]).some(n=>/^55[1-9]\d9\d{8}$/.test(n));
-  const rows=[...merged.values()].sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||Number(mobile(b))-Number(mobile(a))||(a.distanceKm??999)-(b.distanceKm??999));
+  const rows=[...merged.values()].filter(x=>!salesPerson(niche)||! /\b(?:representante[s]? comerciais?|representacao comercial|sales representative|commercial agent)\b/.test(clean([x.activity,x.name,x.legalName].filter(Boolean).join(' ')))).sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||Number(mobile(b))-Number(mobile(a))||(a.distanceKm??999)-(b.distanceKm??999));
   const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
   return res.status(200).json({results:rows,cursor,total:null,scope:requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:/.test(n)).join(' ')||undefined});
