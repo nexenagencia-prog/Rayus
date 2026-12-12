@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-single-toolbar"></script><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-no-status"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -67,4 +67,9 @@
 #flow-help-dialog{background:#242426;color:#eeeeef;border:1px solid #44444a;border-radius:12px}
 #flow-help-dialog p{font-size:13px;color:#c9c9ce;line-height:1.6}
 @media(max-width:680px){#flow-root>.editor.editor.flow-single-toolbar .toolbar{padding:4px;gap:5px}#flow-root>.editor.editor.flow-single-toolbar .flow-editor-identity{flex-basis:100%}#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions{flex:1 1 100%;justify-content:flex-start;gap:4px}#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions>button,#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions>details>summary{padding:6px 8px;font-size:11px;min-height:32px}#flow-root>.editor.editor.flow-single-toolbar .flow-add-menu .flow-simple-menu-body{left:0;right:auto}}
+
+#flow-root>.editor.editor.flow-single-toolbar .flow-editor-title{display:block}
+#flow-root>.editor.editor.flow-single-toolbar>.flow-transient-notice{position:fixed;bottom:12px;right:12px;z-index:100;max-width:min(420px,85vw);padding:10px 13px;margin:0;border:1px solid #414147;background:#252529;color:#e9e9ed;border-radius:8px;font-size:12px;line-height:1.4;pointer-events:none;min-height:0}
+#flow-root>.editor.editor.flow-single-toolbar>.flow-transient-notice:empty{display:none}
+#flow-root>.editor.editor.flow-single-toolbar>.flow-transient-notice.error{border-color:#805252;color:#ffb4b4}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>

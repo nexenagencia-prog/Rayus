@@ -84,8 +84,8 @@ function template(kind){
  connect(a,[[service?'Sim':booking?'Agendar':'Conhecer serviços',b],[service?'Ainda não':booking?'Tirar dúvidas':'Pedir orçamento',c]]);connect(b,[['Continuar',d],['Voltar',a]]);connect(c,[['Continuar',d],['Voltar',a]]);connect(d,[['Quero conversar',e],['Voltar ao início',a]]);connect(e,[['Finalizar',f],['Voltar',d]]);
  return {name:service?'Venda de sites':booking?'Agendamento':'Venda de serviços',brand:'Minha empresa',color:'#3455d7',logo:'',start:a.id,nodes:[a,b,c,d,e,f]};
 }
-function message(t,error=false){if(notice){notice.textContent=t;notice.classList.toggle('error',error)}else root.append(h('p',{class:'notice'+(error?' error':'')},t))}
-function change(){dirty=true;if(notice)message('Alterações não salvas.');}
+function message(t,error=false){if(notice){const el=notice;el.textContent=t;el.classList.toggle('error',error);if(el.classList.contains('flow-transient-notice')){clearTimeout(el.flowTimer);el.flowTimer=setTimeout(()=>{el.textContent='';el.classList.remove('error')},error?10000:5000)}}else root.append(h('p',{class:'notice'+(error?' error':'')},t))}
+function change(){dirty=true;}
 function clearEditor(){draft=null;selected='';dirty=false;notice=null}
 async function home(){
  if(busy)return;if(dirty&&!confirm('Descartar as alterações ainda não salvas?'))return;clearEditor();
@@ -133,7 +133,7 @@ async function open(id){if(busy)return;busy=true;try{const f=await api('get',id)
 function publicLink(id=record.id){return location.origin+'/flow.html?id='+encodeURIComponent(id)}
 function markBusy(flag){busy=flag;toolbar?.querySelectorAll('button').forEach(b=>b.disabled=flag)}
 async function persist(action){
- if(busy)return;markBusy(true);const snapshot=JSON.stringify(draft);try{const result=await api(action,record.id,{draft:JSON.parse(snapshot),revision:record.revision});record=result;dirty=action==='unpublish'?dirty:JSON.stringify(draft)!==snapshot;renderLink();message(action==='publish'?'Automação publicada. Seu link está pronto.':action==='unpublish'?'Link desativado.':'Rascunho salvo.');}catch(e){message(e.message,true)}finally{markBusy(false)}
+ if(busy)return;markBusy(true);const snapshot=JSON.stringify(draft);try{const result=await api(action,record.id,{draft:JSON.parse(snapshot),revision:record.revision});record=result;dirty=action==='unpublish'?dirty:JSON.stringify(draft)!==snapshot;renderLink();message(action==='publish'?'Automação publicada. Seu link está pronto.':action==='unpublish'?'Link desativado.':'Automação salva.');}catch(e){message(e.message,true)}finally{markBusy(false)}
 }
 
 function saveNamed(asCopy){
@@ -167,7 +167,6 @@ function showClientLink(id=record.id){
 }
 
 function renderLink(){
- const status=toolbar.querySelector('.flow-publish-state');if(status){status.textContent=record.active?'Publicado':'Rascunho';status.classList.toggle('on',!!record.active)}
  linkRow.replaceChildren();
  if(record.active)linkRow.append(button('Compartilhar link',()=>showClientLink()),button('Copiar link',async()=>{await copy(publicLink());message('Link disponível para compartilhar.')}),h('a',{href:publicLink(),target:'_blank',rel:'noopener noreferrer'},'Abrir como cliente'),button('Despublicar',()=>{if(confirm('Desativar o atendimento público?'))persist('unpublish')},'danger'));
 }
@@ -181,14 +180,14 @@ function build(){
  root.replaceChildren();const wrap=h('div',{class:'editor flow-single-toolbar'});
  const menu=(title,...actions)=>h('details',{class:'flow-simple-menu'},h('summary',{},title),h('div',{class:'flow-simple-menu-body'},...actions));
  const palette=menu('+ Adicionar etapa');palette.classList.add('flow-add-menu');const list=palette.querySelector('.flow-simple-menu-body');for(const [type,name] of Object.entries(types)){const b=button(name,()=>{palette.open=false;add(type,true)});b.dataset.flowType=type;list.append(b)}
- notice=h('small',{class:'notice flow-inline-status',role:'status'},dirty?'Não salvo':'Salvo');linkRow=h('div',{class:'flow-link-actions'});
+ notice=h('small',{class:'notice flow-transient-notice',role:'status','aria-live':'polite'});linkRow=h('div',{class:'flow-link-actions'});
  const help=button('Como funciona',()=>{let d=$('#flow-help-dialog');if(!d){d=h('dialog',{id:'flow-help-dialog','aria-labelledby':'flow-help-title'});document.body.append(d)}d.replaceChildren(h('div',{class:'stack',style:'padding:20px;gap:12px'},h('div',{class:'row spread'},h('h2',{id:'flow-help-title'},'Como funciona'),button('Fechar',()=>d.close())),h('p',{},'Cada card é uma etapa do atendimento. Escreva a pergunta ou mensagem, escolha para qual etapa cada resposta leva e teste o caminho.'),h('p',{},'Quando estiver pronto, clique em Criar link. Copie e envie ao cliente pelo WhatsApp, ou use o link nos anúncios. A conversa começa quando ele abrir o link.')));d.showModal()});
  const more=menu('⋯',help,button('Salvar como',()=>saveNamed(true)),button('Configurações',flowSettings),button('Acessos e respostas',()=>showVisits(record.id||'demo-start')),h('div',{class:'flow-menu-divider'},'Mapa'),button('Diminuir zoom',()=>setZoom(zoom-.15)),button('Zoom 100%',()=>setZoom(1)),button('Aumentar zoom',()=>setZoom(zoom+.15)),button('Mover mapa',toggleMapPan,'secondary flow-pan-toggle'),button('Enquadrar etapas',fitMap),button('Organizar etapas',layout),linkRow);
  more.querySelector('summary').setAttribute('aria-label','Mais opções');more.classList.add('flow-more-menu');
  const controls=h('div',{class:'row flow-main-actions'},palette,button('Salvar',()=>record.id?persist('save'):saveNamed(false)),button('Testar',preview),button('Criar link',createClientLink,''),more);
- toolbar=h('div',{class:'toolbar'},h('div',{class:'row flow-editor-identity'},button('← Automações',home),h('div',{class:'flow-editor-title'},h('h1',{id:'flow-editor-name'},draft.name||'Rayus Flow'),h('div',{class:'flow-editor-meta'},h('span',{class:'status flow-publish-state'},'Rascunho'),notice))),controls);
+ toolbar=h('div',{class:'toolbar'},h('div',{class:'row flow-editor-identity'},button('← Automações',home),h('div',{class:'flow-editor-title'},h('h1',{id:'flow-editor-name'},draft.name||'Rayus Flow'))),controls);
  for(const d of [palette,more]){d.addEventListener('toggle',()=>{if(d.open){for(const other of [palette,more])if(other!==d)other.open=false}});d.addEventListener('click',e=>{if(e.target.closest('button,a'))d.open=false})}
- canvas=h('div',{class:'canvas',tabindex:'0','aria-label':'Mapa de automação'});panel=null;mapX=0;mapY=0;mapPanMode=false;wrap.append(toolbar,h('div',{class:'workspace'},canvas));root.append(wrap);renderLink();draw();bindMapGestures();
+ canvas=h('div',{class:'canvas',tabindex:'0','aria-label':'Mapa de automação'});panel=null;mapX=0;mapY=0;mapPanMode=false;wrap.append(toolbar,h('div',{class:'workspace'},canvas),notice);root.append(wrap);renderLink();draw();bindMapGestures();
 }
 let pinching=false,mapGestureEpoch=0,mapX=0,mapY=0,mapPanMode=false;
 function applyMapTransform(){if(stage)stage.style.transform='translate('+mapX+'px,'+mapY+'px) scale('+zoom+')';}
