@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-clean-guide"></script><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-single-toolbar"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -45,4 +45,26 @@
 #flow-share-dialog .flow-share-more summary{cursor:pointer;font-size:13px}
 #flow-share-dialog .flow-share-more[open]>*+*{margin-top:8px}
 @media(max-width:600px){#flow-root>.editor.editor .toolbar button{min-height:32px}#flow-root>.editor.editor .flow-clean-controls{gap:5px}#flow-root .flow-inline-guide{flex-basis:100%}#flow-root .flow-add-menu .flow-simple-menu-body{right:auto;left:0}#flow-root .flow-simple-menu-body{max-height:35dvh}}
+
+/* Single compact toolbar: all secondary options expand on demand. */
+#flow-root>.editor.editor.flow-single-toolbar{grid-template-rows:auto minmax(0,1fr);height:100dvh;min-height:0;gap:4px;padding:5px}
+#flow-root>.editor.editor.flow-single-toolbar .toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;min-height:44px}
+#flow-root>.editor.editor.flow-single-toolbar .flow-editor-identity{flex:1 1 auto;min-width:0;flex-wrap:nowrap;gap:8px}
+#flow-root>.editor.editor.flow-single-toolbar .flow-editor-title{min-width:0;display:grid;gap:2px}
+#flow-root>.editor.editor.flow-single-toolbar .flow-editor-title h1{max-width:250px;font-size:14px;line-height:1.15}
+#flow-root>.editor.editor.flow-single-toolbar .flow-editor-meta{display:flex;gap:6px;align-items:center;min-width:0;flex-wrap:wrap}
+#flow-root>.editor.editor.flow-single-toolbar .flow-publish-state{padding:1px 5px;font-size:10px;white-space:nowrap}
+#flow-root>.editor.editor.flow-single-toolbar .flow-inline-status{padding:0;margin:0;min-height:0;font-size:10px;line-height:1.25;max-width:240px;overflow-wrap:anywhere}
+#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions{gap:5px;flex:0 1 auto;justify-content:flex-end}
+#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions>button,#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions>details>summary{padding:7px 9px;min-height:34px;font-size:12px}
+#flow-root>.editor.editor.flow-single-toolbar .flow-more-menu>summary:after{display:none}
+#flow-root>.editor.editor.flow-single-toolbar .flow-more-menu>summary{font-size:18px;line-height:1}
+#flow-root>.editor.editor.flow-single-toolbar .flow-menu-divider{padding:6px 8px 0;font-size:10px;color:#a5a5ac;border-top:1px solid #3a3a3e}
+#flow-root>.editor.editor.flow-single-toolbar .flow-link-actions{display:grid;gap:5px}
+#flow-root>.editor.editor.flow-single-toolbar .flow-link-actions:empty{display:none}
+#flow-root>.editor.editor.flow-single-toolbar .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;overflow:hidden}
+#flow-root>.editor.editor.flow-single-toolbar .canvas{height:100%;min-height:0;max-height:none}
+#flow-help-dialog{background:#242426;color:#eeeeef;border:1px solid #44444a;border-radius:12px}
+#flow-help-dialog p{font-size:13px;color:#c9c9ce;line-height:1.6}
+@media(max-width:680px){#flow-root>.editor.editor.flow-single-toolbar .toolbar{padding:4px;gap:5px}#flow-root>.editor.editor.flow-single-toolbar .flow-editor-identity{flex-basis:100%}#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions{flex:1 1 100%;justify-content:flex-start;gap:4px}#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions>button,#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions>details>summary{padding:6px 8px;font-size:11px;min-height:32px}#flow-root>.editor.editor.flow-single-toolbar .flow-add-menu .flow-simple-menu-body{left:0;right:auto}}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>
