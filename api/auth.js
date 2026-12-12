@@ -31,16 +31,31 @@ module.exports=async(req,res)=>{
   if(req.method==='GET'&&action==='session'){const u=await getUser(req);return res.status(200).json({user:u?info(u):null,signup});}
   if(req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
-  const securityAction=['login','signup','recover','confirm'].includes(action)?action:['account-password','account-email','password','reset'].includes(action)?'account':null;
+  const securityAction=['login','signup','recover','confirm'].includes(action)?action:action==='resend'?'recover':action==='complete-link'?'confirm':['account-password','account-email','password','reset'].includes(action)?'account':null;
   if(securityAction&&!await securityProtect(req,res,securityAction,{email:b.email}))return;
   if(action==='login'){
    if(!validEmail(b.email)||typeof b.password!=='string'||!b.password||b.password.length>128)return res.status(400).json({error:'Informe e-mail e senha válidos.'});
    const r=await request('token?grant_type=password','POST',{email:b.email.trim().toLowerCase(),password:b.password});
-   if(!r.ok||!r.data.user?.email_confirmed_at)return res.status(r.status===429?429:401).json({error:r.status===429?'Muitas tentativas. Aguarde alguns instantes.':'E-mail ou senha inválidos, ou conta não confirmada.'});
+   if(!r.ok||!r.data.user?.email_confirmed_at)return res.status(r.status===429?429:401).json({error:r.status===429?'Muitas tentativas. Aguarde alguns instantes.':r.data?.code==='email_not_confirmed' || r.data?.error_code==='email_not_confirmed'?'Confirme seu e-mail antes de entrar. Use Reenviar confirmação se não recebeu o link.':'E-mail ou senha inválidos, ou conta não confirmada. Se acabou de contratar, confirme o e-mail ou solicite a recuperação.'});
    setSession(res,r.data);return res.status(200).json({user:info(r.data.user)});
   }
   if(action==='refresh'){const refresh=cookie(req,refreshName);if(!refresh)return res.status(401).json({error:'Entre novamente.'});const r=await request('token?grant_type=refresh_token','POST',{refresh_token:refresh});if(!r.ok||!r.data.user?.email_confirmed_at){clearSession(res);return res.status(401).json({error:'Sessão encerrada. Entre novamente.'});}setSession(res,r.data);return res.status(200).json({user:info(r.data.user)});}
   if(action==='logout'){const token=cookie(req,cookieName);if(token)await request('logout?scope=local','POST',{},token).catch(()=>{});clearSession(res);return res.status(200).json({ok:true});}
+  if(action==='resend'){
+   if(!validEmail(b.email))return res.status(400).json({error:'Informe um e-mail válido.'});
+   const r=await request('resend?redirect_to='+encodeURIComponent('https://rayus.space/'),'POST',{type:'signup',email:b.email.trim().toLowerCase()});
+   if(r.status===429)return res.status(429).json({error:'Aguarde antes de solicitar outro e-mail.'});
+   if(r.status>=500)return res.status(503).json({error:'O serviço de e-mail está temporariamente indisponível.'});
+   return res.status(200).json({ok:true,message:'Se houver uma conta pendente, você receberá um link de confirmação. Confira também Spam e Lixo eletrônico.'});
+  }
+  if(action==='complete-link'){
+   if(typeof b.access_token!=='string'||b.access_token.length>8192||!/^[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+\.[-_a-zA-Z0-9]+$/.test(b.access_token)||typeof b.refresh_token!=='string'||b.refresh_token.length<8||b.refresh_token.length>1024)return res.status(400).json({error:'Link inválido ou expirado.'});
+   const u=await request('user','GET',null,b.access_token);
+   if(!u.ok||!u.data.id||!u.data.email_confirmed_at)return res.status(401).json({error:'Link inválido ou expirado. Solicite outro.'});
+   const fresh=await request('token?grant_type=refresh_token','POST',{refresh_token:b.refresh_token});
+   if(!fresh.ok||fresh.data.user?.id!==u.data.id||!fresh.data.user?.email_confirmed_at)return res.status(401).json({error:'Link inválido ou expirado. Solicite outro.'});
+   setSession(res,fresh.data);return res.status(200).json({user:info(fresh.data.user)});
+  }
   if(action==='signup'||action==='recover'||action==='confirm'){
    // New accounts are authorized only by an approved checkout and the database trigger.
    if(action==='confirm'){
@@ -61,6 +76,8 @@ module.exports=async(req,res)=>{
    if(typeof b.password!=='string'||b.password.length<10||b.password.length>128)return res.status(400).json({error:'Escolha uma senha de 10 a 128 caracteres.'});
    const u=await request('user','GET',null,b.access_token);if(!u.ok||!u.data.id||!u.data.email_confirmed_at)return res.status(401).json({error:'Link inválido ou expirado. Solicite outro link.'});
    const r=await request('user','PUT',{password:b.password},b.access_token);if(!r.ok)return res.status(400).json({error:'Não foi possível atualizar a senha. Escolha uma senha diferente ou solicite outro link.'});
+   const fresh=await request('token?grant_type=password','POST',{email:u.data.email,password:b.password}).catch(()=>null);
+   if(fresh?.ok&&fresh.data.user?.id===u.data.id&&fresh.data.user?.email_confirmed_at){setSession(res,fresh.data);return res.status(200).json({ok:true,user:info(fresh.data.user)});}
    clearSession(res);return res.status(200).json({ok:true,email:u.data.email});
   }
   if(['profile-read','profile-save','account-password','account-email'].includes(action)){
