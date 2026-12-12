@@ -3,10 +3,10 @@ const {protect:securityProtect}=require('../lib/rayus-security');
 const {cookie,cookieName,refreshName,request,getUser,setSession,clearSession,originOK}=require('../lib/rayus-auth');
 const {createHash}=require('node:crypto');
 async function approvedCheckout(req,email,plan){
- if(!['start','pro','business','start-annual'].includes(plan))return null;
+ if(!['start','pro','business','start-annual','z01'].includes(plan))return null;
  const annual=plan==='start-annual',dbPlan=annual?'start':plan;
  const key=process.env.RAYUS_DB_SERVICE_ROLE_KEY;if(!key)return null;
- for(const token of (annual?[cookie(req,'__Host-rayus-purchase-start-annual')]:[cookie(req,'__Host-rayus-purchase-'+plan),cookie(req,'__Host-rayus-purchase')])){
+ for(const token of (annual?[cookie(req,'__Host-rayus-purchase-start-annual')]:plan==='z01'?[cookie(req,'__Host-rayus-purchase-z01')]:[cookie(req,'__Host-rayus-purchase-'+plan),cookie(req,'__Host-rayus-purchase')])){
  if(!/^[a-f0-9]{64}$/.test(token))continue;
  const hash=createHash('sha256').update(token).digest('hex');
  const q=new URLSearchParams({guest_claim_hash:'eq.'+hash,plan:'eq.'+dbPlan,kind:'eq.'+(annual?'annual':'intro'),guest_email:'eq.'+email.toLowerCase(),user_id:'is.null',state:'eq.approved',active_until:'gt.'+new Date().toISOString(),select:'id,payment_id',limit:'1'});

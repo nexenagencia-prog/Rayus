@@ -67,7 +67,7 @@ module.exports=async(req,res)=>{
  return ok===true?res.json({ok:true}):res.status(429).json({error:'Atendimento indisponível ou limite temporário atingido.'});
  }
  const u=await requireUser(req,res);if(!u)return;
- if(u.id!==process.env.RAYUS_OWNER_ID){const grant=complimentaryPlan(u);let plan=grant;if(!grant){const rows=await db('rayus_billing_orders?'+query({user_id:'eq.'+u.id,state:'eq.approved',active_until:'gt.'+new Date().toISOString(),select:'plan',order:'active_until.desc',limit:'1'}));plan=rows?.[0]?.plan;}if(!['start','pro','business'].includes(plan))return res.status(403).json({error:'Entre em uma conta com assinatura ativa para usar Automações.'});}
+ if(u.id!==process.env.RAYUS_OWNER_ID){const grant=complimentaryPlan(u);let plan=grant;if(!grant){const rows=await db('rayus_billing_orders?'+query({user_id:'eq.'+u.id,state:'eq.approved',active_until:'gt.'+new Date().toISOString(),select:'plan',order:'active_until.desc',limit:'1'}));plan=rows?.[0]?.plan;}if(!['start','pro','business','z01'].includes(plan))return res.status(403).json({error:'Entre em uma conta com assinatura ativa para usar Automações.'});}
 
  if(action==='visits'&&req.method==='GET'){
   if(id&&id!=='demo-start'&&!uuid.test(id))return res.status(400).json({error:'Automação inválida.'});
