@@ -85,8 +85,63 @@ function template(kind){
  return {name:service?'Venda de sites':booking?'Agendamento':'Venda de serviços',brand:'Minha empresa',color:'#3455d7',logo:'',start:a.id,nodes:[a,b,c,d,e,f]};
 }
 function message(t,error=false){if(notice){const el=notice;el.textContent=t;el.classList.toggle('error',error);if(el.classList.contains('flow-transient-notice')){clearTimeout(el.flowTimer);el.flowTimer=setTimeout(()=>{el.textContent='';el.classList.remove('error')},error?10000:5000)}}else root.append(h('p',{class:'notice'+(error?' error':'')},t))}
-function change(){dirty=true;}
-function clearEditor(){draft=null;selected='';dirty=false;notice=null}
+
+let assistTimer=0,assistLast=0,assistSeen=new Set();
+function flowWide(on){if(window.parent!==window)window.parent.postMessage({type:'rayus:flow-wide',active:!!on},location.origin)}
+function flowMain(){if(dirty&&!confirm('Sair sem salvar as alterações?'))return;if(window.parent!==window)window.parent.postMessage({type:'rayus:flow-main'},location.origin);else location.href='/#search'}
+const flowNorm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function assistIssue(n){
+ if(!n||!draft)return null;
+ const generic=v=>!String(v||'').trim()||/^(nova opcao|nova pergunta|pergunta|continuar|resposta|mensagem)$/.test(flowNorm(v));
+ if(n.type==='question'&&(!n.text.trim()||generic(n.title)))return {key:'question',msg:'Sua pergunta pode ficar mais clara.'};
+ if(n.type==='question'&&(!n.buttons.length||n.buttons.some(b=>generic(b.label))))return {key:'answers',msg:'Quer oferecer respostas mais úteis ao cliente?'};
+ if(n.type!=='end'&&n.buttons.some(b=>!draft.nodes.some(x=>x.id===b.target)))return {key:'connection',msg:'Há uma resposta sem próxima etapa.'};
+ if(n.type==='message'&&!n.text.trim())return {key:'message',msg:'Esta mensagem ainda está vazia.'};
+ if(n.type==='image'&&!url(n.url,true))return {key:'image',msg:'Este card ainda não tem fotografia.'};
+ return null;
+}
+function scheduleAssist(){
+ clearTimeout(assistTimer);if(!draft||!editor)return;
+ assistTimer=setTimeout(()=>{if(!draft||busy||document.querySelector('dialog[open]')||Date.now()-assistLast<30000)return;const n=draft.nodes.find(x=>x.id===selected),issue=assistIssue(n);if(!issue||assistSeen.has(n.id+':'+issue.key))return;assistSeen.add(n.id+':'+issue.key);assistLast=Date.now();showAssist(n,issue)},2200);
+}
+function showAssist(n,issue){
+ const wrap=root.querySelector('.flow-single-toolbar');if(!wrap)return;
+ wrap.querySelector('.flow-assist-prompt')?.remove();
+ const prompt=h('aside',{class:'flow-assist-prompt',role:'status'},h('div',{class:'flow-assist-top'},h('span',{class:'flow-assist-dot'},'✦'),h('strong',{},'Assistente Rayus')),h('p',{},issue.msg+' Quer ajuda nesta etapa?'),h('div',{class:'row'},button('Sim',()=>{prompt.remove();assistDialog(n.id)},''),button('Não',()=>prompt.remove())));
+ wrap.append(prompt);setTimeout(()=>prompt.remove(),20000);
+}
+function assistIdeas(n){
+ const prev=draft.nodes.filter(v=>v.buttons.some(b=>b.target===n.id)),context=flowNorm([draft.name,draft.brand,n.title,n.text,...prev.flatMap(v=>[v.title,v.text,...v.buttons.filter(b=>b.target===n.id).map(b=>b.label)])].join(' '));
+ const topics=[[/\b(site|landing|pagina|web design)\b/,'site'],[/\b(foto|fotografia|fotografo|ensaio)\b/,'photo'],[/\b(marketing|trafego|leads|social media)\b/,'marketing'],[/\b(estetica|clinica|tratamento)\b/,'health'],[/\b(palestra|evento corporativo)\b/,'speaker']];
+ const topic=topics.find(([re])=>re.test(context))?.[1];
+ let ideas=questionIdeas.filter(q=>q[0]===topic||q[0].startsWith((topic||'none')+'-'));
+ const intent=flowNorm(n.title+' '+n.text+' '+prev.flatMap(v=>v.buttons.filter(b=>b.target===n.id).map(b=>b.label)).join(' '));
+ if(/orcamento|proposta|investimento|preco|valor/.test(intent))ideas.unshift(['budget','Orçamento','O que você precisa incluir na sua proposta?','Escolha a opção que melhor descreve sua necessidade.',['Quero uma proposta personalizada','Quero conhecer as opções','Prefiro falar com alguém']]);
+ if(/agendar|agenda|horario/.test(intent))ideas.unshift(['schedule','Agendamento','Qual período funciona melhor para você?','Selecione sua preferência para continuarmos.',['Manhã','Tarde','Prefiro combinar um horário']]);
+ if(/prazo|urgencia|quando/.test(intent))ideas.unshift(['timing','Prazo','Quando pretende começar?','Assim conseguimos orientar o próximo passo.',['O quanto antes','Nas próximas semanas','Estou pesquisando']]);
+ return [...ideas,...questionIdeas.filter(q=>['service-goal','decision'].includes(q[0]))].filter((q,i,all)=>all.findIndex(v=>v[0]===q[0])===i).slice(0,5);
+}
+function assistDialog(id=selected){
+ const n=draft?.nodes.find(x=>x.id===id);if(!n)return;
+ let d=$('#flow-assist-dialog');if(!d){d=h('dialog',{id:'flow-assist-dialog','aria-labelledby':'flow-assist-title'});document.body.append(d)}
+ const issue=assistIssue(n),content=h('div',{class:'stack flow-assist-content'},h('div',{class:'row spread'},h('h2',{id:'flow-assist-title'},'Assistente Rayus'),button('Fechar',()=>d.close())),h('p',{},'Sugestões para '+(n.title||types[n.type])+'. Você escolhe o que aplicar.'));
+ const apply=(fn)=>{if(!draft?.nodes.includes(n))return;fn();d.close();change();choose(n.id);message('Sugestão aplicada. Revise antes de publicar.')};
+ if(n.type==='question'){
+ const suggestions=assistIdeas(n);
+ for(const q of suggestions){const actions=h('div',{class:'row'},button('Usar pergunta',()=>apply(()=>{n.title=q[2];n.text=q[3]})),button('Sugerir respostas',()=>apply(()=>{const existing=new Set(n.buttons.map(b=>flowNorm(b.label)));const generic=n.buttons.filter(b=>!b.target&&/^(|continuar|nova opcao|resposta)$/.test(flowNorm(b.label)));for(const v of q[4]){if(existing.has(flowNorm(v)))continue;const slot=generic.shift();if(slot){slot.label=v;existing.add(flowNorm(v))}else if(n.buttons.length<12){n.buttons.push({label:v,target:''});existing.add(flowNorm(v))}}})));content.append(h('section',{class:'flow-suggestion'},h('strong',{},q[2]),h('p',{},q[3]),h('small',{},q[4].join(' · ')),actions))}
+ }
+ if(n.type==='message'&&!n.text.trim())content.append(h('section',{class:'flow-suggestion'},h('strong',{},'Mensagem de apresentação'),h('p',{},'Conte como sua solução funciona, quais benefícios oferece e o que o cliente deve fazer a seguir.'),button('Inserir estrutura',()=>apply(()=>{n.text='Conheça nossa solução. Vamos entender sua necessidade e apresentar as opções disponíveis. Escolha como deseja continuar.'}))));
+ if(n.type!=='end')for(const b of n.buttons.filter(b=>!draft.nodes.some(x=>x.id===b.target))){
+ const choices=[['','Selecione a próxima etapa'],...draft.nodes.filter(x=>x.id!==n.id).map(x=>[x.id,x.title||types[x.type]])];const pick=select('',choices,()=>{});
+ content.append(h('section',{class:'flow-suggestion'},h('strong',{},'Conectar: '+(b.label||'Resposta')),h('small',{},'Defina o que o cliente verá depois de escolher esta opção.'),pick,button('Conectar etapa existente',()=>{if(pick.value)apply(()=>b.target=pick.value);else pick.focus()}),button('Criar próxima etapa',()=>{if(draft.nodes.length>=300){message('Limite de etapas atingido.',true);return}const v=node('question','Qual o próximo passo?','Como podemos ajudar você a continuar?',Math.min(40000,n.x+400),n.y);while(draft.nodes.some(x=>Math.abs(x.x-v.x)<320&&Math.abs(x.y-v.y)<420)&&v.y<39000)v.y+=440;v.buttons=[{label:'Receber mais informações',target:''},{label:'Falar com a equipe',target:''}];draft.nodes.push(v);b.target=v.id;d.close();change();choose(v.id);focusMapNode(v,40,40)})));
+ }
+ if(n.type==='image'&&!url(n.url,true))content.append(h('section',{class:'flow-suggestion'},h('strong',{},'Adicionar uma fotografia'),h('small',{},'Use uma foto do produto, serviço ou portfólio.'),button('Voltar ao card',()=>{d.close();choose(n.id);focusMapNode(n,40,40)})));
+ if(content.children.length===2)content.append(h('p',{},issue?.msg||'Nenhum ajuste estrutural identificado nesta etapa. Você pode revisar o texto e testar a conversa.'));
+ d.replaceChildren(content);d.showModal();
+}
+
+function change(){dirty=true;scheduleAssist();}
+function clearEditor(){clearTimeout(assistTimer);assistSeen.clear();flowWide(false);draft=null;selected='';dirty=false;notice=null}
 async function home(){
  if(busy)return;if(dirty&&!confirm('Descartar as alterações ainda não salvas?'))return;clearEditor();
  const page=h('div',{class:'page'},h('div',{class:'hero'},h('div',{},h('div',{class:'eyebrow'},'RAYUS FLOW'),h('h1',{},'Automações'),h('p',{},'Crie um agente automático para atender seus clientes. Você define as perguntas, as respostas e o caminho da conversa. Depois, envie o link pelo WhatsApp ou divulgue nos seus anúncios.')),button('+ Nova automação',()=>create('blank'),'')));
@@ -177,17 +232,17 @@ function build(){
  if(!$('#flow-magnetic-style'))document.head.append(h('style',{id:'flow-magnetic-style'},"\n#flow-root > .editor .node.flow-snap-target{outline:2px solid #82e5ae;outline-offset:5px;box-shadow:0 0 0 7px #82e5ae15}\n#flow-root > .editor .node.flow-dragging{z-index:30;cursor:grabbing}\n#flow-root > .editor .node.flow-snap-target[data-snap-side=left]{border-left:3px solid #82e5ae}\n#flow-root > .editor .node.flow-snap-target[data-snap-side=right]{border-right:3px solid #82e5ae}\n#flow-root > .editor .node.flow-snap-target[data-snap-side=top]{border-top:3px solid #82e5ae}\n#flow-root > .editor .node.flow-snap-target[data-snap-side=bottom]{border-bottom:3px solid #82e5ae}\n#flow-root > .editor .flow-snap-label{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:50;pointer-events:none;max-width:90%;width:max-content;padding:6px 10px;border-radius:7px;background:#203a2b;border:1px solid #73c694;color:#e1f7e8;font-size:12px;box-shadow:0 5px 18px #0005}\n#flow-root > .editor .flow-snap-label[hidden]{display:none!important}\n#flow-root > .editor .flow-choice-row{grid-template-columns:minmax(0,1fr) 22px 22px 22px 22px;gap:3px}\n#flow-root > .editor .flow-choice-row button{width:22px}\n"));
  if(!$('#flow-connect-style'))document.head.append(h('style',{id:'flow-connect-style'},"\n#flow-connect-dialog{width:min(410px,92vw);max-height:85dvh;overflow:auto;padding:17px;background:#1b201e;color:#edf1ee;border:1px solid #46544b;border-radius:12px}\n#flow-connect-dialog::backdrop{background:#0009}\n#flow-connect-dialog h2{font-size:17px;margin:0 0 8px}\n#flow-connect-dialog p{font-size:12px;color:#c3cec7;line-height:1.5;margin:6px 0}\n#flow-connect-dialog .connection-options{display:grid;gap:7px;margin-top:14px}\n#flow-connect-dialog .connection-options button{white-space:normal;text-align:left;padding:9px 12px;min-height:38px;font-size:12px}\n#flow-connect-dialog .connection-options .replace-link{border:1px solid #779e87;background:#2b4536;color:#e0f4e7}\n#flow-connect-dialog .connection-options small{display:block;font-size:10px;color:#b9c7be;margin-top:3px;font-weight:400}\n"));
  if(!$('#flow-share-style'))document.head.append(h('style',{id:'flow-share-style'},"#flow-share-dialog{width:min(440px,92vw);padding:20px;background:#1a1e1c;color:#eff4f0;border:1px solid #45554b;border-radius:12px}#flow-share-dialog::backdrop{background:#0009}#flow-share-dialog input{width:100%;margin:10px 0}#flow-share-dialog .cta{text-align:center;display:block;padding:10px;border:1px solid #53685b;border-radius:7px;color:#e5efe9;text-decoration:none}#flow-share-dialog p{font-size:13px;line-height:1.5}"));
- root.replaceChildren();const wrap=h('div',{class:'editor flow-single-toolbar'});
+ root.replaceChildren();const wrap=h('div',{class:'editor flow-single-toolbar flow-premium'});flowWide(true);assistSeen.clear();assistLast=0;
  const menu=(title,...actions)=>h('details',{class:'flow-simple-menu'},h('summary',{},title),h('div',{class:'flow-simple-menu-body'},...actions));
  const palette=menu('+ Adicionar etapa');palette.classList.add('flow-add-menu');const list=palette.querySelector('.flow-simple-menu-body');for(const [type,name] of Object.entries(types)){const b=button(name,()=>{palette.open=false;add(type,true)});b.dataset.flowType=type;list.append(b)}
  notice=h('small',{class:'notice flow-transient-notice',role:'status','aria-live':'polite'});linkRow=h('div',{class:'flow-link-actions'});
  const help=button('Como funciona',()=>{let d=$('#flow-help-dialog');if(!d){d=h('dialog',{id:'flow-help-dialog','aria-labelledby':'flow-help-title'});document.body.append(d)}d.replaceChildren(h('div',{class:'stack',style:'padding:20px;gap:12px'},h('div',{class:'row spread'},h('h2',{id:'flow-help-title'},'Como funciona'),button('Fechar',()=>d.close())),h('p',{},'Cada card é uma etapa do atendimento. Escreva a pergunta ou mensagem, escolha para qual etapa cada resposta leva e teste o caminho.'),h('p',{},'Quando estiver pronto, clique em Criar link. Copie e envie ao cliente pelo WhatsApp, ou use o link nos anúncios. A conversa começa quando ele abrir o link.')));d.showModal()});
- const more=menu('⋯',help,button('Salvar como',()=>saveNamed(true)),button('Configurações',flowSettings),button('Acessos e respostas',()=>showVisits(record.id||'demo-start')),h('div',{class:'flow-menu-divider'},'Mapa'),button('Diminuir zoom',()=>setZoom(zoom-.15)),button('Zoom 100%',()=>setZoom(1)),button('Aumentar zoom',()=>setZoom(zoom+.15)),button('Mover mapa',toggleMapPan,'secondary flow-pan-toggle'),button('Enquadrar etapas',fitMap),button('Organizar etapas',layout),linkRow);
+ const more=menu('⋯',help,button('Menu principal',flowMain),button('Ajuda nesta etapa',()=>assistDialog()),button('Salvar como',()=>saveNamed(true)),button('Configurações',flowSettings),button('Acessos e respostas',()=>showVisits(record.id||'demo-start')),h('div',{class:'flow-menu-divider'},'Mapa'),button('Diminuir zoom',()=>setZoom(zoom-.15)),button('Zoom 100%',()=>setZoom(1)),button('Aumentar zoom',()=>setZoom(zoom+.15)),button('Mover mapa',toggleMapPan,'secondary flow-pan-toggle'),button('Enquadrar etapas',fitMap),button('Organizar etapas',layout),linkRow);
  more.querySelector('summary').setAttribute('aria-label','Mais opções');more.classList.add('flow-more-menu');
  const controls=h('div',{class:'row flow-main-actions'},palette,button('Salvar',()=>record.id?persist('save'):saveNamed(false)),button('Testar',preview),button('Criar link',createClientLink,''),more);
- toolbar=h('div',{class:'toolbar'},h('div',{class:'row flow-editor-identity'},button('← Automações',home),h('div',{class:'flow-editor-title'},h('h1',{id:'flow-editor-name'},draft.name||'Rayus Flow'))),controls);
+ toolbar=h('div',{class:'toolbar'},h('div',{class:'row flow-editor-identity'},button('← Voltar',home),h('div',{class:'flow-editor-title'},h('h1',{id:'flow-editor-name'},draft.name||'Rayus Flow'))),controls);
  for(const d of [palette,more]){d.addEventListener('toggle',()=>{if(d.open){for(const other of [palette,more])if(other!==d)other.open=false}});d.addEventListener('click',e=>{if(e.target.closest('button,a'))d.open=false})}
- canvas=h('div',{class:'canvas',tabindex:'0','aria-label':'Mapa de automação'});panel=null;mapX=0;mapY=0;mapPanMode=false;wrap.append(toolbar,h('div',{class:'workspace'},canvas),notice);root.append(wrap);renderLink();draw();bindMapGestures();
+ canvas=h('div',{class:'canvas',tabindex:'0','aria-label':'Mapa de automação'});panel=null;mapX=0;mapY=0;mapPanMode=false;wrap.append(toolbar,h('div',{class:'workspace'},canvas),notice);root.append(wrap);renderLink();draw();bindMapGestures();scheduleAssist();
 }
 let pinching=false,mapGestureEpoch=0,mapX=0,mapY=0,mapPanMode=false;
 function applyMapTransform(){if(stage)stage.style.transform='translate('+mapX+'px,'+mapY+'px) scale('+zoom+')';}
@@ -219,11 +274,11 @@ function draw(){
  edges=document.createElementNS('http://www.w3.org/2000/svg','svg');edges.setAttribute('class','edges');edges.setAttribute('width',w);edges.setAttribute('height',ht);stage.append(edges);
  for(const n of draft.nodes){
  const menu=h('details',{class:'flow-node-menu'},h('summary',{'aria-label':'Opções do cartão'},'⋯'),h('div',{class:'flow-menu-items'},
- button('Definir início',()=>{draft.start=n.id;change();choose(n.id)}),
+ button('Sugestões para este card',()=>assistDialog(n.id)),button('Definir início',()=>{draft.start=n.id;change();choose(n.id)}),
  button('Duplicar',()=>{if(draft.nodes.length>=300)return;const v={...JSON.parse(JSON.stringify(n)),id:uid(),x:n.x+340,y:n.y+80};draft.nodes.push(v);change();choose(v.id)}),
  button('Excluir cartão',()=>{if(draft.nodes.length===1||!confirm('Excluir este cartão e suas conexões?'))return;draft.nodes=draft.nodes.filter(v=>v.id!==n.id);for(const v of draft.nodes)for(const b of v.buttons)if(b.target===n.id)b.target='';if(draft.start===n.id)draft.start=draft.nodes[0].id;change();choose(draft.start)},'danger')));
- const head=h('div',{class:'node-head'},h('span',{},types[n.type]),h('span',{},n.id===draft.start?'INÍCIO':'⋮⋮'),menu);
- const activate=()=>{if(selected===n.id)return;selected=n.id;stage.querySelectorAll('.node').forEach(el=>el.classList.toggle('selected',el.dataset.node===n.id));inspect()};
+ const head=h('div',{class:'node-head'},h('span',{class:'premium-node-title'},h('i',{class:'premium-type-icon','aria-hidden':'true'},icons[n.type]||'✦'),types[n.type]),h('span',{class:'premium-start'},n.id===draft.start?'INÍCIO':''),menu);
+ const activate=()=>{if(selected===n.id)return;selected=n.id;stage.querySelectorAll('.node').forEach(el=>el.classList.toggle('selected',el.dataset.node===n.id));inspect();drawEdges();scheduleAssist()};
  const title=input(n.title,v=>{n.title=v;change()},{maxlength:120,placeholder:'Título da etapa','aria-label':'Título da etapa'});
  const copy=textarea(n.text,v=>{n.text=v;change()});copy.placeholder='Escreva a mensagem ou pergunta…';copy.setAttribute('aria-label','Mensagem da etapa');
  const choices=h('div',{class:'node-choices'});
@@ -235,13 +290,15 @@ function draw(){
  const next=button('+',()=>{const dest=draft.nodes.find(v=>v.id===opt.target);if(dest){choose(dest.id);focusMapNode(dest,40,40);return}if(draft.nodes.length>=300)return;const v=node('question','Nova pergunta','',Math.min(40000,n.x+360),n.y);while(draft.nodes.some(a=>Math.abs(a.x-v.x)<300&&Math.abs(a.y-v.y)<Math.max(350,300+a.buttons.length*40))&&v.y<39000)v.y+=360;opt.target=v.id;draft.nodes.push(v);change();choose(v.id);focusMapNode(v,40,40)},'flow-next');next.title=opt.target?'Ir ao cartão conectado':'Criar pergunta conectada';next.setAttribute('aria-label',next.title);
  const destOptions=[['','Sem conexão'],...draft.nodes.filter(v=>v.id!==n.id).map(v=>[v.id,v.title||types[v.type]])];if(opt.target===n.id)destOptions.push([n.id,n.title||types[n.type]]);
   const dest=select(opt.target,destOptions,v=>{opt.target=v;change();draw();inspect()});dest.setAttribute('aria-label','Próxima etapa desta resposta');
-  const row=h('div',{class:'flow-choice-row clean-choice-row'},field,port);next.textContent=opt.target?'Ver etapa conectada':'Criar próxima pergunta';remove.textContent='Excluir resposta';const advanced=h('details',{class:'flow-answer-options'},h('summary',{},'Opções'),h('div',{class:'row'},next,n.type==='input'?null:remove));advanced.addEventListener('toggle',()=>drawEdges());choices.append(h('div',{class:'ux-choice'},row,label('Quando escolher esta resposta, ir para:',dest),advanced));wire(port,n,opt);
+  const row=h('div',{class:'flow-choice-row clean-choice-row'},field,port);next.textContent=opt.target?'Ver etapa conectada':'Criar próxima pergunta';remove.textContent='Excluir resposta';const advanced=h('details',{class:'flow-answer-options'},h('summary',{},'Opções'),h('div',{class:'row'},next,n.type==='input'?null:remove));advanced.addEventListener('toggle',()=>drawEdges());choices.append(h('div',{class:'ux-choice'},row,label('Leva para',dest),advanced));wire(port,n,opt);
  }
  const extra=n.type==='end'||n.type==='input'?null:button('+ Resposta',()=>{if(n.buttons.length>=12)return;n.buttons.push({label:'Nova opção',target:''});change();choose(n.id)},'flow-add-choice');
  const media=['image','video','payment','link'].includes(n.type)?h('div',{},label(n.type==='image'?'Link da fotografia':n.type==='video'?'Link do vídeo':n.type==='payment'?'Link HTTPS do seu checkout':'Link HTTPS',input(n.url.startsWith('data:')?'':n.url,v=>{n.url=v;change()},{type:'url',placeholder:'https://...'})),n.type==='image'?imageUpload(v=>n.url=v):null,n.url.startsWith('data:')?h('small',{},'Imagem carregada'):null):null;
  const ideas=n.type==='question'?select('',[['','Sugestões de perguntas'],...questionIdeas.map(q=>[q[0],q[1]])],v=>{const q=questionIdeas.find(x=>x[0]===v);if(!q)return;if((n.text||n.title!==types[n.type])&&!confirm('Substituir pergunta e descrição? As respostas conectadas serão mantidas.'))return;n.title=q[2];n.text=q[3];if(!n.buttons.some(b=>b.target))n.buttons=q[4].map(label=>({label,target:''}));change();choose(n.id)}):null;
- const body=h('div',{class:'node-body',onfocusin:activate,onclick:activate},label('Título',title),label(n.type==='question'?'Pergunta':'Mensagem',copy),ideas?h('details',{class:'flow-answer-options'},h('summary',{},'Sugestões de perguntas'),ideas):null,media,n.type==='capture'?h('small',{class:'flow-card-note'},'Captura nome e contato para o CRM.'):null,choices,extra);
- const card=h('article',{class:'node'+(n.id===selected?' selected':'')+(n.id===draft.start?' flow-start':''),style:'left:'+n.x+'px;top:'+n.y+'px;', 'data-node':n.id,'data-flow-type':n.type},head,body);stage.append(card);drag(head,card,n);
+ const photo=n.type==='image'?url(n.url,true):'';const photoPreview=n.type==='image'?h('div',{class:'premium-photo'},photo?h('img',{src:photo,alt:n.title||'Fotografia da etapa',referrerpolicy:'no-referrer',onload:()=>{if(stage?.isConnected)drawEdges()}}):h('div',{class:'premium-photo-empty'},h('span',{},'▧'),h('small',{},'Adicione sua fotografia'))):null;
+ const mediaPanel=media?h('details',{class:'flow-answer-options premium-media'},h('summary',{},n.type==='image'?'Alterar fotografia':'Configurar mídia ou link'),media):null;
+ const body=h('div',{class:'node-body',onfocusin:activate,onclick:activate},photoPreview,h('div',{class:'premium-copy'},label('Título',title),label(n.type==='question'?'Pergunta':'Mensagem',copy)),mediaPanel,n.type==='capture'?h('small',{class:'flow-card-note'},'Captura nome e contato para o CRM.'):null,n.buttons.length?h('small',{class:'premium-choice-label'},n.type==='question'?'RESPOSTAS DO CLIENTE':'PRÓXIMA AÇÃO'):null,choices,extra);
+ const card=h('article',{class:'node'+(n.id===selected?' selected':'')+(n.id===draft.start?' flow-start':''),style:'left:'+n.x+'px;top:'+n.y+'px;', 'data-node':n.id,'data-flow-type':n.type},head,body);stage.append(card);drag(head,card,n);card.querySelectorAll('details').forEach(el=>el.addEventListener('toggle',()=>{if(stage?.isConnected)drawEdges()}));
  }
  sizer.append(stage);canvas.replaceChildren(sizer);canvas.scrollLeft=0;canvas.scrollTop=0;drawEdges();
 }
@@ -259,7 +316,7 @@ function edgeGeometry(source,target,idx,forcedSide){
 function svgPart(tag,attrs){const p=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))p.setAttribute(k,v);return p}
 function drawEdges(){
  edges.replaceChildren();const defs=svgPart('defs',{});for(const [id,color] of [['arrow','#8298d4'],['snap-arrow','#82e5ae']]){const marker=svgPart('marker',{id,markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto'});marker.append(svgPart('path',{d:'M0 0 L8 4 L0 8Z',fill:color}));defs.append(marker)}edges.append(defs);
- const map=new Map(draft.nodes.map(n=>[n.id,n]));for(const n of draft.nodes)for(let i=0;i<n.buttons.length;i++){const t=map.get(n.buttons[i].target);if(!t)continue;const a=cardBox(n),d=n.id===t.id?'M '+(a.x+a.w)+' '+(a.y+a.h/2)+' C '+(a.x+a.w+75)+' '+(a.y+a.h+45)+' '+(a.x-75)+' '+(a.y+a.h+45)+' '+a.x+' '+(a.y+a.h/2):edgeGeometry(n,t,i).d;edges.append(svgPart('path',{d,fill:'none',stroke:'#8298d4','stroke-width':1.6,'marker-end':'url(#arrow)'}))}
+ const map=new Map(draft.nodes.map(n=>[n.id,n]));for(const n of draft.nodes)for(let i=0;i<n.buttons.length;i++){const t=map.get(n.buttons[i].target);if(!t)continue;const a=cardBox(n),g=edgeGeometry(n,t,i),d=n.id===t.id?'M '+(a.x+a.w)+' '+(a.y+a.h/2)+' C '+(a.x+a.w+75)+' '+(a.y+a.h+45)+' '+(a.x-75)+' '+(a.y+a.h+45)+' '+a.x+' '+(a.y+a.h/2):g.d;const active=n.id===selected||t.id===selected,color=active?'#a7a1e8':'#5e626b';if(active)edges.append(svgPart('path',{d,fill:'none',stroke:color,'stroke-width':6,opacity:.13,class:'premium-edge-glow'}));edges.append(svgPart('path',{d,fill:'none',stroke:color,'stroke-width':active?2:1.4,class:active?'premium-edge-active':'premium-edge'}));if(n.id!==t.id){edges.append(svgPart('circle',{cx:g.p[0],cy:g.p[1],r:3.2,fill:color}));edges.append(svgPart('circle',{cx:g.q[0],cy:g.q[1],r:3.2,fill:active?'#86d5c8':color}))}}
 }
 function reaches(from,id){const map=new Map(draft.nodes.map(n=>[n.id,n])),todo=[from.id],seen=new Set();while(todo.length){const k=todo.pop();if(k===id)return true;if(seen.has(k))continue;seen.add(k);for(const b of map.get(k)?.buttons||[])if(b.target)todo.push(b.target)}return false}
 function magneticLink(moving,other,side){
@@ -337,7 +394,7 @@ function drag(handle,card,n){
   handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);handle.addEventListener('lostpointercapture',lost);
  })
 }
-function choose(id){selected=id;draw();inspect()}
+function choose(id){selected=id;draw();inspect();scheduleAssist()}
 function add(type,sequential=false){
  if(draft.nodes.length>=300){message('Limite técnico de 300 blocos por fluxo.',true);return}
  const previous=draft.nodes.find(x=>x.id===selected),n=node(type,types[type],'',Math.max(20,Math.round(-mapX/zoom)+40),Math.max(20,Math.round(-mapY/zoom)+40));

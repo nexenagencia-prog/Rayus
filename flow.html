@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-no-status"></script><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-premium-assist"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -72,4 +72,51 @@
 #flow-root>.editor.editor.flow-single-toolbar>.flow-transient-notice{position:fixed;bottom:12px;right:12px;z-index:100;max-width:min(420px,85vw);padding:10px 13px;margin:0;border:1px solid #414147;background:#252529;color:#e9e9ed;border-radius:8px;font-size:12px;line-height:1.4;pointer-events:none;min-height:0}
 #flow-root>.editor.editor.flow-single-toolbar>.flow-transient-notice:empty{display:none}
 #flow-root>.editor.editor.flow-single-toolbar>.flow-transient-notice.error{border-color:#805252;color:#ffb4b4}
+
+/* Graphite canvas inspired by the supplied node-editor references. */
+#flow-root>.editor.editor.flow-premium{background:#101012;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;padding:9px;gap:7px}
+#flow-root>.editor.editor.flow-premium .toolbar{background:#151517;border:1px solid #27272b;border-radius:10px;padding:7px 10px}
+#flow-root>.editor.editor.flow-premium .toolbar h1{font-size:14px;letter-spacing:-.025em;color:#eeedef}
+#flow-root>.editor.editor.flow-premium .workspace{border-color:#242428;border-radius:12px;background:#0d0d0f}
+#flow-root>.editor.editor.flow-premium .canvas{background-color:#0d0d0f;background-image:radial-gradient(circle,#29292d .75px,transparent .9px),radial-gradient(ellipse at 45% 35%,#19191c 0,transparent 65%);background-size:20px 20px,100% 100%}
+#flow-root>.editor.editor.flow-premium .node[data-node]{width:280px;overflow:visible;border:1px solid #36363b;border-radius:13px;background:#1c1c20;color:#eeeef1;box-shadow:0 6px 22px #0005;transition:border-color .16s,box-shadow .16s}
+#flow-root>.editor.editor.flow-premium .node[data-node].selected{border-color:#77728d;background:radial-gradient(ellipse at 85% 0%,#6a72bc25,transparent 52%),#202024;box-shadow:0 0 18px #8275c21c,0 7px 24px #0007}
+#flow-root>.editor.editor.flow-premium .node[data-node].flow-start:not(.selected){border-color:#4b635b}
+#flow-root>.editor.editor.flow-premium .node .node-head{padding:10px 11px;border:0;background:transparent;gap:6px;font-weight:550;color:#eeeef1;font-size:12px}
+#flow-root>.editor.editor.flow-premium .node .node-head>span:first-child{color:#e1e1e6}
+#flow-root>.editor.editor.flow-premium .node .node-head>span:first-child:before{display:none}
+#flow-root .premium-type-icon{width:24px;height:24px;display:grid;place-items:center;font-style:normal;font-size:14px;border:1px solid #45454b;background:#2c2c32;color:var(--kind);border-radius:7px}
+#flow-root .premium-start{color:#9bd9be!important;font-size:9px!important;letter-spacing:.08em}
+#flow-root>.editor.editor.flow-premium .node .node-body{padding:0 10px 10px;gap:8px}
+#flow-root .premium-copy{display:grid;gap:7px;border:1px solid #2f2f35;background:#161619;border-radius:9px;padding:9px}
+#flow-root>.editor.editor.flow-premium .node .node-body label{font-size:10px;color:#aaaab2;gap:4px}
+#flow-root>.editor.editor.flow-premium .node .node-body :is(input,textarea,select){background:#121215;border:1px solid #2b2b30;color:#efeff2;font-size:12px;border-radius:6px;padding:7px;line-height:1.45}
+#flow-root>.editor.editor.flow-premium .node .premium-copy input{font-size:14px;font-weight:600;letter-spacing:-.02em}
+#flow-root>.editor.editor.flow-premium .node .premium-copy textarea{min-height:64px;height:64px;resize:vertical}
+#flow-root .premium-choice-label{font-size:9px;letter-spacing:.09em;color:#92929c;padding:2px 0 0}
+#flow-root>.editor.editor.flow-premium .node .ux-choice{border:1px solid #303036;border-radius:8px;background:#17171a;padding:6px;gap:5px}
+#flow-root>.editor.editor.flow-premium .node .clean-choice-row{grid-template-columns:minmax(0,1fr) 22px;gap:4px}
+#flow-root>.editor.editor.flow-premium .node .flow-port{border:1px solid #555961;border-radius:50%;height:20px;width:20px;background:#292a30;color:var(--kind);font-size:10px}
+#flow-root>.editor.editor.flow-premium .node .flow-add-choice{border:1px dashed #44444b;background:#1b1b1e;color:#c3c3cb;padding:7px;border-radius:7px}
+#flow-root>.editor.editor.flow-premium .node .flow-node-menu summary{background:transparent;color:#b7b7bd;font-size:15px;line-height:1}
+#flow-root .premium-photo{aspect-ratio:4/3;overflow:hidden;border-radius:8px;background:#131316;border:1px solid #343439}
+#flow-root .premium-photo img{width:100%;height:100%;display:block;object-fit:cover}
+#flow-root .premium-photo-empty{height:100%;display:grid;align-content:center;justify-items:center;gap:4px;color:#9696a2}
+#flow-root .premium-photo-empty span{font-size:29px}
+#flow-root .premium-photo-empty small{font-size:11px}
+#flow-root .premium-media summary{font-size:11px!important}
+#flow-root>.editor.editor.flow-premium .edges>path.premium-edge{stroke:#5e626b;stroke-width:1.4;opacity:.8}
+#flow-root>.editor.editor.flow-premium .edges>path.premium-edge-active{stroke:#a7a1e8;stroke-width:2;opacity:1}
+#flow-root>.editor.editor.flow-premium .edges>path.premium-edge-glow{stroke:#a7a1e8;stroke-width:6;opacity:.13}
+#flow-root .flow-assist-prompt{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:min(380px,92vw);z-index:110;border:1px solid #45434d;background:#232328;box-shadow:0 8px 28px #0007;border-radius:12px;padding:13px;display:grid;gap:9px}
+#flow-root .flow-assist-top{display:flex;align-items:center;gap:8px;font-size:12px}
+#flow-root .flow-assist-dot{color:#b9b0f8;font-size:17px}
+#flow-root .flow-assist-prompt p{font-size:12px;color:#d1d1d8;line-height:1.45}
+#flow-root .flow-assist-prompt button{font-size:12px;padding:6px 13px;min-height:32px}
+#flow-assist-dialog{width:min(540px,94vw);max-height:86dvh;overflow:auto;background:#1c1c20;border:1px solid #414148;color:#f1f1f3;border-radius:14px;padding:17px}
+#flow-assist-dialog .flow-assist-content{gap:12px}
+#flow-assist-dialog p,#flow-assist-dialog small{font-size:12px;color:#bebec7;line-height:1.5}
+#flow-assist-dialog .flow-suggestion{display:grid;gap:7px;border:1px solid #38383f;background:#222226;border-radius:9px;padding:12px}
+#flow-assist-dialog .flow-suggestion button{font-size:12px;padding:8px 10px}
+@media(prefers-reduced-motion:reduce){#flow-root .node{transition:none!important}}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>
