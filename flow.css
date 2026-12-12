@@ -307,3 +307,17 @@ body:has(#flow-root > .editor) #flow-preview .preview-header button{background:#
 #flow-root .flow-bento-home .flow-card{background:#202423;border-color:#343b38}
 @media(max-width:760px){#flow-root .flow-bento-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#flow-root .flow-hero-tile{min-height:300px}#flow-root .flow-bento-templates{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#flow-root .flow-bento-home{padding:14px 10px 25px}#flow-root .flow-bento-grid{grid-template-columns:minmax(0,1fr);gap:10px}#flow-root .flow-bento-tile{border-radius:15px;padding:20px}#flow-root .flow-hero-tile{min-height:300px}#flow-root .flow-demo-tile{min-height:320px}#flow-root .flow-bento-head .row{width:100%}#flow-root .flow-bento-head .row button{flex:1;min-width:0;font-size:12px}#flow-root .flow-bento-templates .template{padding:10px 8px;gap:6px}#flow-root .flow-section-head small{display:none}}
+
+/* Editorial photography from Rayus' own landing page, confined to Flow home. */
+#flow-root .flow-hero-tile{background:linear-gradient(90deg,#131b19 1%,#131b19ed 35%,#131b1980 66%,#131b1929 100%),url('/assets/flow-editorial/work.webp') 82% 43%/cover no-repeat;min-height:370px}
+#flow-root .flow-hero-tile .flow-orbit{display:none}
+#flow-root .flow-hero-tile p{color:#d8e2de}
+#flow-root .flow-demo-tile{background:linear-gradient(180deg,#101b18b8 0%,#16231f70 36%,#121a17e8 100%),url('/assets/flow-editorial/conversation.webp') center 40%/cover no-repeat}
+#flow-root .flow-demo-tile .flow-chat-preview{margin:8px 0 8px auto;width:min(100%,285px);background:#17211de8;box-shadow:0 8px 24px #0003;backdrop-filter:blur(10px)}
+#flow-root .flow-path-tile{background:linear-gradient(90deg,#171d1bed 0%,#171d1bba 60%,#171d1b66 100%),url('/assets/flow-editorial/city.webp') 75% 44%/cover no-repeat}
+#flow-root .flow-insight-tile{background:linear-gradient(90deg,#16221ceF 0%,#16221cd9 45%,#16221c55 100%),url('/assets/flow-editorial/analysis.webp') 85% 44%/cover no-repeat}
+#flow-root .flow-insight-tile p{max-width:29ch;color:#e3e9e6}
+#flow-root .flow-demo-tile p,#flow-root .flow-path-tile p{color:#e1e8e4}
+#flow-root .flow-bento-tile .flow-overline{color:#d9e2dc}
+@media(max-width:760px){#flow-root .flow-hero-tile{min-height:330px;background-position: center, 75% 45%}#flow-root .flow-demo-tile .flow-chat-preview{width:100%}}
+@media(max-width:520px){#flow-root .flow-hero-tile{min-height:330px}#flow-root .flow-path-tile,#flow-root .flow-insight-tile{min-height:205px}}
