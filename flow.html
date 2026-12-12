@@ -1,1 +1,20 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261211-floating-tour"></script></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-ux"></script><style>
+#flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
+#flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
+#flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
+#flow-root .ux-palette-label{flex:none;font-size:11px;color:#d2d2d9;padding:0 5px}
+#flow-root [data-flow-type]{--kind:#a5bacf}
+#flow-root [data-flow-type="question"],#flow-root [data-flow-type="input"]{--kind:#bdadf5}
+#flow-root [data-flow-type="capture"]{--kind:#91d9be}
+#flow-root [data-flow-type="image"],#flow-root [data-flow-type="video"]{--kind:#9bc4f6}
+#flow-root [data-flow-type="payment"],#flow-root [data-flow-type="link"]{--kind:#edcd8e}
+#flow-root [data-flow-type="end"]{--kind:#e4a3a7}
+#flow-root>.editor.editor .node[data-flow-type]{border-top:3px solid var(--kind)}
+#flow-root>.editor.editor .node[data-flow-type] .node-head>span:first-child{color:var(--kind)}
+#flow-root>.editor.editor .node[data-flow-type] .node-head>span:first-child:before{background:var(--kind)}
+#flow-root>.editor.editor .flow-top-palette button[data-flow-type]{color:var(--kind);border-bottom:2px solid var(--kind)}
+#flow-root>.editor.editor .node .ux-choice{display:grid;gap:4px;padding:6px;border:1px solid #3e3e43;border-radius:7px}
+#flow-root>.editor.editor .node .node-body label{display:grid;gap:4px;font-size:11px;line-height:1.4;margin:0}
+#flow-root>.editor.editor .node .ux-choice select{width:100%;min-width:0;padding:5px;font-size:11px}
+@media(max-width:600px){#flow-root .ux-flow-steps{grid-template-columns:1fr}#flow-root .ux-flow-steps>div{padding:10px}}
+</style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>
