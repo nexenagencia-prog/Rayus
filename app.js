@@ -761,6 +761,7 @@ const crmDeskTasks=[
 const crmDeskKey='rayus:crm:examples:v1:'+window.RAYUS_USER.id;
 let crmDeskRemoved=new Set();try{const a=JSON.parse(localStorage.getItem(crmDeskKey)||'[]');if(Array.isArray(a))crmDeskRemoved=new Set(a)}catch{}
 let crmDeskTaskFilter='today',crmDeskTaskQuery='',crmDeskHeatFilter='all';
+const crmDeskLossOpen=new Set(),crmDeskLossReasons=['Fechou com outro fornecedor','Preço ou orçamento','Não era o momento','Imprevisto ou mudança de planos','Sem interesse ou sem retorno'];
 const crmDeskPrefsKey=crmDeskKey+':visual';
 let crmDeskPrefs={};try{const p=JSON.parse(localStorage.getItem(crmDeskPrefsKey)||'{}');if(p&&typeof p==='object'&&!Array.isArray(p))crmDeskPrefs=p}catch{}
 function crmDeskSavePref(id,patch){crmDeskPrefs[id]={...(crmDeskPrefs[id]||{}),...patch};try{localStorage.setItem(crmDeskPrefsKey,JSON.stringify(crmDeskPrefs))}catch{notify('Não foi possível salvar a preferência neste navegador.')}}
@@ -811,8 +812,8 @@ function crmDeskNewTask(){
 function crm(){
  const selected=state.leads.find(l=>l.id===crmSelected);if(selected)return crmDetail(selected);
  if(!commercialAllowed(1))return head('','CRM','Organize seus clientes e acompanhe cada conversa.','<button type="button" data-action="lead">+ Novo contato</button>')+'<section class="card stack"><h2>Meus contatos</h2><p>Abra um contato para registrar uma conversa, atualizar a situação do cliente ou agendar um retorno.</p><a class="button" href="#crm/contatos">Ver meus contatos</a></section>';
- pipelineFilter='all';const all=state.leads,tot=pipelineTotals(all),due=all.filter(pipelineDue),today=crmDeskToday();
- const match=(l,demo=false)=>(crmDeskHeatFilter==='all'||crmDeskHeat(l,demo)===crmDeskHeatFilter)&&pipelineMatches(l,pipelineQuery)&&(pipelineFilter==='all'||(pipelineFilter==='due'?!demo&&pipelineDue(l):(demo&&crmStages.includes(crmDeskPrefs[l.id]?.stage)?crmDeskPrefs[l.id].stage:crmStage(l))===pipelineFilter));
+ const all=state.leads,tot=pipelineTotals(all),due=all.filter(pipelineDue),today=crmDeskToday();
+ const match=(l,demo=false)=>pipelineFilter==='all'||(pipelineFilter==='transferred'?!demo&&!!l.crmTransferredFrom:pipelineFilter==='due'?!demo&&pipelineDue(l):(demo&&crmStages.includes(crmDeskPrefs[l.id]?.stage)?crmDeskPrefs[l.id].stage:crmStage(l))===pipelineFilter);
  const visible=all.filter(l=>match(l)).sort((a,b)=>Number(!!pipelineDue(b))-Number(!!pipelineDue(a))||crmStages.indexOf(crmStage(a))-crmStages.indexOf(crmStage(b)));
  const samples=crmDeskExamples.filter(l=>!crmDeskRemoved.has(l.id)&&match(l,true));
  const button=(icon,title,attr,id)=>'<button type="button" class="cd-round" title="'+esc(title)+'" aria-label="'+esc(title)+'" '+attr+' data-id="'+esc(id)+'">'+crmDeskIcon(icon)+'</button>';
@@ -820,7 +821,7 @@ function crm(){
  const filter=[['all','Todos'],...crmStages.map(s=>[s,s]),['due','Pendentes']].map(([id,l])=>'<button type="button" class="cd-chip" data-action="pipeline-filter" data-id="'+esc(id)+'" aria-pressed="'+(pipelineFilter===id)+'">'+esc(l)+'</button>').join('');
  const avatar=(l,demo=false)=>{const person=demo?crmDeskExamplePerson(l):l;const photo=demo?crmDeskPrefs[person.id]?.photo||'':l.profilePhoto||'';return '<div class="cd-avatar">'+crmAvatar({...l,profilePhoto:photo})+'<button type="button" class="cd-photo-pencil" data-crm-photo data-id="'+esc(l.id)+'" aria-label="Alterar foto de '+esc(l.name||'contato')+'" title="Alterar foto">'+crmDeskIcon('pencil')+'</button></div>'};
  const heatDots=(l,demo)=>'<button type="button" class="cd-heat-button" data-crm-heat-edit data-id="'+esc(l.id)+'" title="Alterar nível de interesse">'+esc(crmDeskHeat(l,demo))+'</button>';
- const heatFilters=[['all','Todos os interesses'],['Alta','Alto interesse'],['Média','Médio interesse'],['Baixa','Baixo interesse'],['Não classificado','Não classificado']].map(([id,label])=>'<button type="button" class="cd-chip cd-interest-filter" data-crm-heat-filter="'+esc(id)+'" aria-pressed="'+(crmDeskHeatFilter===id)+'">'+esc(label)+'</button>').join('');
+ const heatFilters=[['all','Todos os interesses'],...crmStages.slice(0,5).map(v=>[v,v]),['Perdido','Leads perdidos'],['transferred','Leads transferidos']].map(([id,label])=>'<button type="button" class="cd-chip cd-interest-filter" data-crm-heat-filter="'+esc(id)+'" aria-pressed="'+(pipelineFilter===id)+'">'+esc(label)+'</button>').join('');
  const stageMark=l=>'<span class="crm-stage-mark" style="--crm-stage-color:'+pipelineColors[crmStages.indexOf(crmStage(l))]+'">'+esc(crmStage(l))+'</span>';
  const leadTab=(l,tab,label,icon)=>'<button type="button" class="cd-progress-tab" data-crm-lead-tab="'+tab+'" aria-pressed="'+(tab==='stages')+'">'+icon+'<span>'+label+'</span></button>';
  const tabIcons={stages:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>',contact:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>',interest:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="m12 12 8-8"/></svg>'};
@@ -831,9 +832,11 @@ function crm(){
  const bar=crmStages.slice(0,5).map((s,i)=>stageButton(s,i,true)).join('');
  const steps=crmStages.slice(0,5).map((s,i)=>stageButton(s,i)).join('');
  const origin=demo?(crmDeskPrefs[l.id]?.origin??'Exemplo'):(l.crmLeadOrigin??l.source??'Cadastro');const loss=demo?crmDeskPrefs[l.id]?.lossReason:l.crmLossReason;const details=demo?{...l,...(crmDeskPrefs[l.id]?.contact||{})}:l;
- const name=demo?esc(l.name||'Contato sem nome'):'<button type="button" class="cd-name" data-action="crm-open" data-id="'+esc(l.id)+'">'+esc(l.name||'Contato sem nome')+'</button>';
+ const name=demo?esc(details.name||'Contato sem nome'):'<button type="button" class="cd-name" data-action="crm-open" data-id="'+esc(l.id)+'">'+esc(l.name||'Contato sem nome')+'</button>';
+ const lossChoosing=crmDeskLossOpen.has(l.id);
+ const lossContent=lossChoosing?crmDeskLossReasons.map(v=>'<button type="button" class="cd-progress-row cd-loss-choice" data-crm-loss-choice="'+esc(v)+'" data-id="'+esc(l.id)+'" aria-pressed="'+(loss===v)+'"><span class="cd-progress-dot"></span><span>'+esc(v)+'</span></button>').join('')+'<button type="button" class="ghost cd-loss-edit" data-crm-loss-cancel data-id="'+esc(l.id)+'">Cancelar</button>':lost?'<div class="cd-loss-note"><small>Motivo da perda</small><strong class="cd-loss-reason">'+esc(loss||'Motivo não informado')+'</strong><button type="button" class="ghost cd-loss-edit" data-crm-loss-edit data-id="'+esc(l.id)+'">Editar motivo</button></div>':steps;
  const custom=demo?crmDeskPrefs[l.id]?.color:l.crmCardColor;
- return '<article class="cd-card cd-contact cd-progress-card'+(lost?' cd-progress-lost':'')+'" style="--cd-swatch:'+crmDeskColor(l,demo)+';--cd-custom:'+(crmColorValid(custom)?custom:'#191b20')+'"><div class="cd-card-top">'+avatar(l,demo)+'<div class="cd-contact-name"><h3>'+name+'</h3><p>'+esc([l.niche,l.city].filter(Boolean).join(' · ')||'Contato cadastrado')+'</p></div><div class="cd-actions">'+button('pencil','Editar contato','data-crm-inline-edit',l.id)+button('trash',demo?'Excluir exemplo':'Excluir contato',demo?'data-crm-example-delete':'data-action="delete-contact"',l.id)+'</div></div><div class="cd-inline-contact" hidden><form class="stack" data-crm-contact-form data-id="'+esc(l.id)+'">'+field('phone','WhatsApp',details.phone||'','tel')+field('email','E-mail',details.email||'','email')+field('instagram','Instagram',details.instagram||'','text')+'<button type="submit">Salvar contato</button></form></div><div class="cd-progress-panel" data-crm-lead-panel="stages"><div class="cd-progress-meta"><span>'+(lost?'NEGOCIAÇÃO ENCERRADA':'ETAPA '+(stageIndex+1)+' DE 5')+'</span><strong>'+(lost?'Perdido':'<b>'+percent+'%</b> concluído')+'</strong></div><div class="cd-progress-bar" aria-label="Progresso das etapas">'+bar+'</div><div class="cd-progress-list">'+(lost?'<div class="cd-loss-note"><strong>Motivo da perda</strong><span>'+esc(loss||'Não informado')+'</span><button type="button" class="ghost" data-crm-loss-edit data-id="'+esc(l.id)+'">Editar motivo</button></div>':steps)+'</div><div class="cd-progress-current"><div><span>'+esc(current)+'</span><small>ETAPA ATUAL</small></div><button type="button" class="cd-lost-toggle" data-crm-lead-stage="'+(lost?'Novo':'Perdido')+'" data-id="'+esc(l.id)+'">'+(lost?'Reabrir':'Marcar perdido')+'</button></div></div><div class="cd-card-bottom cd-progress-footer"><div class="cd-origin"><small>Origem do lead</small><input data-crm-origin data-id="'+esc(l.id)+'" aria-label="Origem do lead" maxlength="180" value="'+esc(origin)+'" placeholder="Informar origem"></div><div class="cd-footer-tools">'+heatDots(l,demo)+crmDeskColorButton(l,demo)+'</div></div></article>';
+ return '<article class="cd-card cd-contact cd-progress-card'+(lost?' cd-progress-lost':'')+'" style="--cd-swatch:'+crmDeskColor(l,demo)+';--cd-custom:'+(crmColorValid(custom)?custom:'#191b20')+'"><div class="cd-card-top">'+avatar(demo?{...l,name:details.name||l.name}:l,demo)+'<div class="cd-contact-name"><h3>'+name+'</h3><p>'+esc([l.niche,l.city].filter(Boolean).join(' · ')||'Contato cadastrado')+'</p>'+(l.crmTransferredFrom?'<small class="cd-transfer-from">Transferido por '+esc(l.crmTransferredFrom)+'</small>':'')+'</div><div class="cd-actions">'+button('pencil','Editar contato','data-crm-inline-edit',l.id)+button('trash',demo?'Excluir exemplo':'Excluir contato',demo?'data-crm-example-delete':'data-action="delete-contact"',l.id)+'</div></div><div class="cd-inline-contact" hidden><form class="stack" data-crm-contact-form data-id="'+esc(l.id)+'">'+field('name','Nome',details.name||'','text','required maxlength="180"')+field('phone','WhatsApp',details.phone||'','tel')+field('email','E-mail',details.email||'','email')+field('instagram','Instagram',details.instagram||'','text')+'<button type="submit">Salvar contato</button></form></div><div class="cd-progress-panel" data-crm-lead-panel="stages"><div class="cd-progress-meta"><span>'+(lossChoosing?'MOTIVO DA PERDA':lost?'NEGOCIAÇÃO ENCERRADA':'ETAPA '+(stageIndex+1)+' DE 5')+'</span><strong>'+(lost?'Perdido':'<b>'+percent+'%</b> concluído')+'</strong></div><div class="cd-progress-bar" aria-label="Progresso das etapas">'+bar+'</div><div class="cd-progress-list">'+lossContent+'</div><div class="cd-progress-current"><div><span>'+esc(current)+'</span><small>ETAPA ATUAL</small></div><button type="button" class="cd-lost-toggle" data-crm-lead-stage="'+(lost?'Novo':'Perdido')+'" data-id="'+esc(l.id)+'">'+(lost?'Reabrir':'Marcar perdido')+'</button><button type="button" class="cd-transfer-toggle" data-crm-transfer data-id="'+esc(l.id)+'">Transferir</button></div></div><div class="cd-card-bottom cd-progress-footer"><div class="cd-origin"><small>Origem do lead</small><input data-crm-origin data-id="'+esc(l.id)+'" aria-label="Origem do lead" maxlength="180" value="'+esc(origin)+'" placeholder="Informar origem"></div><div class="cd-footer-tools">'+heatDots(l,demo)+crmDeskColorButton(l,demo)+'</div></div></article>';
  };
  const scheduled=all.filter(l=>l.crmFollowup&&!['Venda concluída','Perdido'].includes(crmStage(l))&&l.consent!=='no').sort((a,b)=>(a.crmFollowup+(a.crmFollowupTime||'')).localeCompare(b.crmFollowup+(b.crmFollowupTime||'')));
  const day=scheduled.filter(l=>l.crmFollowup===today||pipelineDue(l));
@@ -848,14 +851,16 @@ function crm(){
  };
  const schedule='<div class="cd-schedule"><div class="cd-schedule-title">'+crmDeskIcon('calendar')+'<span>Minha agenda</span><small>'+esc(new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long'}))+'</small></div><div class="cd-timeline">'+(day.length?day.slice(0,6).map(l=>'<button type="button" data-action="crm-open" data-id="'+esc(l.id)+'"><strong>'+esc(l.crmFollowupTime||'—')+'</strong> '+esc(l.name||'Contato')+'</button>').join(''):'<span>Nenhum retorno real agendado para hoje</span>')+'</div><button type="button" class="cd-round" data-crm-new-task title="Agendar retorno" aria-label="Agendar retorno">'+crmDeskIcon('arrow')+'</button></div>';
  const pageCount=Math.max(1,Math.ceil(visible.length/PIPELINE_PAGE_SIZE));pipelinePage=Math.min(Math.max(0,pipelinePage),pageCount-1);
+ const archived=pipelineFilter==='transferred'&&Array.isArray(state.crmTransferredOut)?state.crmTransferredOut:[];
  const board=visible.slice(pipelinePage*PIPELINE_PAGE_SIZE,(pipelinePage+1)*PIPELINE_PAGE_SIZE).map(l=>card(l)).join('');
+ const archiveCards=archived.map(x=>'<article class="cd-card cd-contact cd-progress-card"><div class="cd-card-top">'+crmAvatar(x)+'<div class="cd-contact-name"><h3>'+esc(x.name||'Contato')+'</h3><p>Transferido para '+esc(x.toName||'Membro da equipe')+'</p></div></div><div class="cd-progress-panel"><small>TRANSFERÊNCIA REALIZADA</small><p>'+esc(crmDate(x.at))+'</p><small>Etapa anterior: '+esc(x.stage||'Novo')+'</small>'+(x.lossReason?'<p>'+esc(x.lossReason)+'</p>':'')+'</div></article>').join('');
  const pagination=pageCount>1?'<div class="row spread"><small>Página '+(pipelinePage+1)+' de '+pageCount+'</small><div class="row"><button type="button" class="ghost" data-pipeline-page="-1" '+(pipelinePage===0?'disabled':'')+'>Anterior</button><button type="button" class="ghost" data-pipeline-page="1" '+(pipelinePage+1>=pageCount?'disabled':'')+'>Próxima</button></div></div>':'';
  const taskFilters=[['today','Hoje'],['overdue','Atrasadas'],['future','Futuras']].map(([id,l])=>'<button type="button" class="cd-chip" data-crm-task-filter="'+id+'" aria-pressed="'+(crmDeskTaskFilter===id)+'">'+l+'</button>').join('');
  const search=(id,label,value,clear=false)=>'<form id="'+id+'" class="cd-search">'+crmDeskIcon('search')+'<input name="query" aria-label="'+label+'" placeholder="'+label+'" value="'+esc(value)+'"><button type="submit">Buscar</button>'+(clear&&value?'<button type="button" data-action="pipeline-clear" aria-label="Limpar busca">×</button>':'')+'</form>';
  const grid=(cards,id='')=>'<div class="cd-grid"'+(id?' id="'+id+'"':'')+'>'+cards+'</div>';
  const exampleHeading=t=>'<div class="cd-example-head">'+t+' <small>Dados fictícios · exclua quando quiser.</small></div>';
  const empty=t=>'<div class="cd-empty">'+t+'</div>';
- return '<section class="crm-desk">'+schedule+'<header class="cd-header"><div class="cd-heading"><h1>Workspace <span>CRM</span></h1><div class="cd-header-actions"><button class="cd-primary" type="button" data-action="lead">'+crmDeskIcon('plus')+' Novo contato</button><button class="cd-chip" type="button" data-crm-new-task>'+crmDeskIcon('plus')+' Nova tarefa</button><a class="cd-chip" href="#crm/contatos">Meus contatos</a></div></div><div class="cd-metrics">'+metric+'</div></header>'+'<section class="cd-section"><div class="cd-section-top"><h2>Contatos <span>'+all.length+'</span></h2></div><div class="crm-filter-label">Nível de interesse</div><div class="cd-filters cd-interest-bar">'+heatFilters+'</div>'+(board?grid(board,'pipelineBoard')+pagination:'')+(samples.length?exampleHeading('Contatos de exemplo')+grid(samples.map(l=>card(l,true)).join('')):'')+(!board&&!samples.length?empty('Nenhum contato neste filtro.'):'')+'</section><section class="cd-section"><div class="cd-section-top"><h2>'+(crmDeskTaskFilter==='future'?'Próximas tarefas':'Tarefas do dia')+' <span>'+realTasks.length+'</span></h2></div><div class="crm-filter-label">Quando atender</div><div class="cd-filters">'+taskFilters+'</div>'+(realTasks.length?grid(realTasks.map((l,i)=>task(l,false,i===0)).join('')):'')+(taskSamples.length?exampleHeading('Tarefas de exemplo')+grid(taskSamples.map((t,i)=>task(t,true,i===0)).join('')):'')+(!realTasks.length&&!taskSamples.length?empty('Nenhuma tarefa neste filtro. Agende um retorno em Nova tarefa.'):'')+'</section></section>';
+ return '<section class="crm-desk"><header class="cd-header"><div class="cd-heading"><h1>Workspace <span>CRM</span></h1><div class="cd-header-actions"><button class="cd-primary" type="button" data-action="lead">'+crmDeskIcon('plus')+' Novo contato</button><button class="cd-chip" type="button" data-crm-new-task>'+crmDeskIcon('plus')+' Nova tarefa</button><a class="cd-chip" href="#crm/contatos">Meus contatos</a><button type="button" class="cd-chip" data-crm-team>Minha equipe</button></div></div><div class="cd-metrics">'+metric+'</div></header>'+'<section class="cd-section"><div class="cd-section-top"><h2>Contatos <span>'+all.length+'</span></h2></div><div class="cd-filters cd-interest-bar">'+heatFilters+'</div>'+(board?grid(board,'pipelineBoard')+pagination:'')+(samples.length?exampleHeading('Contatos de exemplo')+grid(samples.map(l=>card(l,true)).join('')):'')+(archiveCards?'<h3>Enviados para a equipe</h3>'+grid(archiveCards):'')+(!board&&!samples.length&&!archiveCards?empty('Nenhum contato neste filtro.'):'')+'</section><section class="cd-section"><div class="cd-section-top"><h2>'+(crmDeskTaskFilter==='future'?'Próximas tarefas':'Tarefas do dia')+' <span>'+realTasks.length+'</span></h2></div><div class="crm-filter-label">Quando atender</div><div class="cd-filters">'+taskFilters+'</div>'+(realTasks.length?grid(realTasks.map((l,i)=>task(l,false,i===0)).join('')):'')+(taskSamples.length?exampleHeading('Tarefas de exemplo')+grid(taskSamples.map((t,i)=>task(t,true,i===0)).join('')):'')+(!realTasks.length&&!taskSamples.length?empty('Nenhuma tarefa neste filtro. Agende um retorno em Nova tarefa.'):'')+'</section></section>';
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-crm-example-delete],[data-crm-task-delete],[data-crm-new-task],[data-crm-task-filter],[data-crm-photo],[data-crm-heat-edit],[data-crm-heat-filter],[data-crm-task-bell],[data-crm-color],[data-crm-lead-tab],[data-crm-lead-stage],[data-crm-inline-edit],[data-crm-loss-edit]');if(!b||crmRoute()?.page!=='crm'||!commercialAllowed(1))return;
@@ -866,7 +871,7 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-crm-color')){crmDeskPickColor(b.dataset.id,b.dataset.task==='1');return}
  if(b.hasAttribute('data-crm-photo')){crmDeskPickPhoto(b.dataset.id);return}
  if(b.hasAttribute('data-crm-heat-edit')){crmDeskEditHeat(b.dataset.id);return}
- if(b.hasAttribute('data-crm-heat-filter')){crmDeskHeatFilter=b.dataset.crmHeatFilter;pipelinePage=0;render();return}
+ if(b.hasAttribute('data-crm-heat-filter')){pipelineFilter=b.dataset.crmHeatFilter;pipelinePage=0;render();return}
  if(b.hasAttribute('data-crm-new-task')){crmDeskNewTask();return}
  if(['today','overdue','future'].includes(b.dataset.crmTaskFilter)){crmDeskTaskFilter=b.dataset.crmTaskFilter;render();return}
  if(b.hasAttribute('data-crm-task-delete')){const l=state.leads.find(x=>x.id===b.dataset.id);if(l&&confirm('Remover o retorno agendado deste contato?')&&crmCommit(l,{crmFollowup:'',crmFollowupTime:'',crmTaskKind:''},'Retorno removido'))notify('Agendamento removido.')}
@@ -1535,21 +1540,69 @@ function rayusWorkInstall(){
 rayusWorkInstall();
 
 
-function crmDeskLoss(id){
- const t=crmDeskPhotoTarget(id);if(!t)return;
- const reasons=['Fechou com outro fornecedor','Preço ou orçamento','Não era o momento','Imprevisto ou mudança de planos','Sem interesse ou sem retorno'];
- const current=t.demo?crmDeskPrefs[id]?.lossReason:t.item.crmLossReason;
- modal('<form class="stack cd-loss-form"><h2>Por que o lead foi perdido?</h2>'+reasons.map(v=>'<label class="cd-loss-option"><input type="radio" name="reason" required value="'+esc(v)+'" '+(current===v?'checked':'')+'><span>'+esc(v)+'</span></label>').join('')+'<div class="row"><button type="submit">Confirmar perda</button><button type="button" class="ghost" data-action="close">Cancelar</button></div></form>',v=>{
- if(!reasons.includes(v.reason))return;const target=crmDeskPhotoTarget(id);if(!target)return;
- if(target.demo){crmDeskSavePref(id,{stage:'Perdido',lossReason:v.reason});render()}else if(!crmCommit(target.item,{crmStage:'Perdido',crmLossReason:v.reason},'Lead perdido: '+v.reason))return;
- $('#modal').close();notify('Motivo da perda registrado.');
- });
+function crmDeskLoss(id){if(!crmDeskPhotoTarget(id))return;crmDeskLossOpen.clear();crmDeskLossOpen.add(id);render()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-crm-loss-choice],[data-crm-loss-cancel],[data-crm-transfer],[data-crm-team]');if(!b||crmRoute()?.page!=='crm'||!commercialAllowed(1))return;
+ const id=b.dataset.id;
+ if(b.hasAttribute('data-crm-team')){void crmTeamPanel();return}
+ if(b.hasAttribute('data-crm-transfer')){if(!state.leads.some(l=>l.id===id)){notify('Este card é um exemplo. Cadastre um contato real para transferir.');return}void crmTeamPanel(id);return}
+ if(b.hasAttribute('data-crm-loss-cancel')){crmDeskLossOpen.delete(id);render();return}
+ const reason=b.dataset.crmLossChoice,t=crmDeskPhotoTarget(id);if(!t||!crmDeskLossReasons.includes(reason)||!crmDeskLossOpen.has(id))return;
+ crmDeskLossOpen.delete(id);if(t.demo){crmDeskSavePref(id,{stage:'Perdido',lossReason:reason});render()}else if(!crmCommit(t.item,{crmStage:'Perdido',crmLossReason:reason},'Lead perdido: '+reason))return;notify('Motivo da perda registrado.');
+});
+async function crmTeamCall(action,values={}){
+ const r=await fetch('/api/workspace?crmTeam=1',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...values}),signal:AbortSignal.timeout(18000)});
+ const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||'Não foi possível concluir a operação.');return d;
 }
+async function crmTeamPanel(id=null){
+ if($('#modal').open)$('#modal').close();
+ modal('<div class="stack"><h2>'+(id?'Transferir lead':'Minha equipe')+'</h2><p>Carregando membros da equipe…</p></div>');
+ const body=$('#modalBody');
+ try{
+ const d=await crmTeamCall('list');if(!$('#modal').open||body.querySelector('h2')?.textContent!==(id?'Transferir lead':'Minha equipe'))return;
+ const lead=id?state.leads.find(l=>l.id===id):null;if(id&&!lead){$('#modal').close();return}
+ const links=Array.isArray(d.links)?d.links:[];
+ body.innerHTML='<div class="stack cd-team-panel"><h2>'+(lead?'Transferir '+esc(lead.name||'lead'):'Minha equipe')+'</h2><small>Conecte somente membros autorizados da sua equipe usando um convite privado. O convite vale por 24 horas.</small>'+
+ (links.length?links.map(x=>'<div class="row spread cd-team-line"><div><strong>'+esc(x.name||'Convite pendente')+'</strong><small style="display:block">'+(x.status==='active'?'Membro conectado':'Aguardando aceite')+'</small>'+(x.code?'<input readonly aria-label="Código de convite" value="'+esc(x.code)+'">':'')+'</div><div class="stack">'+(lead&&x.status==='active'?'<button type="button" data-team-send="'+esc(x.id)+'">Transferir</button>':'')+'<button type="button" class="ghost" data-team-revoke="'+esc(x.id)+'">'+(x.status==='active'?'Desvincular':'Cancelar convite')+'</button></div></div>').join(''):'<p>Nenhum membro conectado.</p>')+
+ '<button type="button" data-team-invite>Criar convite de equipe</button><form class="stack" data-team-accept>'+field('code','Código recebido de um colega','','text','required maxlength="36"')+'<button type="submit" class="ghost">Aceitar convite</button></form><button type="button" class="ghost" data-team-close>Fechar</button></div>';
+ const panel=body.querySelector('.cd-team-panel');
+ let busy=false;
+ const run=async(fn)=>{if(busy)return;busy=true;panel.querySelectorAll('button').forEach(x=>x.disabled=true);try{await fn()}catch(err){notify(err.message||'Não foi possível concluir a operação.')}finally{busy=false;panel.querySelectorAll('button').forEach(x=>x.disabled=false)}};
+ panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-team-close')){$('#modal').close();return}
+ if(b.hasAttribute('data-team-invite'))void run(async()=>{await crmTeamCall('invite');await crmTeamPanel(id)});
+ if(b.dataset.teamRevoke&&confirm('Desvincular ou cancelar este convite?'))void run(async()=>{await crmTeamCall('revoke',{link:b.dataset.teamRevoke});await crmTeamPanel(id)});
+ if(b.dataset.teamSend&&lead&&confirm('Transferir este lead para o membro selecionado? O card sairá da sua lista ativa e o histórico será preservado.'))void run(async()=>{
+ clearTimeout(cloudTimer);await flushCloud();if(cloudBusy||cloud.dirty||cloud.status!=='synced')throw Error('Sincronize seus dados antes de transferir.');
+ const gen=cloudGeneration;cloudBusy=true;try{
+ const data=await crmTeamCall('transfer',{link:b.dataset.teamSend,lead:lead.id,revision:cloud.revision});
+ if(gen!==cloudGeneration||cloud.dirty){cloud.status='conflict';cloudBadge();throw Error('Transferência efetuada. Há alterações locais pendentes: preserve a cópia e recarregue antes de continuar.')}
+ crmApplyWorkspace(data.workspace);$('#modal').close();pipelineFilter='transferred';pipelinePage=0;render();notify('Lead transferido com sucesso.');
+ }finally{cloudBusy=false}
+ });
+ });
+ panel.querySelector('[data-team-accept]').addEventListener('submit',e=>{e.preventDefault();const code=String(new FormData(e.target).get('code')||'').trim();void run(async()=>{await crmTeamCall('accept',{code});await crmTeamPanel(id)})});
+ }catch(err){if($('#modal').open)body.innerHTML='<div class="stack"><h2>Minha equipe</h2><p>'+esc(err.message)+'</p><button type="button" class="ghost" data-action="close">Fechar</button></div>'}
+}
+function crmApplyWorkspace(w){
+ if(!w||!Number.isSafeInteger(w.revision)||!w.data||!Array.isArray(w.data.leads))throw Error('Dados de sincronização inválidos.');
+ state=w.data;for(const k of ['offers','leads','campaigns','searches','contactLists','emailCampaigns'])if(!Array.isArray(state[k]))state[k]=[];if(!state.agent)state.agent=blank().agent;
+ cloud.revision=w.revision;cloud.dirty=false;cloud.status='synced';cloudGeneration++;
+ try{localStorage.setItem(key,JSON.stringify(state));localStorage.setItem(key+'.sync',JSON.stringify({revision:cloud.revision,dirty:false}))}catch{}
+ cloudBadge();
+}
+let crmTeamRefreshing=false;
+async function crmTeamRefresh(){
+ if(crmTeamRefreshing||cloudBusy||cloud.dirty||!['synced','ready'].includes(cloud.status)||document.hidden||crmRoute()?.page!=='crm'||crmRoute()?.id||$('#modal')?.open||document.activeElement?.matches('input,textarea,select'))return;
+ crmTeamRefreshing=true;const gen=cloudGeneration;
+ try{const r=await fetch('/api/workspace',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)return;const d=await r.json();if(!cloudBusy&&!cloud.dirty&&gen===cloudGeneration&&d.workspace?.revision>cloud.revision&&crmRoute()?.page==='crm'&&!crmRoute()?.id&&!$('#modal')?.open&&!document.activeElement?.matches('input,textarea,select')){crmApplyWorkspace(d.workspace);render()}}catch{}finally{crmTeamRefreshing=false}
+}
+window.addEventListener('focus',crmTeamRefresh);setInterval(crmTeamRefresh,45000);
 document.addEventListener('submit',e=>{
  const f=e.target;if(!f.matches('[data-crm-contact-form]'))return;e.preventDefault();
  const t=crmDeskPhotoTarget(f.dataset.id);if(!t)return;const v=Object.fromEntries(new FormData(f));
  const instagram=String(v.instagram||'').trim();if(instagram&&!crmInstagramUrl(instagram)){notify('Informe um perfil válido do Instagram.');return}
- const patch={phone:String(v.phone||'').trim().slice(0,50),email:String(v.email||'').trim().slice(0,254),instagram:crmInstagramUrl(instagram)};
+ const name=String(v.name||'').trim().slice(0,180);if(!name){notify('Informe o nome do contato.');return}const patch={name,phone:String(v.phone||'').trim().slice(0,50),email:String(v.email||'').trim().slice(0,254),instagram:crmInstagramUrl(instagram)};
  if(t.demo){crmDeskSavePref(t.item.id,{contact:patch});render()}else if(!crmCommit(t.item,patch,'Dados de contato atualizados'))return;notify('Contato atualizado.');
 });
 document.addEventListener('change',e=>{
@@ -1593,3 +1646,5 @@ document.addEventListener('change',e=>{
  d.addEventListener('close',()=>{URL.revokeObjectURL(url);d.remove()},{once:true});d.showModal();draw();
  },true);
 })();
+
+(function(){const style=document.createElement('style');style.textContent='.cd-loss-reason{display:block;background:#a92736;color:#fff;border-radius:8px;padding:12px 10px;font-size:16px;line-height:1.25;text-align:left;overflow-wrap:anywhere}.cd-loss-edit{align-self:flex-start;text-align:left;font-size:12px}.cd-loss-choice{min-height:32px;color:#e4e4e8}.cd-loss-choice[aria-pressed=true]{color:#ff8995}.cd-progress-current{flex-wrap:wrap;gap:6px}.cd-transfer-toggle{padding:7px 9px;min-height:32px;border:1px solid #555c66;border-radius:9px;font-size:11px;background:transparent;color:#e2e5eb}.cd-transfer-from{display:block;color:#9cd4bf;font-size:11px;overflow-wrap:anywhere}.cd-team-line{flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0}.cd-team-line input{max-width:100%;font-size:12px}';document.head.append(style)})();

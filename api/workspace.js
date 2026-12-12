@@ -35,6 +35,24 @@ module.exports=async(req,res)=>{
  const u=await getUser(req);if(!u)return res.status(401).json({error:'Entre na sua conta.'});
  if(req.method!=='GET'&&(req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json')))return res.status(405).json({error:'Solicitação inválida.'});
  if(req.method==='POST'&&String(req.query?.guide)==='1'){const entitled=await require('../lib/rayus-auth').requireUser(req,res);if(!entitled)return;if(!await securityProtect(req,res,'guide',{user:u.id}))return;try{return await semanticGuide(req,res,u)}catch{return res.status(400).json({error:'Solicitação inválida.'})}}
+ if(req.method==='POST'&&String(req.query?.crmTeam)==='1'){
+  const entitled=await require('../lib/rayus-auth').requireUser(req,res);if(!entitled)return;
+  if(!await securityProtect(req,res,'crm_team',{user:u.id}))return;
+  try{
+   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
+   const action=b.action;
+   const isUuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+   if(!['list','invite','accept','revoke','transfer'].includes(action)||
+     (action==='accept'&&!isUuid(b.code))||
+     (['revoke','transfer'].includes(action)&&!isUuid(b.link))||
+     (action==='transfer'&&(typeof b.lead!=='string'||!b.lead||b.lead.length>180||!Number.isSafeInteger(b.revision)||b.revision<1)))
+     return res.status(400).json({ok:false,error:'Dados inválidos.'});
+   const key=process.env.RAYUS_DB_SERVICE_ROLE_KEY;if(!key)throw Error();
+   const p={p_actor:u.id,p_action:action,p_link:['revoke','transfer'].includes(action)?b.link:null,p_code:action==='accept'?b.code:null,p_lead:action==='transfer'?b.lead:null,p_revision:action==='transfer'?b.revision:null};
+   const r=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rpc/rayus_crm_team_action',{method:'POST',headers:{apikey:key,...(key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+key}),'Content-Type':'application/json'},body:JSON.stringify(p),cache:'no-store',signal:AbortSignal.timeout(12000)});
+   if(!r.ok)throw Error();const d=await r.json();return res.status(d.ok?200:400).json(d);
+  }catch{return res.status(503).json({ok:false,error:'Equipe temporariamente indisponível. Tente novamente após sincronizar.'})}
+ }
  const base=process.env.RAYUS_AUTH_URL+'/rest/v1/rayus_workspaces',headers={apikey:process.env.RAYUS_AUTH_PUBLIC_KEY,Authorization:'Bearer '+cookie(req,cookieName),'Content-Type':'application/json',Prefer:'return=representation'};
  const rest=async(method,query,body)=>{const r=await fetch(base+query,{method,headers,cache:'no-store',signal:AbortSignal.timeout(8000),...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,ok:r.ok,rows:await r.json().catch(()=>null)};};
  try{
