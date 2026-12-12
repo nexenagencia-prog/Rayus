@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-national-flow"></script><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-mobile-ux"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -184,4 +184,26 @@ body:has(#flow-root>.editor) #flow-root{height:100%;min-height:0}
 #flow-root .flow-coach strong{font-size:13px;color:#f0f0f2}#flow-root .flow-coach p{font-size:12px;color:#c4c4ca;line-height:1.45}#flow-root .flow-coach button{font-size:11px;padding:6px 10px;min-height:30px}
 @media(max-width:800px){#flow-root>.page.flow-compact-home .flow-start-guide{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){#flow-root>.page.flow-compact-home .flow-start-guide{grid-template-columns:1fr}#flow-root>.page.flow-compact-home .template{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+#flow-root>.page.flow-compact-home{padding:8px!important}
+#flow-root>.page.flow-compact-home .flow-home-head{gap:6px;margin-bottom:8px}
+#flow-root>.page.flow-compact-home h1{font-size:21px;margin:0}
+#flow-root>.page.flow-compact-home h2{font-size:14px;margin:10px 0 6px}
+#flow-root>.page.flow-compact-home .flow-home-head p{font-size:11px}
+#flow-root>.page.flow-compact-home .flow-home-head>.row{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#flow-root>.page.flow-compact-home .flow-home-head button{font-size:11px;min-height:36px;padding:6px 7px}
+#flow-root>.page.flow-compact-home .flow-start-guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px}
+#flow-root>.page.flow-compact-home .flow-start-guide strong{font-size:11px}
+#flow-root>.page.flow-compact-home .flow-start-guide small{font-size:10px}
+#flow-root>.page.flow-compact-home .templates{gap:6px;margin:6px 0 10px}
+#flow-root>.page.flow-compact-home .template{padding:8px;min-height:0;gap:4px}
+#flow-root>.page.flow-compact-home .template strong{font-size:11px}
+#flow-root>.page.flow-compact-home .flow-card{padding:8px;gap:5px}
+#flow-root>.editor.editor.flow-premium .toolbar{padding:4px;gap:4px}
+#flow-root>.editor.editor.flow-single-toolbar .flow-editor-identity{flex-basis:100%;gap:5px}
+#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions{gap:3px;flex-wrap:wrap}
+#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions>button,#flow-root>.editor.editor.flow-single-toolbar .flow-main-actions>details>summary{min-height:34px;padding:5px 7px;font-size:11px}
+#flow-root>.editor.editor .flow-map-rail button{width:34px;height:34px}
+#flow-root .flow-coach{bottom:8px;left:8px;padding:9px;gap:5px;width:min(300px,calc(100% - 56px))}
+}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>
