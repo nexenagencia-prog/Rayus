@@ -1,0 +1,115 @@
+/* RAYUS / ORBIT — mobile presentation only. No application logic. */
+@media screen and (max-width: 599px) {
+:root {
+ --rm-bg:#07090d;--rm-panel:#11161e;--rm-line:#293441;--rm-ink:#f0f5fa;--rm-muted:#a2afbe;--rm-blue:#b7d4f4;--rm-accent:#b9dcf6;--rm-nav:68px;
+ --bg:var(--rm-bg);--panel:var(--rm-panel);--line:var(--rm-line);--text:var(--rm-ink);--muted:var(--rm-muted);
+ --font:-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",Arial,sans-serif;
+}
+html{background:var(--rm-bg)}
+body{background:var(--rm-bg);color:var(--rm-ink);font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased}
+body .shell:not([hidden]){padding-bottom:calc(var(--rm-nav) + env(safe-area-inset-bottom,0px) + 18px);min-height:100dvh}
+body .sidebar,body.capture-home .sidebar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;min-height:0;background:#090c11;background-image:none;border:0;border-bottom:1px solid #202a35;box-shadow:none}
+body .sidebar .brand{grid-column:1;grid-row:1;margin:0;padding:0;align-self:center}
+body .sidebar .brand .rayus-wordmark{width:92px;max-width:100%;height:auto}
+body .sidebar #rayusSignOut{grid-column:3;grid-row:1;min-width:44px;min-height:44px;padding:8px;border-radius:14px;background:#111820;border:1px solid #273340}
+body .sidebar #crmNotifications{grid-column:2;grid-row:1}
+body .sidebar #crmNotifications .crm-bell{min-height:44px;min-width:44px;border-radius:14px}
+body .sidebar #crmAlertPanel{max-width:calc(100vw - 24px)}
+body .sidebar #nav{position:fixed;inset:auto 8px calc(8px + env(safe-area-inset-bottom,0px)) 8px;width:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(48px,1fr);align-items:stretch;gap:2px;min-height:var(--rm-nav);padding:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border:1px solid #314050;border-radius:23px;background:#121923;box-shadow:0 6px 20px #0005;z-index:42;white-space:nowrap;overscroll-behavior-x:contain}
+body .sidebar #nav::-webkit-scrollbar{display:none}
+body .sidebar #nav a{min-height:54px;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:5px 2px;border:0;border-radius:17px;color:#a5b1c0;background:transparent;box-shadow:none;font-size:10px;line-height:1.2;text-align:center;white-space:normal}
+body .sidebar #nav a.active{background:#d2e6f7;color:#101b29;box-shadow:none}
+body .sidebar #nav a .navicon{width:21px;height:21px;font-size:0;display:grid;place-items:center;flex:none}
+body .sidebar #nav a .navicon:before{content:"";display:block;width:20px;height:20px;background:currentColor;mask:var(--rm-icon,none) center/contain no-repeat;-webkit-mask:var(--rm-icon,none) center/contain no-repeat}
+body .sidebar #nav a:not([href="#search"]):not([href="#campaigns"]):not([href="#crm"]):not([href="#flow"]):not([href="#tenders"]):not([href="#settings"]) .navicon{font-size:18px}
+body .sidebar #nav a:not([href="#search"]):not([href="#campaigns"]):not([href="#crm"]):not([href="#flow"]):not([href="#tenders"]):not([href="#settings"]) .navicon:before{display:none}
+body .sidebar #nav a[href="#search"]{--rm-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");--rm-label:"Busca"}
+body .sidebar #nav a[href="#campaigns"]{--rm-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 3 3 10l7 4 4 7 7-18ZM10 14l11-11'/%3E%3C/svg%3E");--rm-label:"Campanhas"}
+body .sidebar #nav a[href="#crm"]{--rm-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='2'/%3E%3Crect x='14' y='3' width='7' height='7' rx='2'/%3E%3Crect x='3' y='14' width='7' height='7' rx='2'/%3E%3Crect x='14' y='14' width='7' height='7' rx='2'/%3E%3C/svg%3E");--rm-label:"CRM"}
+body .sidebar #nav a[href="#flow"]{--rm-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v4M5 17v-6h14v6'/%3E%3Crect x='9' y='2' width='6' height='5' rx='1.5'/%3E%3Crect x='2' y='17' width='6' height='5' rx='1.5'/%3E%3Crect x='16' y='17' width='6' height='5' rx='1.5'/%3E%3C/svg%3E");--rm-label:"Fluxos"}
+body .sidebar #nav a[href="#tenders"]{--rm-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='2'/%3E%3Cpath d='M9 8h6M9 12h6M9 16h4'/%3E%3C/svg%3E");--rm-label:"Editais"}
+body .sidebar #nav a[href="#settings"]{--rm-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='8' cy='6' r='2' fill='white'/%3E%3Ccircle cx='15' cy='12' r='2' fill='white'/%3E%3Ccircle cx='10' cy='18' r='2' fill='white'/%3E%3C/svg%3E");--rm-label:"Ajustes"}
+body .sidebar #nav a:is([href="#search"],[href="#campaigns"],[href="#crm"],[href="#flow"],[href="#tenders"],[href="#settings"])>span:last-child{font-size:0}
+body .sidebar #nav a:is([href="#search"],[href="#campaigns"],[href="#crm"],[href="#flow"],[href="#tenders"],[href="#settings"])>span:last-child:after{content:var(--rm-label);font-size:10px;letter-spacing:-.03em;font-weight:550}
+body .sidebar #nav a:focus-visible{outline:2px solid #f0f5fa;outline-offset:-2px}
+body #view,body.capture-home #view{width:100%!important;padding:14px 16px 20px!important;max-width:none;animation:none;min-width:0}
+body #rayusProfileBar,body.capture-home #rayusProfileBar{width:calc(100% - 32px);padding:12px 0 0;gap:10px;justify-content:space-between;align-items:center}
+body #rayusProfileOpen{gap:9px;font-size:14px;font-weight:500}
+body #rayusProfileAvatar{width:42px;height:42px;border-radius:14px;background:#1d2a3b}
+body .rayus-profile-clock{font-size:11px;color:var(--rm-muted)}
+body .rayus-profile-clock:before{display:none}
+body #view :is(h1,.page-head h1,.prospect-head h1){font-family:var(--font);font-size:clamp(28px,8vw,38px);font-weight:400;line-height:1.04;letter-spacing:-.065em;color:var(--rm-ink);margin:5px 0 9px}
+body #view h2{font-family:var(--font);font-size:20px;font-weight:500;letter-spacing:-.04em;line-height:1.18;color:var(--rm-ink)}
+body #view h3{font-family:var(--font);font-size:15px;font-weight:550;letter-spacing:-.025em;line-height:1.25}
+body #view :is(p,small,.muted){color:var(--rm-muted)}
+body #view .page-head{gap:9px;margin:0 0 16px}
+body #view .page-head p{font-size:13px;line-height:1.5}
+body #view .eyebrow{font-family:var(--font);font-size:10px;letter-spacing:.15em;font-weight:600;color:#a0b3ca}
+body #view :is(.card,.prospect-form,.history-panel,.results-header,.sample-result,.campaign-list-row,.campaign-home-bar,.campaign-message,.rt-result,.rt-kpi){background:linear-gradient(145deg,#18212c 0%,#10151d 64%);border:1px solid #2c3948;border-radius:19px;box-shadow:none;animation:none}
+body #view :is(.card,.prospect-form,.results-header,.history-panel){padding:15px}
+body #view :is(.card,.sample-result,.campaign-list-row,.rt-result){min-width:0}
+body #view :is(.grid,.stack,.prospect-layout){gap:10px}
+body #view :is(.metric,.rt-value,.cd-metric strong){font-family:var(--font);font-weight:400;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+body #view :is(.metric,.rt-value){font-size:clamp(26px,7vw,36px);line-height:1.1}
+body #view :is(.button,button):not(.ghost):not(.danger):not(.cd-round):not(.cd-color):not(.cd-heat-button):not(.cd-progress-tab):not(.cd-chip):not(.cd-task-bell):not(.cd-transfer-toggle):not(.cd-lost-toggle):not(.cd-photo-pencil):not(.cd-loss-choice):not(.cd-loss-edit):not(.cd-return-cancel):not(.rt-tag):not([role="tab"]){border-radius:13px}
+body #view :is(button,.button):not(.cd-round):not(.cd-color):not(.cd-photo-pencil):not(.cd-heat-button):not(.cd-progress-dot):not(.cd-task-bell){min-height:44px;font-family:var(--font);touch-action:manipulation}
+body #view :is(.ghost,.secondary),body #view button.ghost{background:#1b2532;color:#e4edf6;border-color:#354456;border-radius:13px;box-shadow:none}
+body #view :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea),body #rayusProfileDialog :is(input,select,textarea){background:#090e15;border:1px solid #354355;color:#f0f5fa;border-radius:13px;font-family:var(--font);font-size:16px;min-height:46px;box-shadow:none}
+body #view label{font-size:12px;color:#bac8d7;font-weight:500}
+body #view :is(input,textarea,select):focus-visible{outline:2px solid #a4c9ed;outline-offset:1px}
+body #view .pill{border-radius:99px;background:#253343;color:#d2e2f2;font-family:var(--font);font-weight:500}
+body #view .pill.ok{background:#153731;color:#a8ecdc}
+body #view .notice{background:#13212d;border-color:#344a5f;border-radius:14px;color:#c7d9ea}
+body.capture-home #view .prospect-form{background:radial-gradient(ellipse at 95% 0%,#263e59 0%,transparent 55%),#121923;border-color:#34485c;padding:15px}
+body.capture-home #view .prospect-form:before{display:none}
+body.capture-home #view .prospect-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.capture-home #view .prospect-fields label:nth-child(-n+2),body.capture-home #view .prospect-fields .rayus-suggest-field,body.capture-home #view .prospect-fields .capture{grid-column:1/-1}
+body.capture-home #view .prospect-fields .capture{min-height:50px;border-radius:15px;font-size:15px}
+body.capture-home #view .results-header h2{font-size:20px}
+body.capture-home #view .results-toolbar{gap:8px!important}
+body.capture-home #view .rayus-result-compact{border-radius:19px;padding:13px!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+body.capture-home #view .rayus-result-compact .sample-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important}
+body.capture-home #view .rayus-result-compact .sample-actions :is(button,a,select){min-width:0;white-space:normal;overflow-wrap:anywhere}
+body.capture-home #view .rayus-search-counter .rayus-counter-reels{background:#090e15;border-color:#35465a;box-shadow:none}
+body.capture-home #view .rayus-search-counter-label{color:#b1c4d8;font-size:10px}
+body.capture-home #view .rayus-search-progress{background:#172b37;border-radius:14px;border-color:#3b6071}
+body #view .crm-desk{gap:20px}
+body #view .crm-desk .cd-metrics{gap:7px}
+body #view .crm-desk .cd-metric{background:linear-gradient(155deg,#25384e,#121923);border:1px solid #34455a;border-radius:16px;padding:10px!important}
+body #view .crm-desk .cd-metric strong{font-size:clamp(22px,6vw,32px)}
+body #view .crm-desk .cd-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+body #view .crm-desk .cd-progress-card{border-radius:20px;border-color:#3a4b5d;padding:14px;min-height:0}
+body #view .crm-desk .cd-progress-card .cd-progress-panel{border-radius:15px}
+body #view .crm-desk .cd-card:not(.cd-progress-card){border-radius:19px}
+body #view .crm-desk :is(.cd-primary,.cd-chip){border-radius:99px}
+body #view .crm-desk .cd-filters{padding-bottom:4px;scrollbar-width:none}
+body #view .rayus-email-workspace .campaign-list-row{padding:15px;gap:12px}
+body #view .rayus-email-workspace .campaign-list-actions{display:flex;flex-wrap:wrap;gap:8px}
+body #view .rayus-email-workspace .campaign-list-actions>*{flex:1 1 120px}
+body #view .ray-tender .rt-hero{background:radial-gradient(ellipse at 100% 0%,#2b425e,transparent 62%),#111923;border-color:#34485c;border-radius:21px;padding:19px}
+body #view .ray-tender .rt-kpis{gap:7px}
+body #view .ray-tender .rt-result{padding:14px}
+body #view .ray-tender .rt-query{border-radius:18px}
+body #view[data-rayus-route="settings"] .card{padding:17px}
+body #view[data-rayus-route="flow"] #rayusFlowFrame:not(.rayus-flow-wide){height:calc(100dvh - 170px - env(safe-area-inset-bottom,0px))!important;min-height:320px!important;border-radius:19px!important;border:1px solid #2c3948}
+body footer,body.capture-home footer{width:calc(100% - 32px);padding:14px 0;color:#8291a4;border-color:#26303e}
+body dialog{background:#121a24;color:#f0f5fa;border:1px solid #394b61;border-radius:24px;padding:18px;max-width:calc(100% - 24px);max-height:calc(100dvh - 32px)}
+body #toast{bottom:calc(var(--rm-nav) + env(safe-area-inset-bottom,0px) + 24px);border-radius:14px;z-index:50}
+body #rayusAuth:not([hidden]){background:radial-gradient(ellipse at 90% 10%,#213a55,transparent 52%),#07090d;font-family:var(--font);padding:20px}
+body #rayusAuth .rayus-auth-wrap{border-radius:24px;border-color:#33475a}
+body #rayusAuth .rayus-auth-form{background:#121923;border-color:#34455a}
+body #rayusAuth .rayus-auth-form h2{font-family:var(--font);font-weight:400;letter-spacing:-.045em}
+body #rayusAuth .rayus-auth-form input{font-size:16px;min-height:48px;border-radius:13px;background:#090e15;border-color:#354355}
+body #rayusAuth #rayusAuthSubmit{min-height:48px;border-radius:14px}
+body #rayusAuthLoading{background:#07090d}
+body :is(button,a):focus-visible{outline-offset:2px}
+}
+@media screen and (max-width: 359px) {
+body .sidebar #nav{inset-inline:4px;grid-auto-columns:minmax(46px,1fr);padding:4px}
+body #view,body.capture-home #view{padding-inline:12px!important}
+body .sidebar #nav a>span:last-child:after{font-size:9px}
+body .rayus-profile-clock{white-space:normal}
+}
+@media screen and (max-width:599px) and (prefers-reduced-motion:reduce) {
+body #view *,body .sidebar #nav *{animation-duration:0.01ms!important;transition-duration:0.01ms!important}
+}

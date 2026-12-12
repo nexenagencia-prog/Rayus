@@ -1,0 +1,33 @@
+/* Rayus Orbit — mobile editor and internal workspace only; public customer flow untouched. */
+@media screen and (max-width: 599px) {
+body:has(#flow-root > :is(.editor,.page)){background:#07090d;color:#f0f5fa;font-family:-apple-system,BlinkMacSystemFont,Inter,"Helvetica Neue",Arial,sans-serif}
+#flow-root > :is(.editor,.page){--bg:#07090d;--panel:#121923;--line:#344355;--text:#f0f5fa;--muted:#a2afbe;font-family:inherit;max-width:100%;min-width:0}
+#flow-root > .page{padding:12px 8px 18px}
+#flow-root > .page h1,#flow-root .flow-bento-head h1{font-size:clamp(28px,8vw,38px);font-weight:400;letter-spacing:-.06em;line-height:1.06}
+#flow-root > .page h2{font-weight:500;letter-spacing:-.04em}
+#flow-root > .page :is(.hero,.flow-bento-tile,.template,.flow-card,.flow-start-guide,.ux-flow-steps>div){border:1px solid #34465b;border-radius:18px;background:linear-gradient(150deg,#24364b,#111821);box-shadow:none;color:#f0f5fa}
+#flow-root .flow-bento-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+#flow-root .flow-bento-home .flow-hero-tile{min-height:220px;background:radial-gradient(ellipse at 100% 0%,#385578,transparent 65%),#111821}
+#flow-root .flow-bento-home .flow-demo-tile{min-height:235px;background:linear-gradient(145deg,#253b53,#121a24)}
+#flow-root .flow-bento-home :is(.flow-path-tile,.flow-insight-tile){min-height:150px;background:linear-gradient(145deg,#23364b,#111923)}
+#flow-root .flow-bento-home .flow-chat-preview{background:#101923;border-color:#40556b;backdrop-filter:none;box-shadow:none}
+#flow-root .flow-bento-home .flow-chat-bubble{background:#25384c}
+#flow-root .flow-bento-home .flow-chat-answer{background:#c6e0f4;color:#132234}
+#flow-root > .page :is(p,small){color:#b4c2d1}
+#flow-root > .page :is(button,.template){min-height:44px;border-radius:13px;font-family:inherit}
+#flow-root > .editor.editor{background:#0a0f16;padding:5px;gap:6px}
+#flow-root > .editor.editor :is(.toolbar,.palette,.inspector){background:#131c27;border-color:#35465a;border-radius:14px;box-shadow:none}
+#flow-root > .editor.editor .toolbar h1{font-weight:450;letter-spacing:-.04em}
+#flow-root > .editor.editor .workspace{gap:6px}
+#flow-root > .editor.editor .canvas{background-color:#090e15;border:1px solid #35465a;border-radius:15px;box-shadow:none}
+#flow-root > .editor.editor .node{background:#172331;border-color:#52667b;border-radius:14px;box-shadow:none}
+#flow-root > .editor.editor .node.selected{border-color:#b5d6f5}
+#flow-root > .editor.editor .node .node-head{background:#233449;border-color:#44586e}
+#flow-root > .editor.editor .node .node-body :is(input,textarea,select){background:#0d141e;border-color:#40536a;color:#f0f5fa}
+#flow-root > .editor.editor :is(.toolbar,.palette,.inspector,.flow-map-rail) button{border-radius:11px;min-height:44px;touch-action:manipulation}
+#flow-root > .editor.editor .flow-main-actions>details>summary{min-height:44px;border-radius:11px}
+#flow-root > .editor.editor .palette-item>button:first-child{min-height:44px}
+#flow-root > .editor.editor .inspector :is(input,textarea,select){font-size:16px;min-height:44px;background:#0b1119;border-color:#40536a;color:#f0f5fa;border-radius:12px}
+#flow-root > .editor.editor .flow-map-rail button{width:44px;height:44px}
+body:has(#flow-root > .editor) :is(#flow-settings,#flow-save-dialog,#flow-connect-dialog,#flow-share-dialog,#flow-visits-dialog,#flow-preview){background:#141e2a;border-color:#40536a;border-radius:20px}
+}
