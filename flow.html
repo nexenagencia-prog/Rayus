@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-premium-assist"></script><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-reference-compact"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -119,4 +119,55 @@
 #flow-assist-dialog .flow-suggestion{display:grid;gap:7px;border:1px solid #38383f;background:#222226;border-radius:9px;padding:12px}
 #flow-assist-dialog .flow-suggestion button{font-size:12px;padding:8px 10px}
 @media(prefers-reduced-motion:reduce){#flow-root .node{transition:none!important}}
+
+/* Compact, reference-led editor surface. */
+#flow-root>.editor.editor.flow-premium{height:100%;height:100dvh;min-height:0;padding:5px;gap:4px;grid-template-rows:auto minmax(0,1fr);background:#101011}
+body:has(#flow-root>.editor){height:100%;overflow:hidden}
+body:has(#flow-root>.editor) #flow-root{height:100%;min-height:0}
+#flow-root>.editor.editor.flow-premium .toolbar{background:#111113;border-color:#242427;border-radius:8px;padding:5px 8px;min-height:40px}
+#flow-root>.editor.editor.flow-premium .workspace{position:relative;min-height:0;border:0;border-radius:7px;background:#0b0b0c}
+#flow-root>.editor.editor.flow-premium .canvas{height:100%;min-height:0;max-height:none;background-color:#0c0c0e;background-image:radial-gradient(circle,#242427 .65px,transparent .8px);background-size:19px 19px}
+#flow-root>.editor.editor.flow-premium .node[data-node]{background:#1b1b1e;border:1px solid #333337;border-radius:12px;box-shadow:0 3px 9px #0004}
+#flow-root>.editor.editor.flow-premium .node[data-node].selected{background:radial-gradient(ellipse 70% 40px at 88% 0%,#55598033,transparent 100%),#1e1e22;border-color:#555464;box-shadow:0 0 12px #736b9a17}
+#flow-root>.editor.editor.flow-premium .node .node-head{padding:9px 10px;gap:5px;font-size:12px}
+#flow-root>.editor.editor.flow-premium .premium-type-icon{height:20px;width:20px;border:0;background:#29292d;border-radius:6px;font-size:12px}
+#flow-root>.editor.editor.flow-premium .node .node-body{padding:0 9px 9px;gap:7px}
+#flow-root>.editor.editor.flow-premium .premium-copy{background:#141416;border:0;border-radius:8px;gap:4px;padding:8px}
+#flow-root>.editor.editor.flow-premium .node .premium-copy textarea{background:transparent;border:0;padding:2px 3px;font-size:12px;line-height:1.45;min-height:52px;height:57px;resize:vertical;color:#b8b8bf}
+#flow-root>.editor.editor.flow-premium .node .premium-copy textarea.node-title-field{color:#f0f0f2;font-size:14px;font-weight:600;line-height:1.3;height:38px;min-height:36px;resize:vertical;letter-spacing:-.025em}
+#flow-root>.editor.editor.flow-premium .node .premium-copy textarea:focus{outline:1px solid #77738a;outline-offset:1px}
+#flow-root>.editor.editor.flow-premium .premium-choice-label{font-size:10px;letter-spacing:0;color:#8e8e95}
+#flow-root>.editor.editor.flow-premium .node .ux-choice{padding:4px 6px;gap:2px;border:1px solid #303033;background:#171719;border-radius:7px}
+#flow-root>.editor.editor.flow-premium .node .clean-choice-row input{background:transparent;border:0;padding:4px 0;font-size:12px}
+#flow-root>.editor.editor.flow-premium .node .premium-destination summary{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;color:#9696a2;cursor:pointer}
+#flow-root>.editor.editor.flow-premium .node .premium-destination[open]{padding-bottom:4px}
+#flow-root>.editor.editor.flow-premium .node .premium-destination[open] summary{margin-bottom:5px}
+#flow-root>.editor.editor.flow-premium .node .flow-add-choice{padding:5px;font-size:11px;border-color:#36363c;background:transparent}
+#flow-root>.editor.editor.flow-premium .node .flow-port{width:18px;height:18px;min-height:18px;border-color:#414148;background:#27272c;color:#bab1f0}
+#flow-root>.editor.editor.flow-premium .edges>path.premium-edge,#flow-root>.editor.editor.flow-premium .edges>path.premium-edge-active,#flow-root>.editor.editor.flow-premium .edges>path.premium-edge-glow{stroke:revert-layer}
+#flow-root>.editor.editor.flow-premium .edges>path.premium-edge{stroke-width:1.2;opacity:.85}
+#flow-root>.editor.editor.flow-premium .edges>path.premium-edge-active{stroke-width:1.8;opacity:1}
+#flow-root>.editor.editor.flow-premium .edges>path.premium-edge-glow{stroke-width:5;opacity:.14}
+#flow-root .flow-map-rail{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:grid;gap:4px;padding:4px;border:1px solid #2d2d31;border-radius:9px;background:#18181b;z-index:10}
+#flow-root>.editor.editor .flow-map-rail button{height:30px;width:30px;min-width:30px;padding:0;display:grid;place-items:center;border:1px solid #2d2d32;border-radius:6px;background:#252527;color:#d8d8dd;font-size:16px}
+#flow-root>.page.flow-compact-home{max-width:1280px;padding:16px 18px;background:transparent}
+#flow-root>.page.flow-compact-home .flow-home-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+#flow-root>.page.flow-compact-home h1{font-size:25px;font-weight:600;letter-spacing:-.035em}
+#flow-root>.page.flow-compact-home h2{font-size:15px;font-weight:550;margin:16px 0 8px}
+#flow-root>.page.flow-compact-home .flow-home-head p{font-size:12px;color:#aaaab1;margin-top:4px}
+#flow-root>.page.flow-compact-home .flow-home-head button{font-size:12px;padding:8px 12px;min-height:34px}
+#flow-root>.page.flow-compact-home .flow-home-help{padding:8px 10px;border:1px solid #303034;border-radius:8px;font-size:12px;background:#1b1b1e;color:#d3d3d9}
+#flow-root>.page.flow-compact-home .flow-home-help summary{cursor:pointer;font-size:12px}
+#flow-root>.page.flow-compact-home .flow-home-help[open]>*+*{margin-top:8px}
+#flow-root>.page.flow-compact-home .templates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin:8px 0 18px}
+#flow-root>.page.flow-compact-home .template{min-height:0;display:grid;grid-template-columns:26px minmax(0,1fr) 10px;align-items:center;gap:8px;padding:10px;background:#1c1c1f;border-color:#303033;border-radius:9px}
+#flow-root>.page.flow-compact-home .template strong{font-size:12px;font-weight:600;display:block}
+#flow-root>.page.flow-compact-home .template small{font-size:10px;line-height:1.3;display:block;margin-top:3px}
+#flow-root>.page.flow-compact-home .template-icon{width:26px;height:26px;font-size:13px;border-radius:6px;background:#27272d}
+#flow-root>.page.flow-compact-home .template-arrow{font-size:11px;color:#92929a}
+#flow-root>.page.flow-compact-home .flow-list{gap:8px;margin:8px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))}
+#flow-root>.page.flow-compact-home .flow-card{padding:11px;gap:7px;background:#1c1c1f;border-color:#303033;border-radius:9px}
+#flow-root>.page.flow-compact-home .flow-card>.row{padding-top:5px}
+#flow-root>.page.flow-compact-home .flow-card>.row button{padding:6px 9px;font-size:11px}
+@media(max-width:600px){#flow-root>.page.flow-compact-home{padding:10px}#flow-root>.page.flow-compact-home .templates{grid-template-columns:repeat(2,minmax(0,1fr))}#flow-root>.page.flow-compact-home .template{grid-template-columns:22px minmax(0,1fr);padding:8px;gap:5px}#flow-root>.page.flow-compact-home .template-arrow{display:none}#flow-root .flow-map-rail{right:5px}}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>
