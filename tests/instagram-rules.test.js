@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {evaluate}=require('../lib/rayus-instagram-rules');
+const now=Date.now(),event={id:'1',accountId:'a',kind:'comment',at:now-1000,text:' QUÉRO '};
+const rule={enabled:true,accountId:'a',trigger:'comment',match:'exact',keyword:'quero',reply:'Olá! Quer saber mais?'};
+const ctx={now,accountId:'a'};
+assert.equal(evaluate(event,[rule],ctx).kind,'private_reply');
+assert.equal(evaluate(event,[rule],{...ctx,privateReplySent:true}),null);
+assert.equal(evaluate(event,[rule],{...ctx,accountId:'b'}),null);
+assert.equal(evaluate({...event,echo:true},[rule],ctx),null);
+assert.equal(evaluate({...event,at:now-7*86400000},[rule],ctx),null);
+assert.equal(evaluate({...event,kind:'direct',at:now-86400000},[{...rule,trigger:'direct'}],ctx),null);
+assert.equal(evaluate({...event,kind:'direct'},[{...rule,trigger:'direct'}],ctx).kind,'direct_reply');
+assert.equal(evaluate(event,[rule],{...ctx,optedOut:true}),null);
+assert.equal(evaluate(event,[{...rule,enabled:false}],ctx),null);
+assert.equal(evaluate({...event,live:true},[rule],ctx),null);
+console.log('Instagram rule tests passed');
