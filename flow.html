@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-ux"></script><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261211-graphite"><script defer src="/flow.js?v=20261212-clean-guide"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -17,4 +17,32 @@
 #flow-root>.editor.editor .node .node-body label{display:grid;gap:4px;font-size:11px;line-height:1.4;margin:0}
 #flow-root>.editor.editor .node .ux-choice select{width:100%;min-width:0;padding:5px;font-size:11px}
 @media(max-width:600px){#flow-root .ux-flow-steps{grid-template-columns:1fr}#flow-root .ux-flow-steps>div{padding:10px}}
+
+#flow-root .flow-explainer{display:grid;gap:8px;margin:12px 0 18px;padding:14px 16px;border:1px solid #39393d;border-radius:10px;background:#242426}
+#flow-root .flow-explainer p{margin:0;color:#b9b9c1;font-size:13px;line-height:1.5}
+#flow-root .flow-example-path{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;color:#bcbcc3}
+#flow-root .flow-example-path span:nth-child(odd){padding:6px 9px;border:1px solid #47474b;border-radius:6px;color:#eaeaec}
+#flow-root .flow-simple-menu{position:relative;min-width:0;z-index:1}
+#flow-root .flow-simple-menu[open]{z-index:90}
+#flow-root .flow-simple-menu summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;padding:7px 10px;background:#272729;border:1px solid #3d3d41;border-radius:8px;font-size:12px;color:#ededf0}
+#flow-root .flow-simple-menu summary::-webkit-details-marker{display:none}
+#flow-root .flow-simple-menu summary:after{content:"⌄";color:#aaa}
+#flow-root .flow-simple-menu-body{position:absolute;top:calc(100% + 5px);right:0;display:grid;gap:5px;min-width:175px;max-height:min(45dvh,350px);overflow:auto;padding:7px;border:1px solid #48484d;border-radius:9px;background:#242426;box-shadow:0 6px 18px #0006}
+#flow-root .flow-simple-menu-body button,#flow-root .flow-simple-menu-body a{display:block;text-align:left;padding:8px 10px;font-size:12px;white-space:normal}
+#flow-root .flow-add-menu summary{background:#e7e7e9;color:#171719;border-color:#e7e7e9;font-weight:600}
+#flow-root .flow-add-menu button[data-flow-type]{border-left:3px solid var(--kind)}
+#flow-root>.editor.editor .toolbar,#flow-root>.editor.editor .public-link,#flow-root>.editor.editor .flow-controls{overflow:visible;position:relative}
+#flow-root>.editor.editor .toolbar{z-index:35;padding:7px 10px}
+#flow-root>.editor.editor .public-link{z-index:30}
+#flow-root>.editor.editor .flow-clean-controls{display:flex;justify-content:space-between;gap:10px;align-items:center;z-index:25;padding:8px 10px;border-top:1px solid #29292b}
+#flow-root .flow-inline-guide{display:grid;gap:3px;flex:1 1 230px;min-width:0}
+#flow-root .flow-inline-guide strong{font-size:12px;color:#eeeef0}
+#flow-root .flow-inline-guide small{font-size:11px;line-height:1.35;color:#b4b4bc}
+#flow-root>.editor.editor .node .clean-choice-row{grid-template-columns:minmax(0,1fr) 25px}
+#flow-root>.editor.editor .node .flow-answer-options summary{cursor:pointer;font-size:10px;color:#aaaab1}
+#flow-root>.editor.editor .node .flow-answer-options button{width:auto;min-height:26px;font-size:10px;padding:4px 6px}
+#flow-share-dialog .flow-share-more{border-top:1px solid #39393d;padding-top:10px}
+#flow-share-dialog .flow-share-more summary{cursor:pointer;font-size:13px}
+#flow-share-dialog .flow-share-more[open]>*+*{margin-top:8px}
+@media(max-width:600px){#flow-root>.editor.editor .toolbar button{min-height:32px}#flow-root>.editor.editor .flow-clean-controls{gap:5px}#flow-root .flow-inline-guide{flex-basis:100%}#flow-root .flow-add-menu .flow-simple-menu-body{right:auto;left:0}#flow-root .flow-simple-menu-body{max-height:35dvh}}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>
