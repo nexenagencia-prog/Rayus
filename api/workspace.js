@@ -32,6 +32,7 @@ async function semanticGuide(req,res,u){
 
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
+ if(String(req.query?.support)==='1')return require('../lib/rayus-support').support(req,res);
  const u=await getUser(req);if(!u)return res.status(401).json({error:'Entre na sua conta.'});
  if(req.method!=='GET'&&(req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json')))return res.status(405).json({error:'Solicitação inválida.'});
  if(req.method==='POST'&&String(req.query?.guide)==='1'){const entitled=await require('../lib/rayus-auth').requireUser(req,res);if(!entitled)return;if(!await securityProtect(req,res,'guide',{user:u.id}))return;try{return await semanticGuide(req,res,u)}catch{return res.status(400).json({error:'Solicitação inválida.'})}}

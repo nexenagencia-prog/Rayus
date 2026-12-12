@@ -265,3 +265,45 @@ body:has(#flow-root > .editor) :is(#flow-settings,#flow-save-dialog,#flow-connec
 body:has(#flow-root > .editor) #flow-preview{background:#222224;border-color:#414146;box-shadow:0 20px 70px #0009}
 body:has(#flow-root > .editor) #flow-preview .preview-header{background:#29292b;border-color:#414146}
 body:has(#flow-root > .editor) #flow-preview .preview-header button{background:#303033;border-color:#45454a;color:#e9e9ed}
+
+/* Editorial bento: only the automation start screen. */
+#flow-root .flow-bento-home{max-width:1180px;padding:24px clamp(14px,3vw,36px) 32px;background:transparent;color:#f4f4f2}
+#flow-root .flow-bento-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:23px;flex-wrap:wrap}
+#flow-root .flow-bento-head h1{font-size:clamp(29px,4vw,46px);font-weight:550;letter-spacing:-.065em;margin-top:5px}
+#flow-root .flow-overline{font-size:10px;font-weight:650;letter-spacing:.16em;color:#b1bdb9}
+#flow-root .flow-bento-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;margin-bottom:30px}
+#flow-root .flow-bento-tile{position:relative;overflow:hidden;min-width:0;border:1px solid #363d3b;border-radius:19px;padding:clamp(20px,3vw,32px);display:flex;flex-direction:column;gap:16px;text-decoration:none;background:#1c201f;color:#f4f4f2}
+#flow-root .flow-hero-tile{min-height:345px;isolation:isolate;background:radial-gradient(ellipse at 96% 88%,#196d60 0,transparent 54%),linear-gradient(125deg,#212826,#151a19 65%);align-items:flex-start;justify-content:center}
+#flow-root .flow-hero-tile>*:not(.flow-orbit){position:relative;z-index:1}
+#flow-root .flow-hero-tile h2{font-size:clamp(31px,4.5vw,55px);line-height:.99;letter-spacing:-.068em;font-weight:500}
+#flow-root .flow-hero-tile h2 span{color:#a6ebd7}
+#flow-root .flow-hero-tile p{max-width:31ch;color:#c0cbc7;line-height:1.5}
+#flow-root .flow-orbit{position:absolute;width:clamp(160px,28vw,320px);aspect-ratio:1;right:-9%;bottom:-18%;border-radius:50%;background:conic-gradient(from 30deg,#0d2923,#a5f3db,#2f8d75,#101e1c,#bddad0,#0d2923);opacity:.7;transform:rotate(-20deg);box-shadow:0 0 65px #49cbb72b;z-index:0}
+#flow-root .flow-orbit-core{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle at 20% 5%,#205d4f,#10201d 66%);box-shadow:inset 0 0 24px #061b18}
+#flow-root .flow-hero-tile button{background:#eaf2ee;color:#14221c;padding:12px 16px;border-radius:100px}
+#flow-root .flow-demo-tile{background:radial-gradient(ellipse at 100% 5%,#2f6053,transparent 60%),linear-gradient(145deg,#26312e,#1b1e1d);justify-content:space-between}
+#flow-root .flow-demo-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#flow-root .flow-demo-arrow{display:grid;place-items:center;width:30px;height:30px;border:1px solid #758b84;border-radius:50%;font-size:16px}
+#flow-root .flow-chat-preview{display:grid;gap:8px;max-width:335px;width:100%;margin:auto;position:relative;padding:13px;border:1px solid #6f8d8244;border-radius:14px;background:#17211dd9;box-shadow:0 12px 30px #0002}
+#flow-root .flow-chat-mark{width:27px;height:27px;border-radius:8px;background:#a6ebd7;color:#163b32;display:grid;place-items:center;font-weight:800}
+#flow-root .flow-chat-bubble,#flow-root .flow-chat-answer{font-size:12px;border-radius:10px;padding:10px 12px;max-width:90%;width:fit-content;line-height:1.45}
+#flow-root .flow-chat-bubble{background:#35463f;color:#eef3f0}
+#flow-root .flow-chat-answer{background:#b9e7d7;color:#16332a;justify-self:end}
+#flow-root .flow-chat-small{font-size:11px}
+#flow-root .flow-demo-tile h2,#flow-root .flow-insight-tile h2{font-weight:550;font-size:clamp(20px,2.8vw,30px);letter-spacing:-.045em;line-height:1.15;max-width:20ch;margin-bottom:7px}
+#flow-root .flow-demo-tile p,#flow-root .flow-insight-tile p,#flow-root .flow-path-tile p{color:#bfcac5;font-size:13px}
+#flow-root .flow-path-tile{justify-content:space-between;background:linear-gradient(120deg,#242827,#1b201e)}
+#flow-root .flow-path-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:relative}
+#flow-root .flow-path-rail>div{display:grid;gap:10px;align-content:start;padding:8px 0;font-size:12px}
+#flow-root .flow-path-rail b{display:grid;place-items:center;border:1px solid #56897a;border-radius:50%;width:35px;height:35px;color:#a6ebd7;font-weight:600}
+#flow-root .flow-insight-tile{background:linear-gradient(135deg,#2c3d36,#202522);align-items:flex-start}
+#flow-root .flow-insight-tile button{background:transparent;border:1px solid #6a8176;color:#eef4f0;border-radius:100px}
+#flow-root .flow-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#flow-root .flow-bento-templates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 27px}
+#flow-root .flow-bento-templates .template{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;background:#202423;border-color:#343b38;border-radius:12px;padding:14px 12px;color:#e7eeea;min-height:86px}
+#flow-root .flow-template-index{color:#9cd6c2;font-size:11px;letter-spacing:.04em}
+#flow-root .flow-bento-templates .template strong{display:block;font-size:14px;font-weight:600}
+#flow-root .flow-bento-templates .template small{display:block;font-size:11px;line-height:1.4}
+#flow-root .flow-bento-home .flow-card{background:#202423;border-color:#343b38}
+@media(max-width:760px){#flow-root .flow-bento-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#flow-root .flow-hero-tile{min-height:300px}#flow-root .flow-bento-templates{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#flow-root .flow-bento-home{padding:14px 10px 25px}#flow-root .flow-bento-grid{grid-template-columns:minmax(0,1fr);gap:10px}#flow-root .flow-bento-tile{border-radius:15px;padding:20px}#flow-root .flow-hero-tile{min-height:300px}#flow-root .flow-demo-tile{min-height:320px}#flow-root .flow-bento-head .row{width:100%}#flow-root .flow-bento-head .row button{flex:1;min-width:0;font-size:12px}#flow-root .flow-bento-templates .template{padding:10px 8px;gap:6px}#flow-root .flow-section-head small{display:none}}
