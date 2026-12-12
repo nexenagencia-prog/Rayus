@@ -6,7 +6,7 @@ const aliases={'xis':'5611203','xis / lancheria':'5611203','lancheria':'5611203'
 const clean=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 const iceCreamNiche=n=>/^(?:(?:sorvet\w*|gelat(?:o|os|eria|erias)|ice cream(?: shop| parlor)?|milkshakes?)(?: (?:gourmet|artesanal|artesanais|premium|especial|especiais))?)$/.test(clean(n));
 const iceCreamEvidence=x=>/\b(?:sorvet\w*|gelat(?:o|os|eria|erias)|ice cream|milkshakes?)\b/.test(clean([x.name,x.legalName,x.activity,x.website].filter(Boolean).join(' ')));
-function resolveAlias(niche){const t=clean(niche).replace(/\b(?:film\s*maker|filme\s*maker|video\s*maker|video\s*grafo|film\s*making)\b/g,'filmmaker');const compact=t.replace(/ /g,'');if(/^[0-9]{7}$/.test(compact))return compact;const direct=Object.entries(aliases).find(([k])=>clean(k)===t);if(direct)return direct[1];if(iceCreamNiche(t))return '5611203';if(/\b(cirurgiao plastico|cirurgioes plasticos|cirurgia plastica|abdominoplastia)\b/.test(t))return '8630503';if(/\b(ortoped\w*|traumatolog\w*|cardiolog\w*|dermatolog\w*|neurolog\w*|ginecolog\w*|pediatr\w*|urolog\w*|psiquiatr\w*|oftalmolog\w*|endocrinolog\w*|medic\w*)\b/.test(t))return '8630503';if(/\b(lash\s*designer|extensionista\s*de\s*cilios|extensao\s*de\s*cilios|cilios|ciliar)\b/.test(t))return '9602502';
+function resolveAlias(niche){const t=clean(niche).replace(/\b(?:film\s*maker|filme\s*maker|video\s*maker|video\s*grafo|film\s*making)\b/g,'filmmaker');const compact=t.replace(/ /g,'');if(/^[0-9]{7}$/.test(compact))return compact;const direct=Object.entries(aliases).find(([k])=>clean(k)===t);if(direct)return direct[1];if(/^(alfaiatarias?|alfaiates?|tailors?|tailoring|costura sob medida)$/.test(t))return '1412602';if(/^(vendedor(?:a|es|as)?|representante comercial|representantes comerciais|agente comercial|agentes comerciais)$/.test(t))return '4619200';if(/^(sdr|closers?|sales closer|sales development representative|pre vendas|promotores? de vendas|promocao de vendas)$/.test(t))return '7319002';if(iceCreamNiche(t))return '5611203';if(/\b(cirurgiao plastico|cirurgioes plasticos|cirurgia plastica|abdominoplastia)\b/.test(t))return '8630503';if(/\b(ortoped\w*|traumatolog\w*|cardiolog\w*|dermatolog\w*|neurolog\w*|ginecolog\w*|pediatr\w*|urolog\w*|psiquiatr\w*|oftalmolog\w*|endocrinolog\w*|medic\w*)\b/.test(t))return '8630503';if(/\b(lash\s*designer|extensionista\s*de\s*cilios|extensao\s*de\s*cilios|cilios|ciliar)\b/.test(t))return '9602502';
 if(/\b(designer\s*de\s*sobrancelhas?|design\s*de\s*sobrancelhas?|sobrancelhas?|brow\s*designer|micropigmenta\w*)\b/.test(t))return '9602502';
 if(/\b(nail\s*designer|nail\s*artist|nails?|unhas?|manicure|pedicure|alongamento\s*de\s*unhas?)\b/.test(t))return '9602501';
 if(/\b(massoterap\w*|massag\w*|massoterapia|massagista|drenagem\s*linfatica)\b/.test(t))return '9602502';
@@ -172,7 +172,7 @@ module.exports=async(req,res)=>{
  const securityUser=await require('../lib/rayus-auth').requireUser(req,res);if(!securityUser)return;
  if(req.method==='GET'&&req.query.status!=='1'&&!await securityProtect(req,res,'prospect',{user:securityUser.id}))return;
  if(req.method!=='GET'||req.query.status==='1')return unifiedSearch(req,res);
- const requestedState=stateCode(req.query.city);
+ const cityInput=String(req.query.city||'').trim(),cityKey=clean(cityInput);const explicitRadius=!!req.query.radius&&req.query.radius!=='municipio';const requestedState=explicitRadius&&['sao paulo','rio de janeiro'].includes(cityKey)?null:stateCode(cityInput);
  if(!eventBuyer(req.query.niche)&&!requestedState&&(!req.query.radius||req.query.radius==='municipio')){
   const city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim();
   if(req.query.cursor||req.query.noSite==='yes'||!city||!niche||city.length>100||niche.length>100)return unifiedSearch(req,res);
@@ -206,7 +206,7 @@ module.exports=async(req,res)=>{
  if(![5,10,20,50,100,150,200,400,500].includes(radius)||!city||!niche||city.length>100||niche.length>100||rawCursor.length>2000)return res.status(400).json({error:'Informe segmento, cidade e raio válidos.'});
  try{
   const all=await geographicCities();
-  const matches=requestedState?all.filter(x=>ufCodes[x.codigo_uf]===requestedState):municipalityMatches(all,city);
+  const matches=requestedState?all.filter(x=>ufCodes[x.codigo_uf]===requestedState):municipalityMatches(all,cityKey==='sao paulo'?'São Paulo, SP':cityKey==='rio de janeiro'?'Rio de Janeiro, RJ':city);
   if(!matches.length||(!requestedState&&matches.length!==1))return res.status(400).json({error:matches.length?'Há mais de uma cidade com esse nome. Informe cidade e UF.':'Localidade não encontrada. Informe um município, estado ou sigla da UF.',choices:matches.map(x=>x.nome+', '+ufCodes[x.codigo_uf])});
   const origin=requestedState?(matches.find(x=>Number(x.capital)===1)||matches[0]):matches[0];
   const nearby=(requestedState?matches:all).map(x=>({...x,distanceKm:distance(origin,x)})).filter(x=>requestedState||x.distanceKm<=radius).sort((a,b)=>a.distanceKm-b.distanceKm||a.codigo_ibge-b.codigo_ibge);
@@ -259,7 +259,8 @@ module.exports=async(req,res)=>{
      pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';return;
     }
     const rows=Array.isArray(body.results)?body.results:[];
-    results.push(...rows.filter(x=>!requestedState||stateCode(x.uf)===requestedState).map(x=>({...x,...(buyer?{status:'Potencial contratante — contratação não confirmada'}:{}),...(requestedState?{}:{distanceKm:Math.round(town.distanceKm*10)/10})})));
+     const broadRole=/^(sdr|closers?|sales closer|sales development representative|pre vendas|vendedor(?:a|es|as)?)$/.test(clean(niche));
+     results.push(...rows.filter(x=>!requestedState||stateCode(x.uf)===requestedState).map(x=>({...x,...(buyer?{status:'Potencial contratante — contratação não confirmada'}:broadRole?{status:'Atividade comercial relacionada — confirme a função'}:{}),...(requestedState?{}:{distanceKm:undefined,locationUnverified:true})})));
     sourceStatus.registry={count:rows.length,city:town.nome};
     if(body.classificationNote)notes.push(body.classificationNote);
     if(body.cursor&&body.cursor!==providerCursor){pos.provider=buyer?'evt:'+JSON.stringify([codeIndex,String(body.cursor)]):String(body.cursor);}

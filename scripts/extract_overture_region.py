@@ -31,7 +31,8 @@ def main():
             except (TypeError,ValueError,KeyError,AttributeError,OverflowError):continue
             if not r or not r['uf'] or (a.uf and r['uf']!=a.uf) or distance(a.lat,a.lon,r['latitude'],r['longitude'])>a.radius:continue
             if re.search(r'\b(private residence|private home|residential address|geographic feature|natural feature)\b',r['search_text']):continue
-            cat=r['category'].split(' / ')[0]
+            # Balance detailed categories rather than broad top-level groups to retain rare professions.
+            cat=r['category'] or 'unclassified'
             db.execute('insert or ignore into candidates values(?,?,?,?,?,?)',(r['id'],cat,int(bool(r['whatsapp_numbers'])),int(bool(r['phones'])),hashlib.sha256(r['id'].encode()).hexdigest(),json.dumps(r,ensure_ascii=False)))
         db.commit()
         total=db.execute('select count(*) from candidates').fetchone()[0]
