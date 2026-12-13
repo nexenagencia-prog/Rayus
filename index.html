@@ -85,4 +85,178 @@ body #view .crm-desk .cd-header .cd-heading>h1{display:none}
 <aside class="sidebar"><a class="brand" href="#search" aria-label="RAYUS — início"><svg class="rayus-wordmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 44" role="img" aria-label="RAYUS"><g fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter" stroke-linecap="square"><path d="M4 40V4H37L43 10V19L37 25H14M25 25L43 40"/><path d="M53 40L59 10L65 4H84L90 10L96 40M57 24H92"/><path d="M105 4L126 24L147 4M126 24V40"/><path d="M157 4V33L164 40H189L196 33V4"/><path d="M244 11L237 4H216L209 11V17L215 23H237L244 30V34L238 40H215L208 33"/></g></svg></a><div class="workspace"><span class="workspace-icon">R</span><div>Meu workspace<small>Operação comercial</small></div></div><p class="eyebrow nav-label">COMEÇAR</p><nav id="nav"><a href="#search"><span class="navicon">⌕</span><span>Buscar clientes</span></a><a href="#campaigns"><span class="navicon">↗</span><span>Minhas campanhas</span></a><a href="#crm"><span class="navicon">▤</span><span>CRM</span></a><a href="#flow"><span class="navicon">↗</span><span>Automações</span></a><a href="#tenders"><span class="navicon">▤</span><span>Licitações públicas</span></a><div class="nav-separator">CONFIGURAÇÕES</div><a href="#settings"><span class="navicon">⚙</span><span>Conectar ferramentas</span></a></nav><button id="rayusSignOut" type="button" class="ghost" aria-label="Sair da conta"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>Sair da conta</span></button><div class="sidebar-bottom"><div class="rayus-account"><small id="rayusAccountEmail"></small></div><span class="dot"></span> Workspace local<small>Versão inicial · sem disparos reais</small></div></aside>
 <main><header class="topbar"><button id="menu" class="ghost" aria-label="Abrir menu">☰</button><span>RAYUS <i>/</i> <strong id="crumb">Buscar clientes</strong></span><span class="status"><span class="dot"></span> Versão de teste</span></header><div id="rayusProfileBar"><button type="button" id="rayusProfileOpen" aria-haspopup="dialog"><span id="rayusProfileAvatar" aria-hidden="true">R</span><span id="rayusProfileGreeting">Olá!</span><span aria-hidden="true">⌄</span></button><div class="rayus-profile-clock" aria-label="Data e hora local"><time id="rayusProfileDate"></time><span aria-hidden="true" class="rayus-clock-separator">·</span><time id="rayusProfileTime"></time></div></div><section id="view" aria-live="polite"></section><footer>RAYUS</footer></main>
 </div><dialog id="rayusProfileDialog" aria-labelledby="rayusProfileTitle"><div class="profile-heading"><h2 id="rayusProfileTitle">Meu perfil</h2><button type="button" class="ghost" id="rayusProfileClose" aria-label="Fechar">✕</button></div><small id="rayusProfileEmail"></small><form id="rayusProfileForm"><div class="rayus-profile-preview" id="rayusProfilePreview" aria-hidden="true">R</div><label>Foto de perfil<input type="file" id="rayusProfileFile" accept="image/jpeg,image/png,image/webp"></label><button type="button" id="rayusProfileRemove" class="ghost">Remover foto</button><label>Nome completo<input id="rayusProfileName" maxlength="100" autocomplete="name" required></label><button type="submit">Salvar perfil</button></form><details><summary>Alterar senha</summary><form id="rayusProfilePassword"><label>Senha atual<input type="password" name="currentPassword" autocomplete="current-password" required maxlength="128"></label><label>Nova senha<input type="password" name="password" autocomplete="new-password" required minlength="10" maxlength="128"></label><label>Confirmar nova senha<input type="password" name="confirmation" autocomplete="new-password" required minlength="10" maxlength="128"></label><button type="submit">Salvar nova senha</button></form></details><details><summary>Alterar e-mail</summary><form id="rayusProfileChangeEmail"><label>Novo e-mail<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label>Senha atual<input type="password" name="currentPassword" autocomplete="current-password" required maxlength="128"></label><small>A mudança depende da confirmação por e-mail. Mantenha acesso aos dois endereços.</small><button type="submit">Solicitar alteração</button></form></details><p id="rayusProfileStatus" role="status" aria-live="polite"></p><button id="rayusProfileLogout" type="button" class="ghost">Sair da conta</button></dialog><dialog id="modal"><div id="modalBody"></div></dialog><div id="toast" role="status"></div><script defer src="/support-widget.js?v=20261212-context"></script>
+
+<style id="rayus-mobile-search-graphite">
+/* Search mobile only. Keep desktop and other modules unchanged. */
+.rg-range,.rg-result-summary{display:none}
+@media screen and (max-width:599px){
+body.capture-home{--rg-ink:#f4f4f2;--rg-muted:#b6b6b3;--rg-green:#add955;--rg-panel:#252625;background:#111211;color:var(--rg-ink)}
+body.capture-home .shell:not([hidden]){background-image:var(--grain,none),radial-gradient(ellipse at 10% 42%,#32343255,transparent 55%),radial-gradient(ellipse at 95% 5%,#34363460,transparent 46%),linear-gradient(155deg,#1b1c1b,#0e0f0e 62%,#171817);padding-bottom:24px;min-height:100dvh}
+body.capture-home .sidebar{position:relative;z-index:12;overflow:visible;background:transparent;padding:16px 18px 8px;border:0;box-shadow:none}
+body.capture-home .sidebar #rayusSignOut,body.capture-home .sidebar #crmNotifications .crm-bell{width:42px;height:42px;min-width:42px;min-height:42px;border:0;background:#ffffff0b;box-shadow:none;border-radius:50%;color:#eee}
+body.capture-home .sidebar #nav{position:absolute;inset:calc(100% + 66px) 16px auto;display:flex;align-items:center;justify-content:flex-start;width:auto;min-height:42px;height:44px;padding:0;gap:17px;background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;overflow-x:auto;overflow-y:hidden}
+body.capture-home .sidebar #nav a{position:relative;flex:0 0 auto;display:flex;justify-content:center;align-items:center;min-width:0;min-height:41px;height:41px;padding:0 1px 6px;color:var(--rg-muted);background:none;border:0;border-radius:0;box-shadow:none;white-space:nowrap}
+body.capture-home .sidebar #nav a .navicon{display:none}
+body.capture-home .sidebar #nav a.active{color:#fafafa;background:none}
+body.capture-home .sidebar #nav a.active:after{content:"";position:absolute;bottom:2px;left:1px;right:1px;height:2px;background:var(--rg-green);border-radius:9px}
+body.capture-home .sidebar #nav a>span:last-child:after{font-size:12px;font-weight:400;color:inherit;letter-spacing:-.025em}
+body.capture-home .sidebar #nav a[href="#search"]{--rm-label:"Buscar"}
+body.capture-home .sidebar #nav a[href="#flow"]{--rm-label:"Automações"}
+body.capture-home .sidebar #nav a[href="#tenders"]{--rm-label:"Licitar"}
+body.capture-home .sidebar #nav .nav-separator{display:none}
+body.capture-home #rayusProfileBar{position:relative;display:flex;align-items:flex-start;width:calc(100% - 36px);height:58px;min-height:58px;box-sizing:border-box;padding:5px 0 0;margin:0 auto 52px;gap:8px}
+body.capture-home #rayusProfileOpen{align-items:center;min-height:44px;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:19px;letter-spacing:-.04em;color:#f5f5f4;gap:10px}
+body.capture-home #rayusProfileAvatar{width:43px;height:43px;border:0;background:#2d2e2c;border-radius:50%}
+body.capture-home .rayus-profile-clock{position:absolute;left:54px;top:37px;font-size:11px;line-height:1.2;color:var(--rg-muted)}
+body.capture-home #view{box-sizing:border-box;width:100%!important;padding:6px 16px 20px!important;min-width:0;overflow:visible;display:flex;flex-direction:column;gap:12px;color:var(--rg-ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Inter,Arial,sans-serif}
+body.capture-home #view>.rm-scene-search{display:none!important}
+body.capture-home #view>.rayus-guide-banner,body.capture-home #view:has(>.rm-scene-search)>.rayus-guide-banner{display:flex!important;order:2;padding:0 4px!important;margin:0!important;border:0;border-radius:0;background:transparent;box-shadow:none;justify-content:flex-start!important}
+body.capture-home #view>.rayus-guide-banner>div{display:none}
+body.capture-home #view>.rayus-guide-banner>button{min-height:36px;padding:4px 0!important;background:transparent!important;border:0!important;color:var(--rg-muted);font-size:12px!important;text-align:left;box-shadow:none}
+body.capture-home #view #searchForm{order:0;background:linear-gradient(148deg,#ffffff10,#ffffff02 65%),linear-gradient(165deg,#30312f,#222321 48%,#1d1e1c);border:1px solid #ffffff0b;border-radius:25px;padding:17px 16px 14px!important;box-shadow:none;overflow:visible;margin:0;min-width:0;position:relative}
+body.capture-home #view #searchForm:before{display:none}
+body.capture-home #view #searchForm .prospect-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 14px;align-items:start;min-width:0}
+body.capture-home #view #searchForm .rayus-suggest-field{grid-column:1/-1;min-width:0;border-bottom:1px solid #ffffff12;padding:0 0 7px;position:relative}
+body.capture-home #view #searchForm .rayus-suggest-field>label{display:block;position:relative;font-size:0;margin:0}
+body.capture-home #view #searchForm .rayus-suggest-field>label:before{content:"";display:block;width:20px;height:20px;position:absolute;left:5px;top:13px;background:#e9e9e7;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none}
+body.capture-home #view #searchForm .rayus-suggest-field:has(input[name="city"])>label:before{mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z'/%3E%3Ccircle cx='12' cy='10' r='2.3'/%3E%3C/svg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z'/%3E%3Ccircle cx='12' cy='10' r='2.3'/%3E%3C/svg%3E") center/contain no-repeat}
+body.capture-home #view #searchForm .rayus-suggest-field input{font-size:16px;background:transparent;border:0;box-shadow:none;width:100%;min-height:45px;border-radius:9px;color:#fafafa;padding:9px 6px 9px 35px;margin:0}
+body.capture-home #view #searchForm .rayus-suggest-field input::placeholder{color:#b5b6b3;opacity:1}
+body.capture-home #view #searchForm .rayus-suggest-list{background:#262725;border-color:#454642;border-radius:15px}
+body.capture-home #view #searchForm .prospect-fields>label{font-size:11px;font-weight:400;letter-spacing:0;color:#e0e0dd;min-width:0;display:block}
+body.capture-home #view #searchForm .prospect-fields>label:has(select[name="limit"]){border-left:1px solid #ffffff13;padding-left:13px}
+body.capture-home #view #searchForm select.rg-native{display:none}
+body.capture-home #view #searchForm .rg-range{display:grid;gap:1px;width:100%;min-width:0;margin-top:3px}
+body.capture-home #view #searchForm .rg-range output{font-size:19px;font-weight:400;font-variant-numeric:tabular-nums;line-height:1.3;color:#fafafa;letter-spacing:-.04em}
+body.capture-home #view #searchForm .rg-range input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:38px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-height:38px;touch-action:pan-y}
+body.capture-home #view #searchForm .rg-range input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:8px;background:linear-gradient(to right,var(--rg-green) 0%,var(--rg-green) var(--rg-fill),#51534f var(--rg-fill),#51534f 100%)}
+body.capture-home #view #searchForm .rg-range input[type=range]::-moz-range-track{height:4px;border-radius:8px;background:linear-gradient(to right,var(--rg-green) 0%,var(--rg-green) var(--rg-fill),#51534f var(--rg-fill),#51534f 100%)}
+body.capture-home #view #searchForm .rg-range input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border:0;border-radius:50%;background:#f6f6f4;box-shadow:0 1px 3px #0004}
+body.capture-home #view #searchForm .rg-range input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#f6f6f4;box-shadow:0 1px 3px #0004}
+body.capture-home #view #searchForm .capture{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:44px;height:auto;font-size:14px;font-weight:400;border:0;border-radius:40px;background:radial-gradient(ellipse at 0% 65%,#a8cf4a38,transparent 52%),linear-gradient(145deg,#393b37,#2b2c29);color:#f6f6f5;box-shadow:none;margin:0;padding:10px 12px;letter-spacing:-.02em}
+body.capture-home #view #searchForm .capture[aria-busy="false"]:before{content:"";width:18px;height:18px;display:inline-block;flex:none;background:var(--rg-green);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") center/contain no-repeat}
+body.capture-home #view #searchForm .capture:disabled{opacity:.5}
+body.capture-home #view #searchForm .niche-chips{margin:15px 0 0;gap:6px;display:flex;flex-wrap:wrap}
+body.capture-home #view #searchForm .niche-chips>small{font-size:11px;color:var(--rg-muted);flex-basis:100%;margin:0}
+body.capture-home #view #searchForm .niche-chips button{background:#ffffff0b;color:#eaeae7;border:0;box-shadow:none;border-radius:25px;font-size:11px;font-weight:400;min-height:34px;padding:6px 10px}
+body.capture-home #view .prospect-layout{display:block;order:3;margin:0;min-width:0}
+body.capture-home #view .prospect-layout .history-panel{display:none}
+body.capture-home #view .prospect-layout .results-panel{display:grid;gap:9px;min-width:0}
+body.capture-home #view .results-panel:has(#rayusSearchCounter[hidden]):has(.result-empty .step-icon){display:none}
+body.capture-home #view .results-header{background:none;border:0;box-shadow:none;padding:8px 2px!important;border-radius:0}
+body.capture-home #view .results-header .row.spread{gap:8px;align-items:flex-start}
+body.capture-home #view .results-header h2{font-size:24px;font-weight:400;letter-spacing:-.05em;color:var(--rg-ink);line-height:1.15;overflow-wrap:anywhere}
+body.capture-home #view .results-header small{color:var(--rg-muted);font-size:12px}
+body.capture-home #view .rayus-search-counter-label{font-size:11px;letter-spacing:0;color:var(--rg-muted);font-weight:400}
+body.capture-home #view .rayus-search-counter .rayus-counter-reels{background:none;border:0;box-shadow:none;color:#f5f5f3}
+body.capture-home #view .results-toolbar{gap:7px!important;align-items:center}
+body.capture-home #view .results-toolbar .check-inline{min-height:38px;display:flex;align-items:center;gap:5px;font-size:11px;font-weight:400;color:#f0f0ed;background:#ffffff08;padding:6px 9px;border:0;border-radius:30px}
+body.capture-home #view .results-toolbar .check-inline:has(input:checked){background:linear-gradient(115deg,#a9ce4633,#ffffff0a)}
+body.capture-home #view .results-toolbar input[type=checkbox]{accent-color:#a8cf57}
+body.capture-home #view .results-toolbar input[data-filter="text"]{min-height:44px;background:#ffffff0a;border:1px solid #ffffff0a;color:#f3f3f0;border-radius:30px;font-size:16px}
+body.capture-home #view .results-toolbar details{color:#d0d0cc;padding:4px 0}
+body.capture-home #view #prospect-page-start,body.capture-home #view .rayus-search-progress{background:#242522!important;color:#e9e9e5!important;border:1px solid #ffffff0e!important;border-radius:15px!important;font-size:12px!important;font-weight:400!important;box-shadow:none}
+body.capture-home #view .rayus-result-compact{display:grid!important;grid-template-columns:minmax(0,1fr)!important;background:linear-gradient(155deg,#2c2d2b,#222320)!important;border:1px solid #ffffff0b;border-radius:19px!important;padding:12px!important;gap:10px!important;box-shadow:none}
+body.capture-home #view .rayus-result-compact h3{font-weight:450;letter-spacing:-.035em;color:#f4f4f2;font-size:16px}
+body.capture-home #view .rayus-result-compact :is(p,small){color:#b9bab5}
+body.capture-home #view .rayus-result-compact .sample-actions a[href^="https://wa.me/"]{background:#30342b!important;color:#f0f0eb!important;border:1px solid #ffffff0b;border-radius:18px!important}
+body.capture-home #view .rayus-result-compact :is(.ghost,.button){background:#ffffff09;border-color:#ffffff10;color:#e9e9e6;box-shadow:none;border-radius:18px}
+body.capture-home #view .rg-result-summary{display:flex;gap:8px;align-items:center;min-width:0}
+body.capture-home #view .rg-result-summary .rg-result-open{flex:1;display:flex;gap:9px;align-items:center;text-align:left;background:none;border:0;box-shadow:none;padding:0;min-width:0;color:#f6f6f3;min-height:46px}
+body.capture-home #view .rg-result-avatar{width:42px;height:42px;flex:none;border-radius:11px;background:linear-gradient(150deg,#43443f,#252622);display:grid;place-items:center;font-size:17px;font-weight:400;color:#eee}
+body.capture-home #view .rg-result-title{display:grid;gap:4px;min-width:0}
+body.capture-home #view .rg-result-title strong{font-weight:450;font-size:15px;line-height:1.15;overflow-wrap:anywhere}
+body.capture-home #view .rg-result-title small{font-size:11px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.capture-home #view .rg-quick{width:38px;height:42px;flex:none;display:grid;place-items:center;border:0;background:#ffffff05;color:#f3f3f0;border-radius:50%;text-decoration:none}
+body.capture-home #view .rg-quick svg{width:19px;height:19px}
+body.capture-home #view .rayus-result-compact.rg-card:not(.rg-open)>.rayus-result-info,body.capture-home #view .rayus-result-compact.rg-card:not(.rg-open)>.rayus-result-actions{display:none!important}
+body.capture-home #view .rayus-result-compact.rg-open>.rayus-result-info{border-top:1px solid #ffffff15;padding-top:10px}
+body.capture-home #view .rayus-result-compact.rg-open>.rayus-result-info>h3{display:none}
+body.capture-home #view .result-empty{border:0;box-shadow:none;background:#ffffff06;border-radius:19px}
+body.capture-home #view .result-empty h2{font-size:18px;font-weight:450}
+body.capture-home footer{color:#8a8b86;border-color:#ffffff0b}
+}
+@media screen and (max-width:359px){
+body.capture-home .sidebar #nav{gap:13px;inset-inline:12px}
+body.capture-home #view{padding-inline:12px!important}
+body.capture-home #view #searchForm{padding-inline:12px!important}
+body.capture-home #view .rg-result-avatar{width:34px;height:34px}
+body.capture-home #view .rg-quick{width:33px}
+}
+</style>
+<script id="rayus-mobile-search-controls">
+(()=> {
+  'use strict';
+  const media=window.matchMedia('(max-width:599px)');
+  const view=document.getElementById('view');
+  if(!view)return;
+  const labels={radius:'Raio (quilômetros)',limit:'Meta de WhatsApps'};
+  const svgNS='http://www.w3.org/2000/svg';
+  function slider(select){
+    if(select.nextElementSibling?.classList.contains('rg-range'))return;
+    const values=Array.from(select.options).map(o=>o.value);
+    if(values.length<2)return;
+    const wrap=document.createElement('div');wrap.className='rg-range';
+    const output=document.createElement('output');
+    const range=document.createElement('input');range.type='range';range.min='0';range.max=String(values.length-1);range.step='1';range.setAttribute('aria-label',labels[select.name]);
+    const show=()=>{
+      const i=Math.max(0,values.indexOf(select.value));range.value=String(i);
+      const label=select.name==='radius'?values[i]+' km':values[i];
+      if(output.textContent!==label)output.textContent=label;
+      range.setAttribute('aria-valuetext',label);
+      range.style.setProperty('--rg-fill',100*i/(values.length-1)+'%');
+    };
+    const sync=()=>{select.value=values[Number(range.value)];show();};
+    range.addEventListener('input',sync);
+    range.addEventListener('change',()=>{sync();select.dispatchEvent(new Event('change',{bubbles:true}));});
+    select.addEventListener('change',show);
+    wrap.append(output,range);select.after(wrap);select.classList.add('rg-native');show();
+    select.rgSync=show;
+  }
+  function quick(source,kind){
+    const a=document.createElement('a');a.className='rg-quick';a.href=source.href;
+    if(source.target)a.target=source.target;if(source.rel)a.rel=source.rel;
+    a.title=source.title||(kind==='call'?'Ligar':'Abrir WhatsApp');
+    a.setAttribute('aria-label',source.getAttribute('aria-label')||a.title);
+    const svg=document.createElementNS(svgNS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');
+    const paths=kind==='call'?['M22 16.9v3a2 2 0 0 1-2.2 2 18 18 0 0 1-7.9-2.8 17.6 17.6 0 0 1-5.4-5.4 18 18 0 0 1-2.8-8A2 2 0 0 1 5.7 3h3a2 2 0 0 1 2 1.7l.7 3a2 2 0 0 1-.6 2.1L9.5 11a14 14 0 0 0 3.5 3.5l1.2-1.3a2 2 0 0 1 2.1-.6l3 .7A2 2 0 0 1 22 16.9Z']:['M20.5 11.7a8.6 8.6 0 0 1-12.9 7.5L3 20.6l1.4-4.5a8.6 8.6 0 1 1 16.1-4.4Z','M8 7.6c.4-.4 1-.4 1.3.1l1 1.7c.2.4-.1.8-.6 1.2.6 1.4 1.6 2.3 3 2.9.4-.5.8-.8 1.2-.6l1.7 1c.5.3.4 1 .1 1.3-1 1.2-2.1 1.2-3.4.5-2.3-1.2-4.1-3-5.2-5.3-.5-1.1-.2-2.1.9-3Z'];
+    for(const d of paths){const p=document.createElementNS(svgNS,'path');p.setAttribute('d',d);svg.append(p);}
+    a.append(svg);return a;
+  }
+  function compact(card){
+    if(card.classList.contains('rg-card'))return;
+    const info=card.querySelector('.rayus-result-info'),heading=info?.querySelector('h3');
+    if(!heading)return;
+    const name=heading.textContent.trim()||'Empresa';
+    const p=info.querySelector('p');
+    const activity=p?.firstChild?.textContent?.trim()||'';
+    const bar=document.createElement('div');bar.className='rg-result-summary';
+    const open=document.createElement('button');open.type='button';open.className='rg-result-open';open.setAttribute('aria-expanded','false');open.setAttribute('aria-label','Ver detalhes de '+name);
+    const avatar=document.createElement('span');avatar.className='rg-result-avatar';avatar.setAttribute('aria-hidden','true');avatar.textContent=name.trim().split(/\s+/).slice(0,2).map(n=>Array.from(n)[0]||'').join('').toUpperCase();
+    const copy=document.createElement('span');copy.className='rg-result-title';const title=document.createElement('strong');title.textContent=name;const sub=document.createElement('small');sub.textContent=activity;copy.append(title,sub);open.append(avatar,copy);bar.append(open);
+    const wa=card.querySelector('a[href^="https://wa.me/"]'),call=card.querySelector('a[href^="tel:"]');
+    if(wa)bar.append(quick(wa,'wa'));if(call)bar.append(quick(call,'call'));
+    open.addEventListener('click',()=>{const expanded=card.classList.toggle('rg-open');open.setAttribute('aria-expanded',String(expanded));open.setAttribute('aria-label',(expanded?'Fechar detalhes de ':'Ver detalhes de ')+name);});
+    card.prepend(bar);card.classList.add('rg-card');
+  }
+  function apply(){
+    if(!media.matches||view.dataset.rayusRoute!=='search')return;
+    const form=view.querySelector('#searchForm');
+    if(form){
+      for(const name of ['radius','limit']){
+        const s=form.querySelector('select[name="'+name+'"]');
+        if(s){slider(s);s.rgSync?.();}
+      }
+      const niche=form.querySelector('input[name="niche"]'),city=form.querySelector('input[name="city"]');
+      if(niche&&niche.placeholder!=='Nicho ou atividade')niche.placeholder='Nicho ou atividade';
+      if(city&&city.placeholder!=='Cidade / Estado')city.placeholder='Cidade / Estado';
+    }
+    for(const card of view.querySelectorAll('.rayus-result-compact'))compact(card);
+  }
+  let scheduled=false;
+  function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;apply();});}
+  new MutationObserver(schedule).observe(view,{childList:true,subtree:true,attributes:true,attributeFilter:['data-rayus-route']});
+  media.addEventListener('change',schedule);schedule();
+})();
+</script>
 </body></html>
