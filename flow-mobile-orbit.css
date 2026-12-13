@@ -31,3 +31,40 @@ body:has(#flow-root > :is(.editor,.page)){background:#07090d;color:#f0f5fa;font-
 #flow-root > .editor.editor .flow-map-rail button{width:44px;height:44px}
 body:has(#flow-root > .editor) :is(#flow-settings,#flow-save-dialog,#flow-connect-dialog,#flow-share-dialog,#flow-visits-dialog,#flow-preview){background:#141e2a;border-color:#40536a;border-radius:20px}
 }
+
+
+@media screen and (max-width:599px){
+ body:has(#flow-root > :is(.editor,.page)){background:#050607;color:#f5f7f4;font-family:"Helvetica Neue",Inter,-apple-system,BlinkMacSystemFont,Arial,sans-serif}
+ #flow-root > :is(.editor,.page){--bg:#050607;--panel:#17191a;--line:#303434;--text:#f5f7f4;--muted:#b0b8b5}
+ #flow-root>.page.flow-bento-home{padding:12px 7px 20px}
+ #flow-root .flow-bento-head h1{font-weight:400;font-size:38px;letter-spacing:-.065em}
+ #flow-root .flow-bento-head .row button{border-radius:40px;min-height:44px;background:#272b2b;border:1px solid #ffffff20;color:#f2f6f2}
+ #flow-root .flow-bento-head .row button:last-child{background:linear-gradient(135deg,#d8fff1,#83d8c7);color:#102b27}
+ #flow-root .flow-bento-grid{gap:10px}
+ #flow-root .flow-bento-home .flow-bento-tile{border-radius:29px;padding:19px;border-color:#ffffff21}
+ #flow-root .flow-bento-home .flow-hero-tile{min-height:295px;justify-content:flex-start;background:linear-gradient(90deg,#081312ee,#15282555 85%),linear-gradient(0deg,#0a1515cc,transparent 70%),url('/assets/flow-editorial/work.webp') 65% center/cover no-repeat}
+ #flow-root .flow-bento-home .flow-hero-tile h2{font-size:clamp(34px,9vw,44px);font-weight:400;letter-spacing:-.07em}
+ #flow-root .flow-bento-home .flow-hero-tile h2 span{color:#b5f8e6}
+ #flow-root .flow-bento-home .flow-hero-tile button{border-radius:40px;min-height:44px;margin-top:auto}
+ #flow-root .flow-bento-home .flow-demo-tile{min-height:285px;background:linear-gradient(180deg,#10171bb8,#101b1c55 50%,#0c1618ec),url('/assets/flow-editorial/conversation.webp') 56% center/cover no-repeat}
+ #flow-root .flow-bento-home .flow-demo-tile .flow-chat-preview{background:#182a2bdb;border-radius:20px;border:1px solid #d8eee532;backdrop-filter:blur(5px);box-shadow:none}
+ #flow-root .flow-bento-home .flow-path-tile{min-height:175px;background:linear-gradient(90deg,#121b1bea,#182d2b80),url('/assets/flow-editorial/city.webp') center/cover}
+ #flow-root .flow-bento-home .flow-insight-tile{min-height:200px;background:linear-gradient(90deg,#1a2320f0,#31473963),url('/assets/flow-editorial/analysis.webp') center/cover}
+ #flow-root .flow-bento-home .flow-path-rail b{width:42px;height:42px;border-radius:50%;border-color:#a4ece185;background:#183c37;color:#b4ffed;box-shadow:0 0 13px #60e6d72b}
+ #flow-root .flow-bento-home .flow-insight-tile button{border-radius:40px;min-height:44px}
+ #flow-root>.page.flow-compact-home .flow-bento-templates{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #flow-root>.page.flow-compact-home .flow-bento-templates .template{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;min-height:110px;border:1px solid #ffffff1b;border-radius:24px;padding:15px;background:linear-gradient(145deg,#2b3030,#171b1b)}
+ #flow-root>.page.flow-compact-home .flow-bento-templates .template:nth-child(2n){background:radial-gradient(ellipse at 100% 0%,#406c6b,#182726 68%)}
+ #flow-root>.page.flow-compact-home .flow-bento-templates .template strong{font-size:14px;font-weight:500;line-height:1.2}
+ #flow-root>.page.flow-compact-home .flow-bento-templates .template small{font-size:11px}
+ #flow-root .flow-bento-templates .flow-template-index{font-size:22px;color:#cff7e8;letter-spacing:-.06em}
+ #flow-root>.page.flow-compact-home .flow-card{border-radius:24px;padding:15px;background:#1a1d1c}
+ #flow-root > .editor.editor{background:#090b0c}
+ #flow-root > .editor.editor :is(.toolbar,.palette,.inspector){background:linear-gradient(145deg,#252a29,#141817);border-radius:20px;border-color:#ffffff1c}
+ #flow-root > .editor.editor .canvas{background-color:#0b1010;border-radius:22px;border-color:#ffffff22}
+ #flow-root > .editor.editor .node{background:linear-gradient(140deg,#2e3634,#171d1c);border-radius:18px;border-color:#687c72;box-shadow:0 3px 10px #0004}
+ #flow-root > .editor.editor .node.selected{border-color:#9dedda}
+ #flow-root > .editor.editor .node .node-head{background:#283b37;border-color:#536d64}
+ #flow-root > .editor.editor :is(.toolbar,.palette,.inspector,.flow-map-rail) button{border-radius:24px}
+ #flow-root > .editor.editor .flow-main-actions>details>summary{border-radius:24px}
+}
