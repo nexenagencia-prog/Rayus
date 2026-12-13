@@ -532,4 +532,64 @@ body.capture-home #view .rayus-result-compact .rg-result-summary .rg-result-open
 }
 }
 </style>
+<style id="rayus-mobile-launch-20261213">
+/* Mobile-only presentation. No changes to search, routing, API, or account data. */
+@media screen and (max-width:599px){
+  body{--rm-nav:0px;--font:"SF Pro Display",-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",Arial,sans-serif}
+  body .shell:not([hidden]),body.capture-home .shell:not([hidden]){padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))!important}
+  body .shell:not([hidden]) .sidebar,body.capture-home .shell:not([hidden]) .sidebar{
+    position:sticky!important;top:0!important;bottom:auto!important;z-index:40;
+    grid-template-rows:auto auto!important;row-gap:4px!important;
+    background:#151719!important;border-bottom:1px solid #ffffff14!important;
+    padding:calc(10px + env(safe-area-inset-top,0px)) 16px 0!important;
+  }
+  body .shell:not([hidden]) .sidebar #nav,body.capture-home.rg-results-mode .shell:not([hidden]) .sidebar #nav{
+    display:flex!important;position:static!important;inset:auto!important;grid-column:1/-1;grid-row:2;
+    width:100%!important;min-height:44px!important;height:auto!important;align-items:center;justify-content:flex-start;
+    gap:clamp(10px,2.9vw,18px)!important;padding:0!important;overflow-x:auto;overflow-y:hidden;
+    border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;scrollbar-width:none;
+  }
+  body .shell:not([hidden]) .sidebar #nav a,body.capture-home .shell:not([hidden]) .sidebar #nav a{
+    position:relative;flex:0 0 auto!important;display:flex!important;flex-direction:row!important;
+    min-height:44px!important;height:44px!important;padding:0 1px 5px!important;
+    border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;
+    color:#b6b6b6!important;white-space:nowrap!important;
+  }
+  body .shell:not([hidden]) .sidebar #nav a .navicon{display:none!important}
+  body .shell:not([hidden]) .sidebar #nav a>span:last-child{font-family:var(--font)!important}
+  body .shell:not([hidden]) .sidebar #nav a>span:last-child:after{font-size:12px!important;font-weight:500!important;letter-spacing:-.02em!important;color:inherit!important}
+  body .shell:not([hidden]) .sidebar #nav a.active{color:#f5f5f5!important}
+  body .shell:not([hidden]) .sidebar #nav a.active:after{content:"";position:absolute;bottom:2px;left:1px;right:1px;height:2px;background:#e7e7e7!important;border-radius:9px}
+  body .sidebar #nav a[href="#search"]{--rm-label:"Buscar"}
+  body .sidebar #nav a[href="#flow"]{--rm-label:"Automações"}
+  body .sidebar #nav a[href="#tenders"]{--rm-label:"Licitar"}
+  body.capture-home #rayusProfileBar{margin-bottom:12px!important}
+  body .shell #view,body.capture-home .shell #view,body .shell #rayusProfileBar{font-family:var(--font)!important;--mono:var(--font)}
+  body .shell #view :is(h1,h2,h3,h4,button,input,select,textarea,output,strong,.eyebrow,.rm-digits,.rayus-counter-reel,.rayus-counter-digit,.rayus-search-counter),body .shell #rayusProfileOpen{font-family:var(--font)!important}
+  /* The editorial metric renderer keeps its accessible text as the visual number. */
+  body .shell #view .rm-digits svg{display:none!important}
+  body .shell #view .rm-digits .rm-sr{position:static!important;clip-path:none!important;width:auto!important;height:auto!important;overflow:visible!important;font-family:var(--font)!important;font-size:clamp(29px,8vw,40px);font-weight:400;letter-spacing:-.055em;line-height:1;font-variant-numeric:tabular-nums}
+  /* Search uses the existing campaign card surface, border, radius and spacing. */
+  body.capture-home{--rg-green:#e3e3e3;--rg-panel:#202222}
+  body.capture-home .shell:not([hidden]){background:#101112!important}
+  body.capture-home #view{padding:8px 16px 20px!important;gap:12px!important}
+  body.capture-home #view #searchForm,body.capture-home #view .rayus-result-compact,body.capture-home #view .result-empty{
+    background:linear-gradient(145deg,#202222 0%,#151719 67%)!important;
+    border:1px solid #ffffff14!important;border-radius:27px!important;
+    box-shadow:inset 0 1px 0 #ffffff0b!important;padding:17px!important;
+  }
+  body.capture-home #view #searchForm .prospect-fields{gap:12px!important}
+  body.capture-home #view #searchForm .rayus-suggest-field input{font-size:16px!important;min-height:46px!important}
+  body.capture-home #view #searchForm .capture{background:#eeeeee!important;color:#17191a!important;border:1px solid #eeeeee!important;border-radius:40px!important;min-height:48px!important;font-weight:500!important;box-shadow:none!important}
+  body.capture-home #view #searchForm .capture:after{color:#17191a!important}
+  body.capture-home #view #searchForm .niche-chips button,body.capture-home #view .results-toolbar>.check-inline:has(input:checked){background:#ffffff0b!important;color:#eeeeee!important;border-color:#ffffff14!important}
+  body.capture-home #view .rg-result-avatar{background:#111515!important;border-radius:12px!important}
+  body.capture-home #view .rg-result-title strong{font-size:15px!important;font-weight:500!important}
+  body.capture-home #view .rg-result-title small{font-size:11px!important}
+  body.capture-home #view .results-panel{gap:10px!important}
+  body.capture-home #view #prospect-page-start{background:#202222!important;color:#eeeeee!important;border:1px solid #ffffff14!important}
+  body .shell #toast{bottom:calc(18px + env(safe-area-inset-bottom,0px))!important}
+}
+</style>
 </body></html>
