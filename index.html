@@ -79,22 +79,38 @@ body #nav a{position:relative;pointer-events:auto;min-height:44px;align-items:ce
 @media (min-width: 761px), (min-width: 600px) and (orientation: landscape){
 body #view .crm-desk .cd-header .cd-heading>h1{display:none}
 }
-</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+</style>
 <style id="rayus-campaign-reference">
-body.rayus-campaign-theme #view{--text:#f2f4ee;--muted:#b5bcb0;--line:#51594a;--panel:#202523;--accent:#a6d94b;color:#f2f4ee;font-family:"Space Grotesk",Inter,system-ui,sans-serif;background:radial-gradient(ellipse at 78% 4%,#647b353a,transparent 48%),radial-gradient(ellipse at 0% 95%,#3b4c232b,transparent 52%),#14171a;border:1px solid #343a35;border-radius:20px;padding:clamp(14px,2.5vw,28px);box-sizing:border-box}
-body.rayus-campaign-theme #view :is(h1,h2,h3,button,input,select,textarea){font-family:"Space Grotesk",Inter,system-ui,sans-serif}
-body.rayus-campaign-theme #view :is(h1,h2){font-weight:500;letter-spacing:-.045em}
-body.rayus-campaign-theme #view :is(.campaign-list-row,.campaign-empty,.card,.campaign-home-bar){border:1px solid #626a5b70;border-radius:20px;background:radial-gradient(ellipse at 88% 100%,#9ac84624,transparent 56%),linear-gradient(145deg,#ffffff0b,#ffffff03),#1b1f23;box-shadow:inset 0 1px 1px #ffffff12;backdrop-filter:blur(14px)}
-body.rayus-campaign-theme #view .campaign-list{border:0;display:grid;gap:12px}
-body.rayus-campaign-theme #view .campaign-list-row{padding:clamp(14px,2vw,22px)}
+body.rayus-campaign-theme #view{--font:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Arial,sans-serif;--mono:var(--font);--text:#f6faff;--muted:#d2e1ee;--line:#b8d6eb42;--panel:#374e69;--accent:#a7d9fa;--rm-ink:#f6faff;--rm-muted:#d2e1ee;color:var(--text);font-family:var(--font);background:radial-gradient(ellipse at 4% 0%,#82cfe58c,transparent 48%),radial-gradient(ellipse at 95% 10%,#167eab99,transparent 48%),radial-gradient(ellipse at 10% 86%,#17608d70,transparent 50%),linear-gradient(155deg,#1d7398 0%,#143a5c 36%,#101c3c 72%,#11152f 100%);border:1px solid #b5ddf53b;border-radius:28px;padding:clamp(16px,3vw,32px);box-sizing:border-box;min-height:calc(100dvh - 170px)}
+body.rayus-campaign-theme #view :is(h1,h2,h3,button,input,select,textarea,label,small){font-family:var(--font)}
+body.rayus-campaign-theme #view :is(h1,h2,h3){color:var(--text);font-weight:450;letter-spacing:-.045em}
+body.rayus-campaign-theme #view .page-head h1,body.rayus-campaign-theme #view .rayus-email-workspace h1{font-size:clamp(29px,4vw,46px);font-weight:400;line-height:1.09;letter-spacing:-.055em}
+body.rayus-campaign-theme #view :is(p,small,.muted,.campaign-account,.eyebrow){color:var(--muted)}
+body.rayus-campaign-theme #view :is(.campaign-list-row,.campaign-empty,.card,.campaign-home-bar,.campaign-message-editor,.campaign-message-preview){border:1px solid #c7e2f426;border-radius:24px;background:linear-gradient(145deg,#b7dcea45,#aebcda30);box-shadow:none;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);min-width:0}
+body.rayus-campaign-theme #view .campaign-list{border:0;display:grid;gap:14px}
+body.rayus-campaign-theme #view .campaign-list-row{padding:clamp(16px,2.5vw,24px)}
 body.rayus-campaign-theme #view .campaign-home-bar{padding:14px}
-body.rayus-campaign-theme #view .campaign-list-metrics strong{font-family:Doto,"Space Grotesk",monospace;font-weight:700;font-size:clamp(22px,3vw,32px);letter-spacing:-.035em;color:#f4f7e9;font-variant-numeric:tabular-nums}
-body.rayus-campaign-theme #view .campaign-list-metrics>div{min-width:0;padding:10px;border:1px solid #626a5b55;border-radius:12px;background:#11161a70}
-body.rayus-campaign-theme #view :is(.campaign-home,.rayus-email-workspace,.page-head,.campaign-list-actions,.grid) button:not(.ghost):not(.danger){background:#c2e66e;color:#172013;border:1px solid #c2e66e;border-radius:999px;font-weight:600;box-shadow:none}
-body.rayus-campaign-theme #view button.ghost{border:1px solid #7d87766b;border-radius:999px;color:#e9ede4;background:#11161a55}
-body.rayus-campaign-theme #view :is(button,a,input,select,textarea):focus-visible{outline:2px solid #c2e66e;outline-offset:3px}
-body.rayus-campaign-theme #view .campaign-account-dot.connected{background:#b4e05e;box-shadow:0 0 9px #b4e05855}
-@media(max-width:760px){body.rayus-campaign-theme #view{padding:12px;border-radius:14px}body.rayus-campaign-theme #view .campaign-list-metrics>div{padding:8px 5px}body.rayus-campaign-theme #view .campaign-list-row{border-radius:15px}}
+body.rayus-campaign-theme #view :is(.campaign-message-editor,.campaign-message-preview){padding:clamp(14px,2vw,22px)}
+body.rayus-campaign-theme #view .campaign-list-metrics strong{font-family:var(--font);font-weight:500;font-size:clamp(24px,3.2vw,36px);line-height:1.1;letter-spacing:-.055em;color:#fff;font-variant-numeric:tabular-nums}
+body.rayus-campaign-theme #view .campaign-list-metrics>div{min-width:0;padding:10px;border:0;border-radius:15px;background:#c1d8ef20}
+body.rayus-campaign-theme #view :is(button,.button):not(.ghost):not(.danger):not(.secondary){background:#f5f9ff;color:#152c45;border:1px solid #f5f9ff;border-radius:999px;font-weight:550;box-shadow:none}
+body.rayus-campaign-theme #view :is(button.ghost,.button.ghost,.secondary,button.danger){border:1px solid #c7def040;border-radius:999px;color:#f5f9ff;background:#b2cbe52b;box-shadow:none;font-weight:450}
+body.rayus-campaign-theme #view :is(button,.button):not(:disabled):hover{filter:brightness(1.08)}
+body.rayus-campaign-theme #view :is(button:disabled,.button[aria-disabled="true"]){opacity:.48;cursor:not-allowed}
+body.rayus-campaign-theme #view .campaign-home-bar>.row{display:inline-flex;background:#adbeda39;border-radius:999px;padding:4px;gap:4px!important}
+body.rayus-campaign-theme #view .campaign-home-bar>.row button{border:0;min-height:38px;padding:8px 16px}
+body.rayus-campaign-theme #view .campaign-home-bar>.row button.ghost{background:transparent}
+body.rayus-campaign-theme #view :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){background:#142c4a70;color:var(--text);border:1px solid #c7def04d;border-radius:15px;font-family:var(--font);color-scheme:dark}
+body.rayus-campaign-theme #view :is(input,textarea)::placeholder{color:#b9cbdf}
+body.rayus-campaign-theme #view :is(input[type=checkbox],input[type=radio],input[type=range]){accent-color:#9ed5fa}
+body.rayus-campaign-theme #view :is(button,a,input,select,textarea):focus-visible{outline:2px solid #c3eaff;outline-offset:3px}
+body.rayus-campaign-theme #view .campaign-account-dot.connected{background:#a5dcff;box-shadow:none}
+body.rayus-campaign-theme #view :is(.pill,.pill.ok,.notice){background:#a9c7e524;border-color:#c7def040;color:#eaf5ff}
+body.rayus-campaign-theme #view #campaignMailPreview{background:#fff;color:#24282d;border-radius:18px}
+body.rayus-campaign-theme #view #campaignMailPreview :is(p,small,.muted){color:#30343b!important}
+body.rayus-campaign-theme #nav a[href="#campaigns"].active{box-shadow:inset 0 -2px #a7d9fa;color:#dff3ff}
+@media(max-width:1000px){body.rayus-campaign-theme #view .campaign-list-row{gap:14px}body.rayus-campaign-theme #view .campaign-list-actions{gap:8px}}
+@media(max-width:760px){body.rayus-campaign-theme #view{padding:14px!important;border-radius:21px;min-height:calc(100dvh - 150px)}body.rayus-campaign-theme #view .campaign-list-row{border-radius:22px}body.rayus-campaign-theme #view .campaign-list-metrics>div{padding:9px 6px}body.rayus-campaign-theme #view .campaign-list-metrics strong{font-size:26px}body.rayus-campaign-theme #view .campaign-home-bar>.row{max-width:100%;border-radius:22px}}
 </style>
 </head>
 <body>
