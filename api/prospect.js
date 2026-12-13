@@ -245,7 +245,7 @@ module.exports=async(req,res)=>{
     if(matches.length!==1)return;
     const origin=matches[0],uf=ufCodes[origin.codigo_uf];
     const classified=await classifyNiche(niche);
-    const expandedReq={...req,query:{...req.query,niche:[niche,...classified.terms].join(';')}};
+    const expandedReq={headers:req.headers,method:req.method,query:{...req.query,niche:[niche,...classified.terms].join(';')}};
     const pages=await Promise.allSettled([osmIndex.search(expandedReq,origin,50,0,50),osmIndex.reviewedSearch(expandedReq,origin,50,0,50),osmIndex.openPlacesSearch(expandedReq,origin,50,0,50)]);
     mapRows=pages.flatMap(p=>p.status==='fulfilled'?p.value.results:[]).filter(x=>norm(x.city)===norm(origin.nome)&&norm(x.uf)===norm(uf)).map(x=>{const {distanceKm,...rest}=x;return rest});
     mapNote=mapRows.length?'Índices comerciais: '+mapRows.length+' estabelecimento(s) do município; cobertura parcial.':'Índice OSM sem registros correspondentes no município.';
@@ -295,7 +295,7 @@ module.exports=async(req,res)=>{
   }
   const buyer=eventBuyer(niche),classification=buyer?{codes:eventCodes,terms:[]}:await classifyNiche(niche);
   const codes=classification.codes,mapTerms=buyer?eventTerms:classification.terms.length?[niche,...classification.terms].join(';'):niche;
-  const mapReq={...req,query:{...req.query,niche:mapTerms}};
+  const mapReq={headers:req.headers,method:req.method,query:{...req.query,niche:mapTerms}};
   const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState,origin):[],sourceStatus={};
   if(buyer){sourceStatus.eventDirectory={count:results.length};notes.push('Potenciais contratantes e parceiros de eventos; não significa que exista contratação aberta.');}
   // Return reviewed contacts immediately; subsequent pages continue national sources.
@@ -310,7 +310,7 @@ module.exports=async(req,res)=>{
     const rows=requestedState?page.results.filter(x=>stateCode(x.uf)===requestedState).map(({distanceKm,...x})=>x):page.results;
     results.push(...rows);sourceStatus[field]={count:rows.length};
     pos[field]=page.more&&pos[field]+batchSize<=maxOffset?pos[field]+batchSize:null;
-   }catch{sourceStatus[field]={error:true};pos[field]=null;notes.push(field==='osm'?'Base de mapa temporariamente indisponível.':'Base comercial complementar temporariamente indisponível.');}
+   }catch(e){console.warn('Prospect source failed',field,String(e?.message||'unknown'));sourceStatus[field]={error:true};pos[field]=null;notes.push('Busca temporariamente indisponível.');}
   };
   const registry=async()=>{
    if(!town)return;
