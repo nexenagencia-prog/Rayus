@@ -62,6 +62,63 @@ function directoryWhatsApp(x){
 function registryPhones(x){return contactNumbers([x.telefone,x.celular,x.telefone_celular,x.telefone_comercial,x.whatsapp,x.contato_telefone,...(Array.isArray(x.telefones)?x.telefones:[]),...((Array.isArray(x.contatos)?x.contatos:[]).map(v=>typeof v==='object'?(v.telefone||v.celular||v.numero||''):v)),x.telefone_1,x.telefone_2,x.telefone1,x.telefone2,x.ddd_1&&x.telefone1?String(x.ddd_1)+' '+x.telefone1:'',x.ddd_2&&x.telefone2?String(x.ddd_2)+' '+x.telefone2:''])}
 function publicWebsite(s){try{const u=new URL(String(s||''));return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:'não verificado'}catch{return 'não verificado'}}
 let cities,activities;
+
+let activityRequest;
+const supplementNiche=n=>/^(?:(?:lojas?|comercio|revenda|distribuidor(?:a|es|as)?) (?:de )?)?(?:suplementos?(?: aliment(?:ar(?:es)?|ici[oa]s?)| esportiv[oa]s?)?|suplementacao(?: esportiva)?|dietary supplements?|sports supplements?|supplement stores?)$/.test(clean(n));
+const supplementTerms=['suplemento','suplementos','suplementos alimentares','suplementos alimenticios','suplementacao','suplementacao esportiva','loja de suplementos','vitamin and supplement store','supplement store','dietary supplements','sports supplements'];
+const supplementEvidence=x=>/\b(?:suplement\w*|supplement\w*)\b/.test(clean([x.name,x.legalName,x.activity,x.website].filter(Boolean).join(' ')));
+const genericWords=new Set('a o as os de da do das dos e em para por com sem na no nas nos ao aos um uma umas uns empresa empresas comercio venda servico servicos profissional profissionais loja lojas atividade atividades prestacao prestador prestadores'.split(' '));
+function wordRoot(w){return w.replace(/(?:oes|aes)$/,'ao').replace(/ais$/,'al').replace(/res$/,'r').replace(/s$/,'');}
+function informative(value){return clean(value).split(' ').filter(w=>w.length>=4&&!genericWords.has(w));}
+function roots(value){return informative(value).map(wordRoot);}
+function rankActivities(niche,rows){
+ const query=roots(niche);if(!query.length)return [];
+ const term=clean(niche);
+ return rows.flatMap(row=>{
+   const id=String(row.id||'').replace(/\D/g,'');
+   const desc=clean(row.descricao||'');
+   if(!/^\d{7}$/.test(id)||!desc)return [];
+   const names=roots(desc);
+   if(!query.every(q=>names.includes(q)))return [];
+   const score=((' '+desc+' ').includes(' '+term+' ')?100:60)+Math.min(20,query.length*5)-Math.min(15,names.length);
+   return [{id,description:desc,score}];
+ }).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+}
+async function officialActivities(){
+ if(Array.isArray(activities))return activities;
+ if(!activityRequest)activityRequest=get('https://servicodados.ibge.gov.br/api/v2/cnae/subclasses').then(rows=>{if(!Array.isArray(rows))throw Error('Classificação inválida');activities=rows;return rows;}).finally(()=>{activityRequest=null;});
+ return activityRequest;
+}
+function plural(w){if(/ao$/.test(w))return w.slice(0,-2)+'oes';if(/al$/.test(w))return w.slice(0,-2)+'ais';if(/[rz]$/.test(w))return w+'es';if(/s$/.test(w))return w;return w+'s';}
+function lexicalTerms(niche){
+ const term=clean(niche), base=term.replace(/^(?:(?:empresas?|lojas?|clinicas?|servicos?|profissiona(?:l|is)|prestacao de servicos|prestador(?:a|es|as)?) (?:de |da |do |das |dos )?)/,'').trim();
+ const words=base.split(' '), variants=[term,base];
+ for(let i=0;i<words.length;i++){
+   const w=words[i];if(w.length<4||genericWords.has(w))continue;
+   for(const other of [wordRoot(w),plural(w)]){
+     if(other===w||other.length<3)continue;
+     const v=words.slice();v[i]=other;variants.push(v.join(' '));
+   }
+ }
+ const info=informative(base);
+ if(info.length===1)variants.push(info[0],wordRoot(info[0]),plural(info[0]));
+ return [...new Set(variants.filter(v=>v.length>=3&&informative(v).length))].slice(0,16);
+}
+async function classifyNiche(niche){
+ if(supplementNiche(niche))return {codes:['4729699'],terms:supplementTerms};
+ const exact=serviceCodes(niche),alias=resolveAlias(niche);
+ const terms=[...new Set([...(nicheCatalog.terms(niche)||[]),...lexicalTerms(niche)])].slice(0,25);
+ if(exact.length||alias)return {codes:[...new Set([...exact,...(alias?[alias]:[])])],terms};
+ if(salesPerson(niche))return {codes:[],terms};
+ try{
+   const matches=rankActivities(niche,await officialActivities());
+   // Do not select an arbitrary CNAE when a short term is too ambiguous.
+   if(matches.length>0&&matches.length<=4)return {codes:matches.map(x=>x.id),terms};
+ }catch{}
+ return {codes:[],terms};
+}
+function internalCnae(req){return /^\d{7}$/.test(String(req.rayusClassifiedCnae||''))?String(req.rayusClassifiedCnae):'';}
+
 async function get(url){const r=await fetch(url,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('Fonte de classificação indisponível');return r.json()}
 const companySearch=async(req,res)=>{
 res.setHeader('Cache-Control','no-store');
@@ -81,12 +138,10 @@ if(found.length!==1)return res.status(400).json({error:found.length?'Município 
 municipality=String(found[0].codigo_ibge);
 }
 if(salesPerson(niche))return res.status(200).json({results:[],total:0,cursor:null,classificationNote:'Vendedor é uma profissão, não um CNAE específico. A consulta usa perfis comerciais identificáveis, sem incluir representantes automaticamente.'});
-let cnae=resolveAlias(niche);
+let cnae=internalCnae(req)||resolveAlias(niche);
 if(!cnae){
-activities ||= await get('https://servicodados.ibge.gov.br/api/v2/cnae/subclasses');
-const words=clean(niche).split(' ').filter(w=>w.length>=3&&!['para','com','das','dos','uma','servicos','empresas'].includes(w));const singular=w=>w.replace(/(?:es|s)$/,'');const found=activities.filter(x=>{const d=clean(x.descricao);return d.includes(clean(niche))||(words.length>0&&words.every(w=>d.includes(singular(w))));});
-if(found.length!==1)return res.status(200).json({results:[],total:0,cursor:null,classificationNote:'A base empresarial não tem uma classificação única para este termo; a busca por palavra-chave continua independente do CNAE.'});
-cnae=String(found[0].id).replace(/\D/g,'');
+ const classified=await classifyNiche(niche);cnae=classified.codes[0];
+ if(!cnae)return res.status(200).json({results:[],total:0,cursor:null,classificationNote:'Não foi identificada uma classificação específica; a busca por palavra-chave continua nas demais fontes.'});
 }
 const params=new URLSearchParams({cnae,municipio:municipality,formato:'simplificado',limite:String(Math.min(10,Math.max(1,Number(req.query.limit)||10)))});
 if(cursor)params.set('cursor',cursor);
@@ -126,7 +181,7 @@ async function openRegistrySearch(req,limit){
  if(cursor&&!/^rfb:\d{14}$/.test(cursor))throw Error('Cursor de cadastro inválido');
  const all=await geographicCities(),matches=municipalityMatches(all,city);
  if(matches.length!==1)return null;
- const town=matches[0],cnae=resolveAlias(niche)||'';
+ const town=matches[0],cnae=internalCnae(req)||resolveAlias(niche)||'';
  const r=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rpc/rayus_cnpj_search',{method:'POST',headers:{apikey:process.env.RAYUS_AUTH_PUBLIC_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({p_city:clean(town.nome),p_uf:ufCodes[town.codigo_uf],p_term:clean(niche),p_cnae:cnae,p_after:cursor.slice(4),p_limit:limit+1}),signal:AbortSignal.timeout(7000),cache:'no-store'});
  if(!r.ok)throw Error('Índice de CNPJ indisponível');
  const rows=await r.json();if(!Array.isArray(rows))throw Error('Resposta de cadastro inválida');
@@ -149,7 +204,7 @@ const unifiedSearch=async(req,res)=>{
  if(local){body=local;code=200;if(!body.cursor&&process.env.APIPJ_API_KEY)body={...body,cursor:'apipj:'};}else{const externalCursor=cursor.startsWith('apipj:')?cursor.slice(6):cursor;await companySearch({...req,query:{...req.query,cursor:externalCursor}},capture);if(code===200&&body.cursor)body={...body,cursor:'apipj:'+String(body.cursor)};}
  if(code!==200&&!directory?.length&&!pilot.length){return res.status(code).json({...body,warning:failed?'Fonte complementar indisponível.':undefined});}
  const first=[...pilot,...(directory||[])],byKey=new Map(),results=[];
- for(const x of [...first,...(body.results||[])]){if(!nicheCatalog.relevant(niche,x)||iceCreamNiche(niche)&&!iceCreamEvidence(x)||salesPerson(niche)&&salesRepresentative(x))continue;const k=key(x);if(!k)continue;if(byKey.has(k)){const a=results[byKey.get(k)];const phones=contactNumbers([a.phone,x.phone,...(a.phones||[]),...(x.phones||[])]);results[byKey.get(k)]={...x,...a,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(a.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:a.email||x.email,website:publicWebsite(a.website)!=='não verificado'?a.website:x.website,status:x.status||a.status};continue}byKey.set(k,results.length);results.push(x);}
+ for(const x of [...first,...(body.results||[])]){if(!nicheCatalog.relevant(niche,x)||supplementNiche(niche)&&!supplementEvidence(x)||iceCreamNiche(niche)&&!iceCreamEvidence(x)||salesPerson(niche)&&salesRepresentative(x))continue;const k=key(x);if(!k)continue;if(byKey.has(k)){const a=results[byKey.get(k)];const phones=contactNumbers([a.phone,x.phone,...(a.phones||[]),...(x.phones||[])]);results[byKey.get(k)]={...x,...a,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(a.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:a.email||x.email,website:publicWebsite(a.website)!=='não verificado'?a.website:x.website,status:x.status||a.status};continue}byKey.set(k,results.length);results.push(x);}
  // Preserve every fetched company row for the client pagination; do not lose records behind the cursor.
  const notes=[body.classificationNote,resolveAlias(niche)==='7420004'?'A consulta de filmagem cobre festas e eventos (7420004). Para ampliar, busque também produção publicitária (5911102) e produção de vídeos (5911199).':null,resolveAlias(niche)==='8630503'&&/ortoped|traumatolog|cardiolog|dermatolog|neurolog|ginecolog|pediatr|urolog|psiquiatr|oftalmolog|endocrinolog/.test(clean(niche))?'A base CNPJ contém consultórios de várias especialidades; confirme a especialidade de cada resultado.':null,/\b(delivery|marmit\w*)\b/.test(clean(niche))?'A classificação de fornecimento de alimentos para consumo domiciliar não abrange todos os serviços de delivery; confirme a atividade de cada registro.':null,!process.env.PROSPECT_DIRECTORY_URL?'Busca CNPJ disponível nacionalmente; fonte OSM consultada por raio quando houver dados importados.':failed?'A fonte complementar não respondeu.':null,code!==200?'A fonte CNAE não respondeu: '+String(body.error||'erro de consulta'):null].filter(Boolean);
  return res.status(200).json({...body,error:undefined,choices:undefined,results,total:first.length?null:body.total??null,cursor:code===200?body.cursor:null,classificationNote:notes.join(' ')||null});
@@ -189,7 +244,9 @@ module.exports=async(req,res)=>{
     const all=await geographicCities(),matches=municipalityMatches(all,city);
     if(matches.length!==1)return;
     const origin=matches[0],uf=ufCodes[origin.codigo_uf];
-    const pages=await Promise.allSettled([osmIndex.search(req,origin,50,0,50),osmIndex.reviewedSearch(req,origin,50,0,50),osmIndex.openPlacesSearch(req,origin,50,0,50)]);
+    const classified=await classifyNiche(niche);
+    const expandedReq={...req,query:{...req.query,niche:[niche,...classified.terms].join(';')}};
+    const pages=await Promise.allSettled([osmIndex.search(expandedReq,origin,50,0,50),osmIndex.reviewedSearch(expandedReq,origin,50,0,50),osmIndex.openPlacesSearch(expandedReq,origin,50,0,50)]);
     mapRows=pages.flatMap(p=>p.status==='fulfilled'?p.value.results:[]).filter(x=>norm(x.city)===norm(origin.nome)&&norm(x.uf)===norm(uf)).map(x=>{const {distanceKm,...rest}=x;return rest});
     mapNote=mapRows.length?'Índices comerciais: '+mapRows.length+' estabelecimento(s) do município; cobertura parcial.':'Índice OSM sem registros correspondentes no município.';
    }catch{mapNote='Índice OSM indisponível nesta consulta.';}
@@ -236,7 +293,9 @@ module.exports=async(req,res)=>{
    const valid=(n,max)=>n===null||(Number.isInteger(n)&&n>=0&&n<=max);
    if(!Number.isInteger(pos.tile)||pos.tile<0||pos.tile>=tiles.length||!valid(pos.osm,10000)||!valid(pos.reviewed,10000)||!valid(pos.places,100000)||!valid(pos.town,nearby.length-1)||typeof pos.provider!=='string'||pos.provider.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
   }
-  const buyer=eventBuyer(niche),codes=buyer?eventCodes:serviceCodes(niche),mapReq=buyer?{...req,query:{...req.query,niche:eventTerms}}:req;
+  const buyer=eventBuyer(niche),classification=buyer?{codes:eventCodes,terms:[]}:await classifyNiche(niche);
+  const codes=classification.codes,mapTerms=buyer?eventTerms:classification.terms.length?[niche,...classification.terms].join(';'):niche;
+  const mapReq={...req,query:{...req.query,niche:mapTerms}};
   const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState,origin):[],sourceStatus={};
   if(buyer){sourceStatus.eventDirectory={count:results.length};notes.push('Potenciais contratantes e parceiros de eventos; não significa que exista contratação aberta.');}
   // Return reviewed contacts immediately; subsequent pages continue national sources.
@@ -259,7 +318,7 @@ module.exports=async(req,res)=>{
    try{
     let codeIndex=0,providerCursor=pos.provider;
     if(codes.length&&pos.provider.startsWith('evt:')){let cur;try{cur=JSON.parse(pos.provider.slice(4))}catch{}if(!Array.isArray(cur)||!Number.isInteger(cur[0])||cur[0]<0||cur[0]>=codes.length||typeof cur[1]!=='string')throw Error('Cursor inválido');[codeIndex,providerCursor]=cur;}
-    await unifiedSearch({method:'GET',headers:req.headers,query:{...req.query,niche:codes.length?codes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(limit)}},capture);
+    await unifiedSearch({method:'GET',headers:req.headers,rayusClassifiedCnae:codes[codeIndex]||'',query:{...req.query,niche:buyer&&codes.length?codes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(limit)}},capture);
     if(status!==200){
      sourceStatus.registry={error:true,status};
      notes.push('Fonte empresarial: '+String(body.error||'consulta indisponível'));
@@ -287,7 +346,7 @@ module.exports=async(req,res)=>{
    merged.set(k,{...x,...old,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(old.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:old.email||x.email,website:publicWebsite(old.website)!=='não verificado'?old.website:x.website,sourceUrl:old.sourceUrl||x.sourceUrl});
   }
   const mobile=x=>contactNumbers([x.phone,...(x.phones||[])]).some(n=>/^55[1-9]\d9\d{8}$/.test(n));
-  const rows=[...merged.values()].filter(x=>nicheCatalog.relevant(niche,x)&&(!salesPerson(niche)||!salesRepresentative(x))).sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||Number(mobile(b))-Number(mobile(a))||(a.distanceKm??999)-(b.distanceKm??999));
+  const rows=[...merged.values()].filter(x=>nicheCatalog.relevant(niche,x)&&(!supplementNiche(niche)||supplementEvidence(x))&&(!salesPerson(niche)||!salesRepresentative(x))).sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||Number(mobile(b))-Number(mobile(a))||(a.distanceKm??999)-(b.distanceKm??999));
   const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
   return res.status(200).json({results:rows,cursor,total:null,scope:requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:/.test(n)).join(' ')||undefined});
