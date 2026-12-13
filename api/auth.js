@@ -9,9 +9,9 @@ async function approvedCheckout(req,email,plan){
  for(const token of (annual?[cookie(req,'__Host-rayus-purchase-start-annual')]:plan==='z01'?[cookie(req,'__Host-rayus-purchase-z01')]:[cookie(req,'__Host-rayus-purchase-'+plan),cookie(req,'__Host-rayus-purchase')])){
  if(!/^[a-f0-9]{64}$/.test(token))continue;
  const hash=createHash('sha256').update(token).digest('hex');
- const q=new URLSearchParams({guest_claim_hash:'eq.'+hash,plan:'eq.'+dbPlan,kind:'eq.'+(annual?'annual':'intro'),guest_email:'eq.'+email.toLowerCase(),user_id:'is.null',state:'eq.approved',active_until:'gt.'+new Date().toISOString(),select:'id,payment_id',limit:'1'});
+ const q=new URLSearchParams({guest_claim_hash:'eq.'+hash,plan:'eq.'+dbPlan,kind:'eq.'+(annual?'annual':'intro'),guest_email:'eq.'+email.toLowerCase(),user_id:'is.null',state:'eq.approved',active_until:'gt.'+new Date().toISOString(),select:'id,payment_id,guest_full_name',limit:'1'});
  const r=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rayus_billing_orders?'+q,{headers:{apikey:key,...(key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+key})},cache:'no-store',signal:AbortSignal.timeout(10000)});
- if(!r.ok)throw Error('Billing unavailable');const rows=await r.json();if(rows[0]?.payment_id)return hash;
+ if(!r.ok)throw Error('Billing unavailable');const rows=await r.json();if(rows[0]?.payment_id)return {hash,name:String(rows[0].guest_full_name||'').trim().slice(0,100)};
  }return null;
 }
 const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(s);
@@ -67,7 +67,7 @@ module.exports=async(req,res)=>{
    const claim=action==='signup'?await approvedCheckout(req,b.email.trim(),b.plan===undefined?'start':b.plan):null;if(action==='signup'&&!claim)return res.status(402).json({error:'Confirme o pagamento do seu plano antes de criar sua conta.'});
    const url='https://rayus.space/';
    const path=(action==='signup'?'signup':'recover')+'?redirect_to='+encodeURIComponent(url);
-   const r=await request(path,'POST',{email:b.email.trim().toLowerCase(),...(action==='signup'?{password:b.password,data:{rayus_checkout_claim:claim}}:{})});
+   const r=await request(path,'POST',{email:b.email.trim().toLowerCase(),...(action==='signup'?{password:b.password,data:{rayus_checkout_claim:claim.hash,...(claim.name?{display_name:claim.name}:{})}}:{})});
    if(!r.ok)return res.status(r.status===429?429:400).json({error:'Não foi possível concluir. Confira os dados e tente novamente mais tarde.'});
    return res.status(200).json({ok:true,message:'Se o e-mail estiver apto, você receberá um link da RAYUS.'});
   }
@@ -83,10 +83,11 @@ module.exports=async(req,res)=>{
   if(['profile-read','profile-save','account-password','account-email'].includes(action)){
    const u=await getUser(req),token=cookie(req,cookieName);
    if(!u)return res.status(401).json({error:'Entre novamente.'});
+   if(b.accountId!==u.id)return res.status(409).json({error:'A conta ativa mudou. Atualize a página antes de editar ou consultar o perfil.'});
    if(action==='profile-read')return res.status(200).json({profile:await profileRequest(u,token),user:info(u)});
    if(action==='profile-save'){
     if(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>100||!validAvatar(b.avatar))return res.status(400).json({error:'Informe um nome válido e uma foto de até 90 KB.'});
-    return res.status(200).json({profile:await profileRequest(u,token,{display_name:b.name.trim(),avatar:b.avatar})});
+    return res.status(200).json({profile:await profileRequest(u,token,{display_name:b.name.trim(),avatar:b.avatar}),user:info(u)});
    }
    if(typeof b.currentPassword!=='string'||!b.currentPassword||b.currentPassword.length>128)return res.status(400).json({error:'Informe sua senha atual.'});
    if(action==='account-password'&&(typeof b.password!=='string'||b.password.length<10||b.password.length>128||b.password===b.currentPassword))return res.status(400).json({error:'Escolha uma nova senha diferente, com 10 a 128 caracteres.'});
