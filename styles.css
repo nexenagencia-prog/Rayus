@@ -359,3 +359,17 @@ body #view[data-rayus-route="crm"]{width:96%;max-width:1700px;padding-top:18px}
 .crm-desk .cd-progress-card .cd-photo-pencil{border-color:#202229}
 @media(max-width:760px){.crm-desk .cd-grid:has(.cd-progress-card){grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px}.crm-desk .cd-progress-card{padding:12px;gap:10px;border-radius:19px}.crm-desk .cd-progress-row{min-height:38px}.crm-desk .cd-progress-card .cd-actions .cd-round,.crm-desk .cd-progress-card .cd-color{min-width:34px;width:34px;height:34px}}
 @media(prefers-reduced-motion:reduce){.crm-desk .cd-progress-card *{transition:none!important}}
+
+/* CRM: wrap by actual usable content width, rather than device width. */
+.crm-desk .cd-adaptive-board{display:grid;gap:12px;min-width:0}
+.crm-desk .cd-adaptive-board:empty{display:none}
+.crm-desk .cd-demo-label{display:none}
+@media (min-width: 761px), (min-width: 600px) and (orientation: landscape){
+ body #view .crm-desk .cd-adaptive-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:14px;align-items:start;width:100%;min-width:0}
+ body #view .crm-desk .cd-adaptive-board:empty{display:none}
+ body #view .crm-desk .cd-adaptive-board>.cd-grid{display:contents}
+ body #view .crm-desk .cd-adaptive-board>.cd-adaptive-heading{display:none}
+ body #view .crm-desk .cd-adaptive-board>.cd-grid>.cd-card{grid-column:auto;grid-row:auto;min-width:0;width:auto;max-width:100%;align-self:stretch;box-sizing:border-box}
+ body #view .crm-desk .cd-demo-label{display:block;color:var(--muted);font-size:10px;line-height:1.25;margin-top:3px}
+ body #view .crm-desk .cd-grid:not(.cd-adaptive-board>.cd-grid){grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr))}
+}
