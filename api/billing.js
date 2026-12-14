@@ -5,11 +5,11 @@ const {getUser,originOK,cookie,complimentaryPlan}=require('../lib/rayus-auth');
 const {PLANS,getPlan,isEnabled,orderPlan,annualPrice}=require('../lib/rayus-plans');
 const cardVersion='card-monthly-2026-12-v1';
 const directCard=o=>o.terms_version===cardVersion;
-const pixIntro=o=>!directCard(o)&&o.kind==='intro'&&!o.preference_id&&(introPixPlan(orderPlan(o).id)||(!o.guest_email&&!!o.payment_id));
+const pixIntro=o=>!directCard(o)&&(o.kind==='intro'||(o.plan==='r0'&&o.kind==='monthly'))&&!o.preference_id&&(introPixPlan(orderPlan(o).id)||(!o.guest_email&&!!o.payment_id));
 const {createHmac,timingSafeEqual,createHash,randomBytes}=require('node:crypto');
 const courtesyAllowed=req=>typeof req.query.invite==='string'&&req.query.invite.length<=100&&createHash('sha256').update(req.query.invite).digest('hex')==='29c465dff6a804b8d7a4c1b5f345358c80a34def03f9b3fce1142268c78ddec9';
-const introPixPlan=id=>id==='start'||id==='z01';
-const entitlement=id=>id==='z01'?'start':id;
+const introPixPlan=id=>id==='start'||id==='z01'||id==='r0';
+const entitlement=id=>['z01','r0'].includes(id)?'start':id;
 const env=process.env,base='https://rayus.space',notification=base+'/api/billing?action=webhook';
 const ready=()=>env.RAYUS_BILLING_ACTIVE==='1'&&!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL&&env.MP_ACCESS_TOKEN.startsWith('APP_USR-');
 const annualAllowed=id=>id==='start'||(id==='pro'&&env.RAYUS_R2_ANNUAL_ACTIVE==='1'&&env.RAYUS_R2_ANNUAL_CENTS===String(PLANS.pro.annual));
@@ -29,7 +29,7 @@ const now=()=>Date.now();
 const active=o=>o.state==='approved'&&Date.parse(o.active_until)>now();
 const endDate=(start,days)=>new Date(start+days*86400000).toISOString();
 function nextMonth(at){const d=new Date(at),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString();}
-const accessEnd=(o,at)=>o.kind==='annual'?endDate(at,365):o.kind==='monthly'||(!introPixPlan(o.plan)&&['monthly-2026-12-v1',cardVersion].includes(o.terms_version))?nextMonth(at):endDate(at,30);
+const accessEnd=(o,at)=>o.plan==='r0'?endDate(at,30):o.kind==='annual'?endDate(at,365):o.kind==='monthly'||(!introPixPlan(o.plan)&&['monthly-2026-12-v1',cardVersion].includes(o.terms_version))?nextMonth(at):endDate(at,30);
 async function validPayment(p,o){
  return p&&pid(p.id)&&String(p.external_reference)===o.id&&String(p.collector_id)===await sellerId()&&p.currency_id==='BRL'&&Math.round(Number(p.transaction_amount)*100)===o.amount_cents&&p.live_mode===true&&(!pixIntro(o)||p.payment_method_id==='pix')&&(!directCard(o)||p.payment_type_id==='credit_card');
 }
@@ -47,7 +47,7 @@ async function reconcile(p){
 }
 function signed(req){const id=String(req.query['data.id']||''),rid=String(req.headers['x-request-id']||'');if(!pid(id)||!rid||rid.length>200)return false;const pairs=Object.fromEntries(String(req.headers['x-signature']||'').split(',').map(x=>x.trim().split('=')));if(!/^\d+$/.test(pairs.ts||'')||!/^[a-f0-9]{64}$/i.test(pairs.v1||''))return false;const h=createHmac('sha256',env.MP_WEBHOOK_SECRET).update('id:'+id+';request-id:'+rid+';ts:'+pairs.ts+';').digest();return timingSafeEqual(h,Buffer.from(pairs.v1,'hex'));}
 function safeCheckout(s){try{const u=new URL(s);return u.protocol==='https:'&&['www.mercadopago.com.br','mercadopago.com.br','www.mercadopago.com'].includes(u.hostname)?u.href:null}catch{return null}}
-async function view(o,p){const out={id:o.id,kind:o.kind,plan:orderPlan(o).id,state:o.state,activeUntil:o.active_until||null,amountCents:o.amount_cents};if(!pixIntro(o)&&o.state==='pending'&&orderPlan(o).id!=='start')out.checkoutUrl=safeCheckout(o.checkout_url);if(orderPlan(o).id==='start'&&o.preference_id&&o.state==='pending')out.legacyCheckout=true;if(directCard(o)&&o.state==='pending'&&p&&await validPayment(p,o)&&p.status_detail==='pending_challenge'&&typeof p.three_ds_info?.external_resource_url==='string'&&p.three_ds_info.external_resource_url.startsWith('https://')&&typeof p.three_ds_info?.creq==='string'){out.challenge={paymentId:String(p.id),externalResourceURL:p.three_ds_info.external_resource_url,creq:p.three_ds_info.creq};}if(pixIntro(o)&&o.kind==='intro'&&o.state==='pending'&&p&&await validPayment(p,o)){const tx=p.point_of_interaction?.transaction_data||{};if(typeof tx.qr_code==='string'&&tx.qr_code.length<2000)out.pix=tx.qr_code;if(typeof tx.qr_code_base64==='string'&&tx.qr_code_base64.length<500000&&/^[A-Za-z0-9+/=]+$/.test(tx.qr_code_base64))out.qr=tx.qr_code_base64;out.expires=p.date_of_expiration||null;}return out;}
+async function view(o,p){const out={id:o.id,kind:o.kind,plan:orderPlan(o).id,state:o.state,activeUntil:o.active_until||null,amountCents:o.amount_cents};if(!pixIntro(o)&&o.state==='pending'&&orderPlan(o).id!=='start')out.checkoutUrl=safeCheckout(o.checkout_url);if(orderPlan(o).id==='start'&&o.preference_id&&o.state==='pending')out.legacyCheckout=true;if(directCard(o)&&o.state==='pending'&&p&&await validPayment(p,o)&&p.status_detail==='pending_challenge'&&typeof p.three_ds_info?.external_resource_url==='string'&&p.three_ds_info.external_resource_url.startsWith('https://')&&typeof p.three_ds_info?.creq==='string'){out.challenge={paymentId:String(p.id),externalResourceURL:p.three_ds_info.external_resource_url,creq:p.three_ds_info.creq};}if(pixIntro(o)&&o.state==='pending'&&p&&await validPayment(p,o)){const tx=p.point_of_interaction?.transaction_data||{};if(typeof tx.qr_code==='string'&&tx.qr_code.length<2000)out.pix=tx.qr_code;if(typeof tx.qr_code_base64==='string'&&tx.qr_code_base64.length<500000&&/^[A-Za-z0-9+/=]+$/.test(tx.qr_code_base64))out.qr=tx.qr_code_base64;out.expires=p.date_of_expiration||null;}return out;}
 async function refreshOrder(o){if(o.payment_id){const p=await mp('/v1/payments/'+o.payment_id);return {o:await reconcile(p)||o,p};}if(['creating','pending'].includes(o.state)){const s=await mp('/v1/payments/search?external_reference='+encodeURIComponent(o.id)+'&sort=date_created&criteria=desc&limit=20');for(const item of s.results||[]){if(pid(item.id)&&(pixIntro(o)||directCard(o)||item.status==='approved')){const p=await mp('/v1/payments/'+item.id);const r=await reconcile(p);if(r&&(pixIntro(o)||directCard(o)||r.state==='approved'))return{o:r,p};}}}return{o,p:null};}
 const guestCookie='__Host-rayus-purchase';
 const planCookie=(plan,kind='intro')=>guestCookie+'-'+plan+(kind==='annual'?'-annual':'');
@@ -57,7 +57,7 @@ const freshToken=()=>randomBytes(32).toString('hex');
 function setPlanCookie(res,plan,token,kind='intro'){res.setHeader('Set-Cookie',planCookie(plan,kind)+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000');}
 async function guestOrder(req,plan,kind='intro'){
  const scoped=cookie(req,planCookie(plan,kind));
- const tokens=kind==='annual'||plan==='z01'||(plan==='start'&&validToken(scoped))?[scoped]:[scoped,cookie(req,guestCookie)];
+ const tokens=kind==='annual'||plan==='z01'||plan==='r0'||(plan==='start'&&validToken(scoped))?[scoped]:[scoped,cookie(req,guestCookie)];
  for(const token of tokens){
   if(!validToken(token))continue;
   const h=hashToken(token);
@@ -76,7 +76,7 @@ async function expiredLegacyStart(o){
  return Array.isArray(payments.results)&&payments.results.length===0&&Number(payments.paging?.total)===0;
 }
 async function retryableGuestStart(o){
- if(!o||!(introPixPlan(orderPlan(o).id)||(o.plan==='pro'&&o.kind==='annual'))||!['intro','annual'].includes(o.kind)||o.approved_at||o.state==='approved'||o.state==='refunded')return false;
+ if(!o||!(introPixPlan(orderPlan(o).id)||(o.plan==='pro'&&o.kind==='annual'))||!(['intro','annual'].includes(o.kind)||(o.plan==='r0'&&o.kind==='monthly'))||o.approved_at||o.state==='approved'||o.state==='refunded')return false;
  if(await expiredLegacyStart(o))return true;
  if(!o.payment_id||(!pixIntro(o)&&!directCard(o)))return false;
  const p=await mp('/v1/payments/'+o.payment_id);
@@ -113,7 +113,7 @@ module.exports=async(req,res)=>{
   if(action==='guest-status'&&req.method==='GET'){
    if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});
    const plan=getPlan(req.query.plan===undefined?'start':req.query.plan);
-   const kind=req.query.period==='annual'?'annual':'intro';
+   const kind=req.query.period==='annual'?'annual':plan?.id==='r0'?'monthly':'intro';
    if(!plan||(plan.id==='z01'&&!courtesyAllowed(req))||(kind==='annual'&&!['start','pro'].includes(plan.id)))return res.status(400).json({error:'Plano inválido.'});
    const scoped=cookie(req,planCookie(plan.id,kind));
    if(plan.id==='start'&&req.query.entry==='1'){
@@ -123,6 +123,7 @@ module.exports=async(req,res)=>{
    }
    const o=await guestOrder(req,plan.id,kind);
    if(plan.id==='start'&&await expiredLegacyStart(o)){setPlanCookie(res,plan.id,freshToken(),kind);return res.status(200).json({available:true});}
+   if(plan.id==='r0'&&o&&o.state==='approved'&&!active(o)){setPlanCookie(res,plan.id,freshToken(),kind);return res.status(200).json({available:true});}
    if(!o&&!validToken(scoped))setPlanCookie(res,plan.id,freshToken(),kind);
    return res.status(200).json(await guestView(o));
   }
@@ -131,7 +132,7 @@ module.exports=async(req,res)=>{
    if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});
    const data=typeof req.body==='string'?JSON.parse(req.body):req.body||{},email=String(data.email||'').trim().toLowerCase();
    if(email.length>254||!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email)||data.accepted!==true)return res.status(400).json({error:'Informe seu e-mail e aceite as condições.'});
-   const chosen=getPlan(data.plan===undefined?'start':data.plan),number=String(data.document||'').replace(/\D/g,'');const kind=data.period==='annual'?'annual':'intro',annual=kind==='annual';
+   const chosen=getPlan(data.plan===undefined?'start':data.plan),number=String(data.document||'').replace(/\D/g,'');const kind=data.period==='annual'?'annual':chosen?.id==='r0'?'monthly':'intro',annual=kind==='annual';
    if(!chosen||!(annual?annualAllowed(chosen.id):isEnabled(chosen.id)||(chosen.id==='z01'&&courtesyAllowed(req))))return res.status(400).json({error:'Plano ainda não disponível para contratação.'});
    const voucher=annual&&data.voucher?annualVoucher(chosen,data.voucher):null;
    if(data.voucher&&!voucher)return res.status(400).json({error:'Voucher inválido ou expirado. Confira o preço e tente novamente.'});
@@ -141,7 +142,7 @@ module.exports=async(req,res)=>{
    if(annual&&(!cardReady()||!wantsCard))return res.status(400).json({error:'Cartão integrado temporariamente indisponível para este plano.'});
    if(wantsCard&&(!cardReady()||(introPixPlan(chosen.id)&&!annual)))return res.status(400).json({error:'Pagamento integrado indisponível para este plano.'});
    const purchaseBuyer=guestBuyer(data);if(introPixPlan(chosen.id)&&!annual&&!validCPF(number))return res.status(400).json({error:'Informe um CPF válido para gerar o Pix.'});if((annual||introPixPlan(chosen.id))&&!purchaseBuyer)return res.status(400).json({error:'Informe seu nome completo e WhatsApp com DDD.'});
-   const buyer=await getUser(req);if(buyer&&String(buyer.email||'').toLowerCase()===email){if(complimentaryPlan(buyer))return res.status(409).json({error:'Esta conta possui acesso cortesia ativo.'});const current=await orders(buyer.id);if(current.some(active))return res.status(409).json({error:'Já existe um plano pago ativo neste e-mail. Para evitar cobrança duplicada, aguarde o vencimento ou solicite uma mudança de plano ao suporte.'});if(!annual&&introPixPlan(chosen.id)&&current.some(v=>v.kind==='intro'&&v.approved_at))return res.status(409).json({error:'O acesso inicial R-1 já foi utilizado nesta conta. Consulte a renovação na sua conta ou escolha o R-2.'});}
+   const buyer=await getUser(req);if(buyer&&String(buyer.email||'').toLowerCase()===email){if(complimentaryPlan(buyer))return res.status(409).json({error:'Esta conta possui acesso cortesia ativo.'});const current=await orders(buyer.id);if(current.some(active))return res.status(409).json({error:'Já existe um plano pago ativo neste e-mail. Para evitar cobrança duplicada, aguarde o vencimento ou solicite uma mudança de plano ao suporte.'});if(!annual&&chosen.id!=='r0'&&introPixPlan(chosen.id)&&current.some(v=>v.kind==='intro'&&v.approved_at))return res.status(409).json({error:'O acesso inicial R-1 já foi utilizado nesta conta. Consulte a renovação na sua conta ou escolha o R-2.'});}
    let o=await guestOrder(req,chosen.id,kind);
    let token=cookie(req,planCookie(chosen.id,kind));
    if(o&&await retryableGuestStart(o)){
@@ -164,7 +165,7 @@ module.exports=async(req,res)=>{
   if(action==='status'&&req.method==='GET'){
    const grant=complimentaryPlan(user);if(grant)return res.status(200).json({available:true,active:true,activeUntil:null,plan:grant,complimentary:true,annualAmountCents:null,next:null,canRenew:false,current:null,owner:false});
    if(!ready())return res.status(200).json({available:false,active:false});
-   const existing=await orders(user.id);if(!existing.some(active)){const prior=existing.some(o=>o.kind==='intro'&&o.approved_at),candidates=[];for(const plan of Object.keys(PLANS)){if(prior&&plan==='start')continue;const guest=await guestOrder(req,plan);if(guest&&guest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(guest);if(active(r.o))candidates.push(r.o);}}for(const plan of ['start','pro']){const annualGuest=await guestOrder(req,plan,'annual');if(annualGuest&&annualGuest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(annualGuest);if(active(r.o))candidates.push(r.o);}}if(candidates.length===1)await update(candidates[0].id,{user_id:user.id,guest_claim_hash:null,...(prior&&candidates[0].kind==='intro'?{kind:'monthly'}:{})},'&user_id=is.null');}
+   const existing=await orders(user.id);if(!existing.some(active)){const prior=existing.some(o=>o.kind==='intro'&&o.approved_at),candidates=[];for(const plan of Object.keys(PLANS)){if(prior&&plan==='start')continue;const guest=await guestOrder(req,plan,plan==='r0'?'monthly':'intro');if(guest&&guest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(guest);if(active(r.o))candidates.push(r.o);}}for(const plan of ['start','pro']){const annualGuest=await guestOrder(req,plan,'annual');if(annualGuest&&annualGuest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(annualGuest);if(active(r.o))candidates.push(r.o);}}if(candidates.length===1)await update(candidates[0].id,{user_id:user.id,guest_claim_hash:null,...(prior&&candidates[0].kind==='intro'?{kind:'monthly'}:{})},'&user_id=is.null');}
    let rows=await orders(user.id);const pending=rows.find(o=>['creating','pending'].includes(o.state));let current=null;if(pending){const r=await refreshOrder(pending);current=await view(r.o,r.p);rows=rows.map(o=>o.id===r.o.id?r.o:o);}
    const paid=rows.filter(active).sort((a,b)=>Date.parse(b.active_until)-Date.parse(a.active_until))[0],intro=rows.find(o=>o.kind==='intro'&&o.approved_at),last=rows.filter(o=>o.state==='approved'&&o.approved_at).sort((a,b)=>Date.parse(b.approved_at)-Date.parse(a.approved_at))[0],plan=entitlement(orderPlan(paid||last||intro).id);
    return res.status(200).json({available:true,active:!!paid,activeUntil:paid?.active_until||null,plan,annualAmountCents:plan==='start'?(intro&&intro.plan!=='z01'?annualPrice(intro):PLANS.start.annual):null,next:current?.kind||(plan!=='start'?'monthly':intro?'annual':'intro'),canRenew:plan==='start'&&!!intro&&!paid&&intro.state==='approved',current,owner:env.RAYUS_OWNER_ID===user.id});
@@ -176,7 +177,7 @@ module.exports=async(req,res)=>{
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{},kind=b.kind;if(!['intro','annual','monthly'].includes(kind)||b.accepted!==true)return res.status(400).json({error:'Revise e aceite as condições de contratação.'});
   await sellerId();const rows=await orders(user.id),intro=rows.find(o=>o.kind==='intro'&&o.approved_at);
   if(rows.some(active)||kind==='intro'&&intro||kind==='annual'&&(!intro||!introPixPlan(intro.plan)||intro.state!=='approved'||Date.parse(intro.active_until)>now()))return res.status(409).json({error:'Esta contratação não está disponível para sua conta neste momento.'});
-  const chosen=kind==='annual'?(intro?.plan==='z01'?PLANS.start:orderPlan(intro)):getPlan(b.plan===undefined?'start':b.plan);if(!chosen||!isEnabled(chosen.id)||(kind==='monthly'&&chosen.id==='start')||(kind==='intro'&&chosen.id!=='start'))return res.status(400).json({error:'Plano ainda não disponível para contratação.'});
+  const chosen=kind==='annual'?(intro?.plan==='z01'?PLANS.start:orderPlan(intro)):getPlan(b.plan===undefined?'start':b.plan);if(!chosen||chosen.id==='r0'||!isEnabled(chosen.id)||(kind==='monthly'&&chosen.id==='start')||(kind==='intro'&&chosen.id!=='start'))return res.status(400).json({error:'Plano ainda não disponível para contratação.'});
   const previous=rows.find(o=>['creating','pending'].includes(o.state));if(previous){if(orderPlan(previous).id!==chosen.id||previous.kind!==kind)return res.status(409).json({error:'Existe um pedido pendente de outro plano. Confira a contratação na sua conta.'});const r=await refreshOrder(previous);return res.status(200).json(await view(r.o,r.p));}
   const number=String(b.document||'').replace(/\D/g,'');if(kind==='intro'&&chosen.id==='start'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para o Pix.'});
   const wantsCard=b.card!==undefined;if(wantsCard&&(!cardReady()||(kind==='intro'&&chosen.id==='start')))return res.status(400).json({error:'Pagamento integrado indisponível para este plano.'});const card=wantsCard?await validateCard(b.card,kind==='annual'?12:1):null;if(wantsCard&&!card)return res.status(400).json({error:'Confira os dados do cartão e tente novamente.'});
