@@ -26,3 +26,25 @@ body:has(#flow-root > :is(.editor,.page)){background:#101112!important;color:#f0
 #flow-root>.editor.editor .node .node-head{background:#282c2c!important}
 #flow-root>.editor.editor .inspector :is(input,textarea,select){font-size:14px!important;min-height:38px!important;border-radius:8px!important}
 }
+
+/* Slate glass — private mobile flow only. Public customer links unchanged. */
+@media screen and (max-width:599px){
+body:has(#flow-root > :is(.editor,.page)){background:#11171b!important;color:#f3f5f6}
+#flow-root > :is(.editor,.page){--bg:#11171b;--panel:#20292e;--line:#344147;--text:#f3f5f6;--muted:#aab7bd;--flow-slate:linear-gradient(155deg,#2a343a,#192126);--flow-edge:#c7e2ea24}
+#flow-root>.page.flow-bento-home{--bg:#11171b;--panel:#20292e;--line:#344147;--muted:#aab7bd}
+#flow-root>.page.flow-bento-home .flow-bento-tile,#flow-root>.page.flow-compact-home :is(.template,.flow-card){background:var(--flow-slate)!important;border:1px solid var(--flow-edge)!important;border-radius:16px!important;box-shadow:inset 0 1px 0 #dbeaf309!important}
+#flow-root>.page.flow-bento-home .flow-hero-tile{background:radial-gradient(ellipse at 90% 0%,#677f8b35,transparent 65%),var(--flow-slate)!important}
+#flow-root>.page.flow-bento-home .flow-chat-preview{background:#18232a!important;border-color:var(--flow-edge)!important;border-radius:13px!important}
+#flow-root>.page.flow-bento-home .flow-chat-bubble{background:#303d45!important;color:#e8eef2}
+#flow-root>.page.flow-bento-home .flow-chat-answer{background:#cbd9df!important;color:#172329!important}
+#flow-root>.page.flow-bento-home .flow-path-rail b{background:#314149!important;color:#dce9ee!important;border-color:#b1c6d14d!important}
+#flow-root>.page.flow-bento-home .flow-bento-head .row button:last-child{background:linear-gradient(155deg,#f1f5f6,#c2d0d6)!important;color:#152027!important}
+#flow-root>.editor.editor{background:#11171b!important}
+#flow-root>.editor.editor :is(.toolbar,.palette,.inspector){background:var(--flow-slate)!important;border-color:var(--flow-edge)!important;border-radius:13px!important}
+#flow-root>.editor.editor .canvas{background-color:#141d22!important;border-color:var(--flow-edge)!important;border-radius:13px!important}
+#flow-root>.editor.editor .node{background:var(--flow-slate)!important;border-radius:13px!important;border-color:#61747e!important}
+#flow-root>.editor.editor .node.selected{border-color:#c0d9e3!important}
+#flow-root>.editor.editor .node .node-head{background:#34434c!important;border-color:#788b9740!important}
+#flow-root>.editor.editor :is(.node-body,.inspector) :is(input,textarea,select){background:#141d22!important;color:#f3f5f6!important;border-color:#a7c1cd30!important}
+body:has(#flow-root>.editor) :is(#flow-settings,#flow-save-dialog,#flow-connect-dialog,#flow-share-dialog,#flow-visits-dialog,#flow-preview){background:linear-gradient(155deg,#303b40,#1b2227)!important;border-color:#c4d9e438!important;border-radius:23px!important;color:#f3f5f6}
+}

@@ -90,3 +90,34 @@ body #rayusAuth{padding:16px!important}body .rayus-auth-wrap{min-height:0!import
 body #modal,body #rayusProfileDialog{border-radius:12px;max-width:calc(100% - 20px);padding:14px}body #modal h2,body #rayusProfileDialog h2{font-size:18px}
 }
 @media screen and (max-width:359px){body .shell:not([hidden]) .sidebar #nav{gap:11px!important}body .shell #view,body.capture-home .shell #view{padding-inline:9px!important}}
+
+/* Slate glass — visual refinements only, compact geometry preserved. */
+@media screen and (max-width:599px){
+:root{--rm-bg:#11171b;--rm-panel:#20292e;--rm-line:#344147;--rm-ink:#f3f5f6;--rm-muted:#aab7bd;--rm-accent:#d9e5e8;--rm-glass:linear-gradient(155deg,#2a343a 0%,#20292e 52%,#192126 100%);--rm-glass-light:linear-gradient(155deg,#344148 0%,#242e34 70%);--rm-edge:#c7e2ea24}
+html,body,body.capture-home,body.rayus-campaign-theme{background:#11171b!important;color:var(--rm-ink)}
+body .shell:not([hidden]),body.capture-home .shell:not([hidden]){background:radial-gradient(ellipse at 85% 0%,#29343b 0%,transparent 40%),#11171b!important}
+body .shell:not([hidden]) .sidebar,body.capture-home.rg-results-mode .shell:not([hidden]) .sidebar{background:#171f24f2!important;border-bottom-color:#d4e9ef1e!important;backdrop-filter:blur(12px)}
+body .shell:not([hidden]) .sidebar #nav a{color:#aab7bd!important}
+body .shell:not([hidden]) .sidebar #nav a.active{color:#f3f7f8!important}
+body .shell:not([hidden]) .sidebar #nav a.active:after{background:#c8d9df!important}
+body .shell:not([hidden]) .sidebar :is(#rayusSignOut,.crm-bell){background:#263137!important;border-color:var(--rm-edge)!important;border-radius:12px!important}
+body .shell #view :is(.card,.history-panel,.results-header,.sample-result,.campaign-list-row,.campaign-home-bar,.campaign-message,.rt-result,.rt-kpi,.cd-metric,.cd-card,.rt-query,.rm-stat,.rm-feature),body .shell #view .ray-tender .rt-hero,body.capture-home .shell #view :is(#searchForm,.rayus-result-compact,.result-empty){background:var(--rm-glass)!important;border-color:var(--rm-edge)!important;border-radius:16px!important;box-shadow:inset 0 1px 0 #dbeaf309!important}
+body .shell #view .rm-feature,body .shell #view .rm-stat-wide,body .shell #view .ray-tender .rt-hero{background:radial-gradient(ellipse at 85% 0%,#778b9538,transparent 68%),var(--rm-glass)!important}
+body .shell #view :is(.rm-stat-label,.rm-kicker,.rm-feature p,.rm-stat>small),body .shell #view :is(.muted,.rayus-search-counter-label){color:var(--rm-muted)!important}
+body .shell #view :is(.metric,.rm-digits,.rayus-counter-reels,.rt-kpi strong,.cd-metric strong){font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+body .shell #view :is(.ghost,.secondary):not([disabled]),body .shell #view button.ghost:not([disabled]){background:var(--rm-glass-light)!important;border-color:var(--rm-edge)!important;color:#e7eef0!important;box-shadow:none!important}
+body .shell #view :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){background-color:#141d22;border-color:#a7c1cd30;color:#f3f5f6;border-radius:11px!important}
+body .shell #view :is(input,textarea)::placeholder{color:#9caab2}
+body .shell #view :is(input,textarea,select,button,a):focus-visible{outline:2px solid #b8d4df;outline-offset:2px}
+body .shell #view .rm-feature .rm-action,body.capture-home .shell #view #searchForm .capture:not([disabled]),body .shell #view #tenderRunSearch:not([disabled]){background:linear-gradient(155deg,#f1f5f6,#c2d0d6)!important;color:#152027!important;border-color:#e8f0f3!important;border-radius:24px!important;box-shadow:none!important}
+body.capture-home .shell #view #searchForm .rayus-suggest-field input{background:transparent!important;color:#f3f5f6!important}
+body.capture-home .shell #view #searchForm .rayus-suggest-field input::placeholder{color:#aab7bd!important}
+body.capture-home .shell #view #searchForm .niche-chips button{background:#28343a;border-color:var(--rm-edge);color:#dbe5e9;border-radius:20px!important}
+body.capture-home .shell #view .rg-result-avatar,body.capture-home .shell #view .rayus-result-compact .rg-result-avatar{background:var(--rm-glass-light)!important;border:1px solid var(--rm-edge);border-radius:11px!important}
+body.capture-home .shell #view .rayus-result-compact .rg-quick:not(.rg-quick-wa){background:#b4c9d50b!important;border-radius:50%!important}
+body .shell #view .notice{background:#243137;border-color:var(--rm-edge);color:#dae4e8}
+body.capture-home .shell #view .rayus-search-progress{background:#1b282f;border-color:#91abb744}
+body #rayusProfileDialog,body #modal{background:radial-gradient(ellipse at 50% 0%,#64767e42,transparent 65%),linear-gradient(155deg,#303b40,#1b2227)!important;border:1px solid #c4d9e438!important;color:#f3f5f6;border-radius:23px!important;box-shadow:none!important}
+body #rayusAuth{background:#11171b!important}
+body #rayusAuth :is(.rayus-auth-wrap,.rayus-auth-form){background:var(--rm-glass)!important;border-color:var(--rm-edge)!important;border-radius:16px!important}
+}
