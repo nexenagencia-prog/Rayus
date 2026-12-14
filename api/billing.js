@@ -76,7 +76,7 @@ async function expiredLegacyStart(o){
  return Array.isArray(payments.results)&&payments.results.length===0&&Number(payments.paging?.total)===0;
 }
 async function retryableGuestStart(o){
- if(!o||!(introPixPlan(orderPlan(o).id)||(o.plan==='pro'&&o.kind==='annual'))||!(['intro','annual'].includes(o.kind)||(o.plan==='r0'&&o.kind==='monthly'))||o.approved_at||o.state==='approved'||o.state==='refunded')return false;
+ if(!o||!(introPixPlan(orderPlan(o).id)||(o.plan==='pro'&&['intro','annual'].includes(o.kind)))||!(['intro','annual'].includes(o.kind)||(o.plan==='r0'&&o.kind==='monthly'))||o.approved_at||o.state==='approved'||o.state==='refunded')return false;
  if(await expiredLegacyStart(o))return true;
  if(!o.payment_id||(!pixIntro(o)&&!directCard(o)))return false;
  const p=await mp('/v1/payments/'+o.payment_id);
