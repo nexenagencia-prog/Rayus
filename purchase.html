@@ -42,7 +42,7 @@ function drawPlan(animate=false){
  const name=plan.name; $('rayusCardArea').classList.toggle('r2-light',annual);
  $('docLabel').hidden=!pix;$('document').required=pix;$('pixMethod').hidden=!pix;
  $('rayusPay').textContent='Contratar Rayus '+name+(annual?'':' — '+money(amount()));
- $('planTerms').textContent=annual?'Plano anual de 12 meses.':pix?'30 dias de acesso. Exclusivamente via Pix. Sem renovação automática.':'Mensalidade. Renove mês a mês, sem compromisso anual. Nesta modalidade, a renovação é manual.';
+ $('planTerms').textContent=annual?'Plano anual de 12 meses.':pix?'30 dias de acesso. Exclusivamente via Pix. Sem renovação automática.':'Mensalidade. Renove mês a mês, sem compromisso anual. Nesta modalidade, a renovação é manual.';if(selected==='pro')$('planTerms').textContent+=' Atualmente estão disponíveis os recursos comuns de prospecção, CRM, licitações, campanhas e fluxos por link. As integrações oficiais com WhatsApp, Instagram e Direct ainda não estão disponíveis.';
  $('planLabel').textContent='CONTRATAÇÃO SEGURA · '+name.toUpperCase();
  $('checkoutTitle').textContent='Rayus '+name;if(selected==='z01')$('planLabel').textContent='ACESSO CORTESIA · Z01';
  const estimate=annual&&Number.isInteger(plan.annualInstallmentEstimate)?(voucherQuote?.installmentEstimate??plan.annualInstallmentEstimate):null;
