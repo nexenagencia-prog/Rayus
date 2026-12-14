@@ -297,6 +297,10 @@ module.exports=async(req,res)=>{
   const codes=classification.codes,mapTerms=buyer?eventTerms:classification.terms.length?[niche,...classification.terms].join(';'):niche;
   const mapReq={headers:req.headers,method:req.method,query:{...req.query,niche:mapTerms}};
   const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState,origin):[],sourceStatus={};
+  // Preserve source offsets on transient failures; retry on the next request without losing other results.
+  const retryFields=['osm','reviewed','places'];
+  const retryCounts=Object.fromEntries(retryFields.map(f=>[f,Math.min(3,Math.max(0,Math.floor(Number(pos.retries?.[f])||0)))]));
+  const failedSources=new Set(Array.isArray(pos.failedSources)?pos.failedSources.filter(f=>retryFields.includes(f)):[]);
   if(buyer){sourceStatus.eventDirectory={count:results.length};notes.push('Potenciais contratantes e parceiros de eventos; não significa que exista contratação aberta.');}
   // Return reviewed contacts immediately; subsequent pages continue national sources.
   if(buyer&&!rawCursor&&results.length){res.setHeader('Cache-Control','no-store');return res.status(200).json({results:results.sort((a,b)=>Number(!!b.whatsappNumbers.length)-Number(!!a.whatsappNumbers.length)),cursor:JSON.stringify(pos),total:null,scope:requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' ')});}
@@ -308,9 +312,9 @@ module.exports=async(req,res)=>{
     const maxOffset=field==='places'?100000:10000;
     const page=await fn(mapReq,tiles[pos.tile],radius,pos[field],batchSize);
     const rows=requestedState?page.results.filter(x=>stateCode(x.uf)===requestedState).map(({distanceKm,...x})=>x):page.results;
-    results.push(...rows);sourceStatus[field]={count:rows.length};
+    results.push(...rows);sourceStatus[field]={count:rows.length};retryCounts[field]=0;
     pos[field]=page.more&&pos[field]+batchSize<=maxOffset?pos[field]+batchSize:null;
-   }catch(e){console.warn('Prospect source failed',field,String(e?.message||'unknown'));sourceStatus[field]={error:true};pos[field]=null;notes.push('Busca temporariamente indisponível.');}
+   }catch(e){console.warn('Prospect source failed',field,String(e?.message||'unknown'));retryCounts[field]++;sourceStatus[field]={error:true,retrying:retryCounts[field]<3};if(retryCounts[field]>=3){failedSources.add(field);pos[field]=null;}notes.push(retryCounts[field]<3?'Uma fonte está sendo consultada novamente.':'Uma fonte não respondeu após três tentativas. Resultado parcial.');}
   };
   const registry=async()=>{
    if(!town)return;
@@ -347,8 +351,9 @@ module.exports=async(req,res)=>{
   }
   const mobile=x=>contactNumbers([x.phone,...(x.phones||[])]).some(n=>/^55[1-9]\d9\d{8}$/.test(n));
   const rows=[...merged.values()].filter(x=>nicheCatalog.relevant(niche,x)&&(!supplementNiche(niche)||supplementEvidence(x))&&(!salesPerson(niche)||!salesRepresentative(x))).sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||Number(mobile(b))-Number(mobile(a))||(a.distanceKm??999)-(b.distanceKm??999));
+  pos.retries=retryCounts;pos.failedSources=[...failedSources];
   const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
-  return res.status(200).json({results:rows,cursor,total:null,scope:requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:/.test(n)).join(' ')||undefined});
+  return res.status(200).json({results:rows,cursor,total:null,scope:requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState?null:radius,municipalities:nearby.length,sourceStatus,partialSources:[...failedSources],classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:|Resultado parcial/.test(n)).join(' ')||undefined});
  }catch(e){return res.status(502).json({error:'Não foi possível consultar a base geográfica ou a fonte de empresas.'});}
 };
