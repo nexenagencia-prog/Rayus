@@ -1,0 +1,28 @@
+/* Compact internal Flow home and editor only. */
+@media screen and (max-width:599px){
+body:has(#flow-root > :is(.editor,.page)){background:#101112!important;color:#f0f1ef;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Arial,sans-serif;font-size:13px}
+#flow-root>.page.flow-bento-home{padding:8px 8px 14px!important;--bg:#101112;--panel:#191b1c;--line:#303333;--muted:#adb1af}
+#flow-root>.page.flow-bento-home .flow-bento-head{gap:7px!important;margin-bottom:9px!important}
+#flow-root>.page.flow-bento-home .flow-bento-head h1{font-size:22px!important;line-height:1.2!important}
+#flow-root>.page.flow-bento-home .flow-bento-head .row{gap:6px!important}
+#flow-root>.page.flow-bento-home .flow-bento-head .row button{font-size:11px!important;min-height:40px!important;padding:7px 9px!important;border-radius:8px!important}
+#flow-root>.page.flow-bento-home .flow-bento-grid{gap:7px!important}
+#flow-root>.page.flow-bento-home .flow-bento-tile{min-height:0!important;padding:12px!important;border-radius:11px!important;gap:7px!important;background:#1a1c1d!important;border:1px solid #ffffff13!important;box-shadow:none!important}
+#flow-root>.page.flow-bento-home .flow-bento-tile h2{font-size:18px!important;line-height:1.22!important;letter-spacing:-.025em!important}
+#flow-root>.page.flow-bento-home .flow-bento-tile :is(p,small){font-size:11px!important;line-height:1.45!important;margin:3px 0!important}
+#flow-root>.page.flow-bento-home .flow-bento-tile button{border-radius:8px!important;min-height:40px!important;font-size:12px!important;padding:7px 10px!important;margin:3px 0!important}
+#flow-root>.page.flow-bento-home .flow-chat-preview{background:#222526!important;border-radius:9px!important;border-color:#ffffff13!important;padding:8px!important}
+#flow-root>.page.flow-bento-home :is(.flow-chat-bubble,.flow-chat-answer){font-size:11px!important;padding:6px 8px!important}
+#flow-root>.page.flow-bento-home .flow-path-rail b{width:33px!important;height:33px!important;box-shadow:none!important}
+#flow-root>.page.flow-compact-home .flow-bento-templates{gap:6px!important}
+#flow-root>.page.flow-compact-home .flow-bento-templates .template{min-height:0!important;border-radius:9px!important;padding:10px!important;background:#1a1c1d!important}
+#flow-root>.page.flow-compact-home .flow-bento-templates .template strong{font-size:12px!important}
+#flow-root>.page.flow-compact-home .flow-card{border-radius:9px!important;padding:10px!important}
+#flow-root>.editor.editor{background:#101112!important;gap:5px!important;padding:4px!important}
+#flow-root>.editor.editor :is(.toolbar,.palette,.inspector){background:#1a1c1d!important;border-radius:9px!important;border-color:#ffffff16!important;box-shadow:none!important}
+#flow-root>.editor.editor :is(.toolbar,.palette,.inspector,.flow-map-rail) button,#flow-root>.editor.editor .flow-main-actions>details>summary{min-height:36px!important;border-radius:8px!important;font-size:11px!important;padding:6px 8px}
+#flow-root>.editor.editor .canvas{background-color:#101112!important;border-radius:9px!important;border-color:#ffffff16!important}
+#flow-root>.editor.editor .node{background:#222526!important;border-radius:9px!important}
+#flow-root>.editor.editor .node .node-head{background:#282c2c!important}
+#flow-root>.editor.editor .inspector :is(input,textarea,select){font-size:14px!important;min-height:38px!important;border-radius:8px!important}
+}

@@ -1,0 +1,92 @@
+/* Rayus compact mobile workspace — desktop and public flows unchanged. */
+@media screen and (max-width:599px){
+:root{--rm-bg:#101112;--rm-panel:#191b1c;--rm-line:#303333;--rm-ink:#f0f1ef;--rm-muted:#adb1af;--rm-accent:#e3e3e3;--rm-nav:0px;--bg:var(--rm-bg);--panel:var(--rm-panel);--line:var(--rm-line);--text:var(--rm-ink);--muted:var(--rm-muted)}
+body,body.capture-home,body.rayus-campaign-theme{background:#101112!important;color:var(--rm-ink);font-size:13px;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Helvetica Neue",Arial,sans-serif}
+body .shell:not([hidden]),body.capture-home .shell:not([hidden]){display:block;min-height:100dvh;background:#101112!important;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;overflow:visible}
+body .shell:not([hidden]) main{min-width:0;background:transparent!important;overflow:visible}
+body .shell:not([hidden]) .sidebar,body.capture-home.rg-results-mode .shell:not([hidden]) .sidebar{position:sticky!important;top:0!important;bottom:auto!important;z-index:40;display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;grid-template-rows:auto auto!important;align-items:center;gap:0 6px!important;width:100%!important;height:auto!important;min-height:0!important;padding:calc(4px + env(safe-area-inset-top,0px)) 12px 0!important;background:#151719!important;border:0!important;border-bottom:1px solid #ffffff15!important;box-shadow:none!important;overflow:visible!important}
+body .shell:not([hidden]) .sidebar .brand{grid-column:1;grid-row:1;justify-self:start;margin:0!important;padding:0!important;min-height:40px;display:flex;align-items:center}
+body .shell:not([hidden]) .sidebar .brand .rayus-wordmark{display:block!important;width:86px!important;height:auto;max-width:100%}
+body .shell:not([hidden]) .sidebar .brand:after{content:none!important}
+body .shell:not([hidden]) .sidebar #rayusSignOut,body .shell:not([hidden]) .sidebar #crmNotifications .crm-bell{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;border-radius:9px!important;background:transparent!important;border:1px solid #ffffff12!important;box-shadow:none!important;padding:6px!important}
+body .shell:not([hidden]) .sidebar #crmNotifications{grid-column:2;grid-row:1;justify-self:end}
+body .shell:not([hidden]) .sidebar #rayusSignOut{grid-column:3;grid-row:1;justify-self:end}
+body .shell:not([hidden]) .sidebar #rayusSignOut span{display:none!important}
+body .shell:not([hidden]) .sidebar #nav,body.capture-home.rg-results-mode .shell:not([hidden]) .sidebar #nav{display:flex!important;position:static!important;inset:auto!important;grid-column:1/-1!important;grid-row:2!important;min-width:0;width:100%!important;height:40px!important;min-height:40px!important;gap:14px!important;padding:0!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;align-items:center;justify-content:flex-start!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;white-space:nowrap}
+body .shell:not([hidden]) .sidebar #nav::-webkit-scrollbar{display:none}
+body .shell:not([hidden]) .sidebar #nav a,body.capture-home .shell:not([hidden]) .sidebar #nav a{display:flex!important;position:relative;flex:0 0 auto!important;min-width:0!important;min-height:40px!important;height:40px!important;padding:0 1px 3px!important;gap:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#aeb1b0!important;white-space:nowrap!important}
+body .shell:not([hidden]) .sidebar #nav a.active{color:#f3f4f2!important}
+body .shell:not([hidden]) .sidebar #nav a.active:after{height:2px!important;bottom:0!important;background:#eeeeee!important}
+body .shell:not([hidden]) .sidebar #nav a>span:last-child:after{font-size:11px!important;font-weight:550!important;letter-spacing:0!important}
+body .shell:not([hidden]) .sidebar #nav .navicon,body .shell:not([hidden]) .sidebar .nav-separator,body .shell:not([hidden]) .sidebar .workspace,body .shell:not([hidden]) .sidebar .nav-label,body .shell:not([hidden]) .sidebar .sidebar-bottom{display:none!important}
+body .sidebar #nav a[href="#search"]{--rm-label:"Buscar"}body .sidebar #nav a[href="#campaigns"]{--rm-label:"Campanhas"}body .sidebar #nav a[href="#crm"]{--rm-label:"CRM"}body .sidebar #nav a[href="#flow"]{--rm-label:"Automações"}body .sidebar #nav a[href="#tenders"]{--rm-label:"Licitações"}body .sidebar #nav a[href="#settings"]{--rm-label:"Ajustes"}
+body.capture-home.rg-results-mode .shell:not([hidden]) .sidebar{grid-template-columns:36px minmax(0,1fr) auto!important}
+body.capture-home.rg-results-mode .shell:not([hidden]) .sidebar .brand{grid-column:2!important;justify-self:start!important}
+body.capture-home.rg-results-mode .shell:not([hidden]) .sidebar .rg-reference-back{width:36px!important;height:40px!important;min-width:36px!important;min-height:40px!important;border-radius:9px!important;font-size:18px!important;background:transparent!important}
+body .shell .topbar{display:none!important}
+body #rayusProfileBar,body.capture-home #rayusProfileBar{width:calc(100% - 24px)!important;min-height:0!important;padding:7px 0 4px!important;margin:0 auto 2px!important;gap:6px!important;align-items:center}
+body #rayusProfileOpen,body.capture-home #rayusProfileOpen{font-size:13px!important;font-weight:500!important;min-height:40px!important;padding:3px 4px 3px 0!important;gap:7px!important}
+body #rayusProfileAvatar,body.capture-home #rayusProfileAvatar{width:29px!important;height:29px!important;border-radius:7px!important}
+body .rayus-profile-clock{font-size:10px!important;gap:4px!important}
+body .shell #view,body.capture-home .shell #view{width:100%!important;max-width:none!important;min-width:0;padding:6px 12px 16px!important;gap:8px!important;overflow:visible!important;scroll-margin-top:92px}
+body .shell #view :is(h1,.page-head h1,.prospect-head h1,.cd-heading h1){font-size:22px!important;line-height:1.16!important;letter-spacing:-.035em!important;font-weight:550!important;margin:4px 0 6px!important}
+body .shell #view h2{font-size:17px!important;line-height:1.25!important;letter-spacing:-.025em!important;margin:0 0 7px;font-weight:550!important}
+body .shell #view h3{font-size:14px!important;line-height:1.25!important;letter-spacing:-.015em!important}
+body .shell #view p{font-size:12px;line-height:1.5;margin-block:5px 9px}
+body .shell #view .eyebrow{font-size:10px!important;letter-spacing:.05em!important}
+body .shell #view :is(.page-head,.prospect-head){gap:8px!important;margin:0 0 10px!important}
+body .shell #view :is(.grid,.stack,.row,.prospect-layout,.results-panel,.rt-kpis,.cd-grid,.cd-metrics){gap:8px!important}
+body .shell #view :is(.card,.history-panel,.results-header,.sample-result,.campaign-list-row,.campaign-home-bar,.campaign-message,.rt-result,.rt-kpi,.cd-metric,.cd-card,.rt-query){border-radius:11px!important;border:1px solid #ffffff13!important;background:#1a1c1d!important;box-shadow:none!important}
+body .shell #view :is(.card,.history-panel,.campaign-list-row,.campaign-home-bar,.campaign-message,.rt-result,.rt-kpi,.cd-metric,.cd-card,.rt-query){padding:11px!important;min-height:0!important}
+body .shell #view :is(.metric,.rt-value,.cd-metric strong){font-size:23px!important;line-height:1.15!important;letter-spacing:-.035em!important;margin-block:5px!important}
+body .shell #view :is(button,.button):not(.cd-round):not(.cd-color):not(.cd-photo-pencil):not(.cd-heat-button):not(.cd-progress-dot):not(.cd-task-bell):not(.rg-quick):not(.rg-result-open){min-height:40px!important;font-size:12px!important;padding:7px 10px;border-radius:8px!important;font-weight:500}
+body .shell #view :is(.ghost,.secondary),body .shell #view button.ghost{background:#242627;color:#e9ebe9;border-color:#ffffff14;box-shadow:none}
+body .shell #view :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){border-radius:8px!important;min-height:40px!important;font-size:14px!important;padding:8px 10px}
+body .shell #view label{font-size:11px!important;gap:4px}
+body .shell #view .notice{padding:9px!important;border-radius:8px!important;font-size:12px!important;background:#1c2020;border-color:#ffffff14}
+body .shell #view .empty{padding:15px!important}
+body .shell #view>.rm-scene{gap:7px!important;margin:0 0 9px!important}
+body .shell #view .rm-feature{min-height:0!important;border-radius:11px!important;background:#1a1c1d!important;border:1px solid #ffffff13!important;box-shadow:none!important}
+body .shell #view .rm-feature:after,body .shell #view .rm-orbital,body .shell #view .rm-feature-index{display:none!important}
+body .shell #view .rm-feature-copy{padding:11px!important;gap:3px!important}
+body .shell #view .rm-kicker{font-size:10px!important;margin:0 0 3px!important;color:#adb1af!important}
+body .shell #view .rm-feature h2{font-size:20px!important;letter-spacing:-.035em!important;line-height:1.2!important;text-shadow:none!important;margin:0!important;text-wrap:initial}
+body .shell #view .rm-feature h2 br{display:none}
+body .shell #view .rm-feature p{font-size:12px!important;max-width:none!important;margin:4px 0 6px!important;color:#adb1af!important}
+body .shell #view .rm-feature .rm-action{margin:4px 0 0!important;min-height:40px!important;background:#eceeed!important;color:#17191a!important;border-radius:8px!important}
+body .shell #view .rm-bento{gap:7px!important}
+body .shell #view .rm-stat{min-height:0!important;gap:5px!important;padding:10px!important;border-radius:10px!important;background:#1a1c1d!important;border:1px solid #ffffff13!important}
+body .shell #view .rm-stat:after{display:none!important}
+body .shell #view .rm-stat-label{font-size:11px!important;color:#d7dad7!important}
+body .shell #view .rm-digits .rm-sr{font-size:25px!important;letter-spacing:-.035em!important}
+body .shell #view .rm-stat>small{font-size:10px!important;color:#aeb1b0!important}
+body .shell #view .rm-bars{height:43px!important;gap:4px!important}
+body .shell #view .rm-ring{max-width:58px;max-height:58px}
+body .shell #view .ray-tender .rt-hero{background:#1a1c1d!important;padding:12px!important;border-radius:11px!important;border-color:#ffffff13!important}
+body .shell #view .ray-tender .rt-hero h1{font-size:21px!important;margin:5px 0!important}
+body .shell #view .ray-tender .rt-kpis{gap:6px!important}
+body .shell #view .ray-tender .rt-kpi strong{font-size:19px!important;margin:5px 0!important}
+body.capture-home .shell #view #searchForm,body.capture-home .shell #view .rayus-result-compact,body.capture-home .shell #view .result-empty{background:#1a1c1d!important;border-radius:11px!important;padding:11px!important;box-shadow:none!important}
+body.capture-home .shell #view #searchForm .prospect-fields{gap:8px!important}
+body.capture-home .shell #view #searchForm .rayus-suggest-field{padding-bottom:3px!important}
+body.capture-home .shell #view #searchForm .rayus-suggest-field input{min-height:40px!important;height:40px!important;font-size:14px!important;padding:7px 6px 7px 33px!important}
+body.capture-home .shell #view #searchForm .capture{min-height:40px!important;height:40px!important;font-size:13px!important;border-radius:9px!important}
+body.capture-home .shell #view #searchForm .niche-chips{margin:8px 0 0!important;gap:5px!important}
+body.capture-home .shell #view #searchForm .niche-chips button{font-size:11px!important;min-height:32px!important;padding:5px 9px!important;border-radius:7px!important}
+body.capture-home .shell #view .rayus-result-compact{padding:9px!important;gap:7px!important}
+body.capture-home .shell #view .rg-result-avatar{width:36px!important;height:36px!important;border-radius:8px!important}
+body.capture-home .shell #view .rg-result-avatar svg{width:21px!important;height:26px!important}
+body.capture-home .shell #view .rg-result-title strong{font-size:13px!important}
+body.capture-home .shell #view .rg-reference-heading strong{font-size:24px!important}
+body.capture-home .shell #view .rg-reference-heading{margin:4px 0 8px!important}
+body.capture-home .shell #view #prospect-page-start{padding:9px!important;border-radius:8px!important;font-size:11px!important}
+body .shell #view .rayus-email-workspace .campaign-wizard textarea[name=body]{min-height:140px!important}
+body .shell #view .rayus-email-workspace :is(.campaign-message,.campaign-message-editor,.campaign-message-preview,.campaign-import){gap:9px!important}
+body .shell #view .campaign-wizard-footer{padding-top:9px!important;gap:7px!important}
+body .shell #view .campaign-wizard-footer button{font-size:12px!important;min-height:40px!important}
+body .shell #view[data-rayus-route="flow"] #rayusFlowFrame:not(.rayus-flow-wide){height:calc(100dvh - 126px - env(safe-area-inset-top,0px))!important;min-height:300px!important;border-radius:10px!important}
+body .shell footer{padding:10px 0!important;width:calc(100% - 24px)!important;font-size:10px!important}
+body #rayusAuth{padding:16px!important}body .rayus-auth-wrap{min-height:0!important;border-radius:12px!important}body .rayus-auth-intro{padding:18px!important}body .rayus-auth-intro h1{font-size:25px!important;margin:12px 0 7px!important}body .rayus-auth-intro p{font-size:12px!important;margin:0!important}body .rayus-auth-form{padding:18px!important;gap:10px!important}body .rayus-auth-form h2{font-size:22px!important}body .rayus-auth-form form{gap:9px!important}
+body #modal,body #rayusProfileDialog{border-radius:12px;max-width:calc(100% - 20px);padding:14px}body #modal h2,body #rayusProfileDialog h2{font-size:18px}
+}
+@media screen and (max-width:359px){body .shell:not([hidden]) .sidebar #nav{gap:11px!important}body .shell #view,body.capture-home .shell #view{padding-inline:9px!important}}
