@@ -1,0 +1,1 @@
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const windows=await clients.matchAll({type:'window',includeUncontrolled:true});const w=windows.find(x=>new URL(x.url).origin===self.location.origin);if(w){await w.navigate('/index.html#search');return w.focus();}return clients.openWindow('/index.html#search');})());});

@@ -1,6 +1,7 @@
 const {protect:securityProtect}=require('../lib/rayus-security');
 'use strict';
 const osmIndex=require('../lib/osm-prospect');
+const prospectJobs=require('../lib/prospect-jobs');
 const nicheCatalog=require('../lib/niche-catalog');
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const aliases={'xis':'5611203','xis / lancheria':'5611203','lancheria':'5611203','hamburgueria':'5611203','hamburguerias':'5611203','delivery':'5620104','delivery de comida':'5620104','marmitas':'5620104','marmitaria':'5620104','pizzaria':'5611201','confeitaria':'4721102','designer':'7410299','corretor':'6821801','corretor de imoveis':'6821801','nutricionista':'8650002','fonoaudiologo':'8650006','terapeuta ocupacional':'8650005','veterinario':'7500100','engenheiro':'7112000','eletricista':'4321500','encanador':'4322301','personal trainer':'9313100','designer grafico':'7410299','programador':'6201501','consultor empresarial':'7020400','mecanico':'4520001','professor particular':'8599699','contador':'6920601','farmaceutico':'4771701','jardineiro':'8130300','tatuador':'9609206','chaveiro':'9529102','marceneiro':'3101200','acai':'5611203','acaiteria':'5611203','acaiterias':'5611203','loja de acai':'5611203','lojas de acai':'5611203','sorveteria':'5611203','lanchonete':'5611203','estetica':'9602502','fotografia':'7420001','agencia de viagens':'7911200','pousada':'5510801','aluguel de carros':'7711000','buffet / eventos':'5620102','ar-condicionado':'4322302','restaurantes':'5611201','imobiliarias':'6821801','contabilidade':'6920601','academias':'9313100','clinicas medicas':'8630503'};
@@ -174,15 +175,15 @@ async function directorySearch(req,limit){
  });
 }
 async function openRegistrySearch(req,limit){
- const auth=require('../lib/rayus-auth'),token=auth.cookie(req,auth.cookieName);
- if(!token)return null;
+ const auth=require('../lib/rayus-auth'),headers=prospectJobs.searchHeaders(req,auth);
+ if(!headers)return null;
  const niche=String(req.query.niche||'').trim(),city=String(req.query.city||'').trim(),cursor=String(req.query.cursor||'');
  if(cursor&&!cursor.startsWith('rfb:'))return null;
  if(cursor&&!/^rfb:\d{14}$/.test(cursor))throw Error('Cursor de cadastro inválido');
  const all=await geographicCities(),matches=municipalityMatches(all,city);
  if(matches.length!==1)return null;
  const town=matches[0],cnae=internalCnae(req)||resolveAlias(niche)||'';
- const r=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rpc/rayus_cnpj_search',{method:'POST',headers:{apikey:process.env.RAYUS_AUTH_PUBLIC_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({p_city:clean(town.nome),p_uf:ufCodes[town.codigo_uf],p_term:clean(niche),p_cnae:cnae,p_after:cursor.slice(4),p_limit:limit+1}),signal:AbortSignal.timeout(7000),cache:'no-store'});
+ const r=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rpc/rayus_cnpj_search',{method:'POST',headers,body:JSON.stringify({p_city:clean(town.nome),p_uf:ufCodes[town.codigo_uf],p_term:clean(niche),p_cnae:cnae,p_after:cursor.slice(4),p_limit:limit+1}),signal:AbortSignal.timeout(7000),cache:'no-store'});
  if(!r.ok)throw Error('Índice de CNPJ indisponível');
  const rows=await r.json();if(!Array.isArray(rows))throw Error('Resposta de cadastro inválida');
  if(!rows.length&&!cursor)return null;
@@ -231,8 +232,13 @@ async function geographicCities(){
  return geoCities;
 }
 module.exports=async(req,res)=>{
+ if(req.query.worker==='1')return prospectJobs.worker(req,res,searchPage,securityProtect);
  const securityUser=await require('../lib/rayus-auth').requireUser(req,res);if(!securityUser)return;
+ if(req.query.job)return prospectJobs.handleJob(req,res,securityUser);
  if(req.method==='GET'&&req.query.status!=='1'&&!await securityProtect(req,res,'prospect',{user:securityUser.id}))return;
+ return searchPage(req,res);
+};
+async function searchPage(req,res){
  if(req.method!=='GET'||req.query.status==='1')return unifiedSearch(req,res);
  const cityInput=String(req.query.city||'').trim(),cityKey=clean(cityInput),national=['brasil','todo o brasil','brasil inteiro','todos os estados'].includes(cityKey);const explicitRadius=!!req.query.radius&&req.query.radius!=='municipio';const requestedState=explicitRadius&&['sao paulo','rio de janeiro'].includes(cityKey)?null:stateCode(cityInput);
  if(!eventBuyer(req.query.niche)&&!serviceCodes(req.query.niche).length&&!requestedState&&!national&&(!req.query.radius||req.query.radius==='municipio')){
@@ -304,7 +310,7 @@ module.exports=async(req,res)=>{
   }
   const buyer=eventBuyer(niche),classification=buyer?{codes:eventCodes,terms:[]}:await classifyNiche(niche);
   const codes=classification.codes,mapTerms=buyer?eventTerms:classification.terms.length?[niche,...classification.terms].join(';'):niche;
-  const mapReq={headers:req.headers,method:req.method,query:{...req.query,niche:mapTerms}};
+  const mapReq={headers:req.headers,method:req.method,rayusWorker:req.rayusWorker===true,query:{...req.query,niche:mapTerms}};
   const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState||national,origin):[],sourceStatus={};
   // Preserve source offsets on transient failures; retry on the next request without losing other results.
   const retryFields=['osm','reviewed','places'];
@@ -340,7 +346,7 @@ module.exports=async(req,res)=>{
    try{
     let codeIndex=0,providerCursor=pos.provider;
     if(codes.length&&pos.provider.startsWith('evt:')){let cur;try{cur=JSON.parse(pos.provider.slice(4))}catch{}if(!Array.isArray(cur)||!Number.isInteger(cur[0])||cur[0]<0||cur[0]>=codes.length||typeof cur[1]!=='string')throw Error('Cursor inválido');[codeIndex,providerCursor]=cur;}
-    await unifiedSearch({method:'GET',headers:req.headers,rayusClassifiedCnae:codes[codeIndex]||'',query:{...req.query,niche:buyer&&codes.length?codes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(limit)}},capture);
+    await unifiedSearch({method:'GET',headers:req.headers,rayusWorker:req.rayusWorker===true,rayusClassifiedCnae:codes[codeIndex]||'',query:{...req.query,niche:buyer&&codes.length?codes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(limit)}},capture);
     if(status!==200){
      sourceStatus.registry={error:true,status};
      notes.push('Fonte empresarial: '+String(body.error||'consulta indisponível'));
