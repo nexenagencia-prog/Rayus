@@ -310,10 +310,19 @@ module.exports=async(req,res)=>{
    try{
     const batchSize=field==='places'?200:limit;
     const maxOffset=field==='places'?100000:10000;
-    const page=await fn(mapReq,tiles[pos.tile],radius,pos[field],batchSize);
-    const rows=requestedState?page.results.filter(x=>stateCode(x.uf)===requestedState).map(({distanceKm,...x})=>x):page.results;
-    results.push(...rows);sourceStatus[field]={count:rows.length};retryCounts[field]=0;
-    pos[field]=page.more&&pos[field]+batchSize<=maxOffset?pos[field]+batchSize:null;
+    const offset=pos[field];
+    // Fetch two open-index pages concurrently; consume only contiguous successful pages.
+    const offsets=field==='places'&&offset>0&&offset+batchSize<=maxOffset?[offset,offset+batchSize]:[offset];
+    const pages=await Promise.allSettled(offsets.map(n=>fn(mapReq,tiles[pos.tile],radius,n,batchSize)));
+    let count=0;
+    for(let i=0;i<pages.length;i++){
+     const p=pages[i];if(p.status==='rejected'){if(i===0)throw p.reason;break;}
+     const page=p.value,rows=requestedState?page.results.filter(x=>stateCode(x.uf)===requestedState).map(({distanceKm,...x})=>x):page.results;
+     results.push(...rows);count+=rows.length;retryCounts[field]=0;
+     pos[field]=page.more&&offsets[i]+batchSize<=maxOffset?offsets[i]+batchSize:null;
+     if(pos[field]===null)break;
+    }
+    sourceStatus[field]={count};
    }catch(e){console.warn('Prospect source failed',field,String(e?.message||'unknown'));retryCounts[field]++;sourceStatus[field]={error:true,retrying:retryCounts[field]<3};if(retryCounts[field]>=3){failedSources.add(field);pos[field]=null;}notes.push(retryCounts[field]<3?'Uma fonte está sendo consultada novamente.':'Uma fonte não respondeu após três tentativas. Resultado parcial.');}
   };
   const registry=async()=>{
