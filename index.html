@@ -742,42 +742,34 @@ body.capture-home #view .rayus-result-compact .rg-result-summary .rg-result-open
 }
 </style>
 <style id="rayus-search-desktop-harness">
-/* Localized, low-intensity cinematic light. Desktop search only. */
+/* Desktop prospect search only. No layout or interaction changes. */
+@property --rayus-search-light-angle { syntax:"<angle>"; inherits:false; initial-value:30deg; }
+@keyframes rayus-search-orbit { to { --rayus-search-light-angle:390deg; } }
+@keyframes rayus-search-light-drift { from {background-position:0% 0%,100% 0%,0% 0%,center;} to {background-position:12% 10%,88% 8%,7% 4%,center;} }
 @media screen and (min-width:761px){
  body.capture-home .shell main{
-  background:
-   radial-gradient(ellipse 300px 210px at 77% 105px,rgba(60,90,139,.15),transparent 76%),
-   radial-gradient(ellipse 240px 170px at 87% 240px,rgba(143,103,62,.075),transparent 76%),
-   radial-gradient(ellipse 340px 260px at 13% 420px,rgba(54,82,125,.075),transparent 75%),
-   #09090a!important;
+  background:radial-gradient(ellipse 530px 300px at 82% 12%,#2460db68,transparent 73%),radial-gradient(ellipse 360px 210px at 96% 42%,#b8793552,transparent 75%),radial-gradient(ellipse 490px 350px at 4% 48%,#234caa45,transparent 75%),linear-gradient(160deg,#07080b,#090b11 45%,#060609 85%)!important;
+  background-size:115% 115%,115% 115%,115% 115%,100% 100%!important;
+  background-attachment:fixed!important;
+  animation:rayus-search-light-drift 12s ease-in-out infinite alternate;
  }
- body.capture-home #view{
-  --rs-surface:#111113;--rs-ink:#f0f0f2;--rs-muted:#a9a9b0;--rs-line:#29292d;
- }
+ body.capture-home #view{--rs-surface:#111319;--rs-ink:#f5f6fa;--rs-muted:#b5bdcb;--rs-line:#425171}
  body.capture-home #view :is(#searchForm,.results-header,.history-panel,.rayus-result-compact,.result-empty,.rayus-guide-banner,.results-panel>.card){
-  background:linear-gradient(155deg,#18181b,#111113 65%,#101012) padding-box,
-   linear-gradient(145deg,#ffffff24,#ffffff0c 55%,#ffffff15) border-box!important;
-  box-shadow:inset 0 1px 0 #ffffff08,0 7px 20px #0003!important;
+  border:1px solid transparent!important;
+  background:radial-gradient(ellipse 90% 100% at 96% 0%,#294e9a42,transparent 76%) padding-box,linear-gradient(155deg,#171b25,#0e1119 66%,#10131a) padding-box,linear-gradient(135deg,#293249 4%,#477de0 27%,#a7caff 43%,#4e6ca0 53%,#253046 75%,#785a40 100%) border-box!important;
+  box-shadow:inset 0 1px 0 #bdd3ff30,0 0 15px #397cff29,0 8px 24px #0007!important;
  }
  body.capture-home #view #searchForm{
-  background:radial-gradient(ellipse 55% 95% at 89% 0%,#3b557d32,transparent 82%) padding-box,
-   radial-gradient(ellipse 32% 75% at 100% 100%,#86613a16,transparent 80%) padding-box,
-   linear-gradient(155deg,#19191c,#101012 75%) padding-box,
-   linear-gradient(140deg,#ffffff24,#60799d59 42%,#ffffff10 75%,#ad896a35) border-box!important;
-  box-shadow:inset 0 1px 0 #ffffff0b,0 12px 32px #0006,0 -4px 30px #5d7eb013!important;
+  --rayus-search-light-angle:30deg;
+  background:radial-gradient(ellipse 64% 125% at 93% 0%,#2b61bb6b,transparent 79%) padding-box,radial-gradient(ellipse 35% 85% at 100% 100%,#c0853d40,transparent 85%) padding-box,linear-gradient(155deg,#171b25,#0c1018 78%) padding-box,conic-gradient(from var(--rayus-search-light-angle),#394b72,#387cf7,#b6e4ff,#4c8bff,#25334e,#745237,#ffc283,#8f643d,#394b72) border-box!important;
+  box-shadow:inset 0 1px 0 #d3e2ff4d,0 0 26px #397aff52,0 12px 32px #0009!important;
+  animation:rayus-search-orbit 10s linear infinite;
  }
- body.capture-home #view :is(.rayus-result-compact,.history-item):hover{
-  background:linear-gradient(150deg,#202126,#141417 80%)!important;
-  border-color:#8a9eb044!important;
- }
- body.capture-home #view :is(#searchForm,.results-toolbar) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select){
-  background:#0c0c0e!important;border-color:#ffffff1c!important;
- }
- body.capture-home #view .rayus-suggest-list{background:#161619!important;border-color:#3a3a40!important}
- body.capture-home #view #searchForm .capture{
-  background:linear-gradient(110deg,#fafafa,#e9e9ec)!important;
-  color:#171719!important;box-shadow:0 3px 13px #ffffff0d!important;
- }
+ body.capture-home #view :is(.rayus-result-compact,.history-item):hover{background:linear-gradient(150deg,#202b41,#141925 80%)!important;border-color:#83b9ff!important;box-shadow:0 0 20px #387cff59!important}
+ body.capture-home #view :is(#searchForm,.results-toolbar) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select){background:#090d16!important;border-color:#53688b!important}
+ body.capture-home #view .rayus-suggest-list{background:#151b28!important;border-color:#50688f!important}
+ body.capture-home #view #searchForm .capture{background:linear-gradient(110deg,#f9fcff,#dceaff)!important;color:#171719!important;box-shadow:0 0 18px #659cff66!important}
 }
+@media(prefers-reduced-motion:reduce){body.capture-home .shell main,body.capture-home #view #searchForm{animation:none!important}}
 </style>
 </body></html>
