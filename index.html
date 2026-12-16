@@ -593,4 +593,65 @@ body.capture-home #view .rayus-result-compact .rg-result-summary .rg-result-open
 }
 </style>
 <link rel="stylesheet" media="screen and (max-width:599px)" href="/mobile-compact.css?v=20261214-slate">
+
+<style id="rayus-search-desktop-editorial">
+/* Desktop-only visual layer. Existing structure, navigation and actions stay unchanged. */
+@media screen and (min-width:761px){
+ body.capture-home .shell main{
+  background:
+   radial-gradient(ellipse 740px 500px at 92% 0%,#35494f83 0%,#182a3640 42%,transparent 78%),
+   radial-gradient(ellipse 800px 520px at 0% 75%,#172f383f 0%,transparent 75%),
+   radial-gradient(ellipse 720px 380px at 112% -125px,transparent 98.4%,#80b7c329 99%,transparent 99.7%),
+   radial-gradient(ellipse 640px 410px at -240px 480px,transparent 98.8%,#85bac52b 99.3%,transparent 99.9%),
+   linear-gradient(145deg,#10141a 0%,#080b12 54%,#10151d 100%)!important;
+  min-height:calc(100vh - 64px);
+ }
+ body.capture-home #view{
+  --rs-surface:#14171f;--rs-ink:#f2f2f5;--rs-muted:#aeb4c2;--rs-line:#343642;
+  --font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:var(--font);--text:var(--rs-ink);--muted:var(--rs-muted);--line:var(--rs-line);
+  background:transparent!important;color:var(--rs-ink);font-family:var(--font)!important;
+ }
+ body.capture-home #view :is(h1,h2,h3,h4,input,select,textarea,button,output,.rayus-search-counter,.rayus-counter-reel,.rayus-counter-digit){font-family:var(--font)!important}
+ body.capture-home #view :is(h1,h2,h3,h4){color:#f5f4f8!important;letter-spacing:-.037em;font-weight:500}
+ body.capture-home #view :is(.muted,small,.eyebrow){color:var(--rs-muted)}
+ body.capture-home #view :is(#searchForm,.results-header,.history-panel,.rayus-result-compact,.result-empty,.rayus-guide-banner,.results-panel>.card){
+  background:linear-gradient(150deg,#20202b,#141820 65%,#11161e) padding-box,
+    linear-gradient(135deg,#ffffff22,#8faac133 42%,#ffffff12 70%,#ffffff20) border-box!important;
+  border:1px solid transparent!important;border-radius:16px!important;
+  box-shadow:inset 0 1px 0 #ffffff0a,0 5px 16px #0002!important;
+ }
+ body.capture-home #view #searchForm{
+  background:radial-gradient(ellipse at 96% 0%,#5e3d6138,transparent 53%),linear-gradient(145deg,#20212a,#141820 65%,#10141e) padding-box;
+  background:radial-gradient(ellipse at 98% 0%,#5e3d614a,transparent 57%) padding-box,
+    linear-gradient(145deg,#20212b,#141820 68%,#10141e) padding-box,
+    linear-gradient(138deg,#52515f 0%,#554660 35%,#b982b0 61%,#62506e 78%,#434d60 100%) border-box!important;
+  box-shadow:inset 0 1px 0 #ffffff12,0 8px 30px #0005,6px -4px 25px #ae75b016!important;
+ }
+ body.capture-home #view :is(.rayus-result-compact,.history-item):hover{border-color:#8ba4b155!important;background:linear-gradient(145deg,#262936,#171c25 75%)!important}
+ body.capture-home #view .rayus-result-info h3{font-size:17px;font-weight:500;letter-spacing:-.024em}
+ body.capture-home #view .results-header h2{font-size:23px;font-weight:500;letter-spacing:-.045em}
+ body.capture-home #view :is(.rayus-result-info p,.rayus-result-info>small,.history-item span,.history-item small){color:#b9bfcb!important}
+ body.capture-home #view :is(#searchForm,.results-header,.history-panel) label{font-weight:450;letter-spacing:.005em;color:#d2d5e0;text-transform:none}
+ body.capture-home #view :is(#searchForm,.results-toolbar) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select){
+  background:#0e1119!important;border:1px solid #ffffff1c!important;color:#f3f4f7!important;border-radius:9px!important;box-shadow:inset 0 1px 4px #0004!important;
+ }
+ body.capture-home #view input::placeholder{color:#a3a9b6!important;opacity:1}
+ body.capture-home #view .rayus-suggest-list{background:#191d27!important;border-color:#454a5a!important;color:#f2f3f6}
+ body.capture-home #view #searchForm .capture{
+  color:#14151c!important;background:linear-gradient(120deg,#f7f5f8,#e6e2ef 62%,#d3e9ed)!important;border:1px solid #ffffffb0!important;
+  border-radius:11px!important;font-weight:600!important;box-shadow:0 2px 14px #c6bbdb22!important;
+ }
+ body.capture-home #view #searchForm .capture:not(:disabled):hover{background:#fff!important}
+ body.capture-home #view :is(.rayus-result-compact,.history-panel,.results-header,.rayus-guide-banner,#searchForm) :is(button.ghost,a.button.ghost,.niche-chips button){
+  background:#ffffff08!important;color:#e4e6ed!important;border:1px solid #ffffff21!important;border-radius:9px!important;box-shadow:none!important;
+ }
+ body.capture-home #view .history-item{background:#ffffff04;border:1px solid #ffffff0e;border-radius:11px}
+ body.capture-home #view .history-item.chosen{border-color:#9fb5c17a!important;background:#8fa5b51c!important}
+ body.capture-home #view .results-toolbar .check-inline:has(input:checked){background:#b5c5dd20!important;color:#f2f4f9!important}
+ body.capture-home #view input[type=checkbox]{accent-color:#b0c4d1}
+ body.capture-home #view :is(button,a,input,select):focus-visible{outline:2px solid #b9d9e4!important;outline-offset:3px}
+}
+@media(prefers-reduced-motion:reduce){body.capture-home #view :is(.rayus-result-compact,.history-item){transition:none!important}}
+</style>
 </body></html>
