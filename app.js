@@ -595,16 +595,38 @@ async function bulkChooseQuantity(id){
  const form=$('#modalBody form');form.elements.quantity.value='all';
  form.elements.quantity.addEventListener('change',()=>{const custom=form.elements.quantity.value==='custom';document.getElementById('bulkCustomQuantity').hidden=!custom;form.elements.custom.required=custom;if(custom)form.elements.custom.focus();});
 }
+const bulkStagePending=new Set();
 function bulkLeadCard(x,i){
- const existing=savedProspect(x),l=existing||{name:x.name||x.legalName||'Contato comercial',niche:x.activity||'',city:x.city||'',phone:salePhones(x)[0]||phones(x)[0]||'',email:prospectEmail(x)||'',website:prospectWebsiteUrl(x.website),crmStage:'Novo'};
+ const existing=savedProspect(x),l=existing||{name:x.name||x.legalName||'Contato comercial',niche:x.activity||'',city:x.city||'',phone:salePhones(x)[0]||phones(x)[0]||'',email:prospectEmail(x)||'',website:prospectWebsiteUrl(x.website),crmStage:x.bulkCrmStage||'Novo'};
  const stage=crmStage(l),stageIndex=crmStages.indexOf(stage),lost=stage==='Perdido',done=lost?0:stageIndex===4?5:Math.max(0,stageIndex);
- const segments=crmStages.slice(0,5).map((s,j)=>'<span class="cd-progress-segment '+(j<done?'is-complete':j===stageIndex&&!lost?'is-current':'')+'"></span>').join('');
- const steps=crmStages.slice(0,5).map((s,j)=>'<div class="cd-progress-row '+(j<done?'is-complete':j===stageIndex&&!lost?'is-current':'')+'"><span class="cd-progress-dot">'+(j<done?'✓':'')+'</span><span>'+esc(s)+'</span>'+(s===stage?'<small>Atual</small>':'')+'</div>').join('');
+ const pending=bulkStagePending.has((bulkView?.id||'')+'|'+x.bulkContactKey);
+ const stageButton=(s,j,bar=false)=>'<button type="button" class="'+(bar?'cd-progress-segment':'cd-progress-row')+' '+(j<done?'is-complete':j===stageIndex&&!lost?'is-current':'')+'" data-bulk-stage="'+esc(s)+'" data-bulk-index="'+i+'" aria-label="'+esc(s)+'" aria-pressed="'+(stage===s)+'" title="'+esc(s)+'" '+(pending?'disabled':'')+'>'+(bar?'':'<span class="cd-progress-dot">'+(j<done?'✓':'')+'</span><span>'+esc(s)+'</span>'+(s===stage?'<small>Atual</small>':''))+'</button>';
+ const segments=crmStages.slice(0,5).map((s,j)=>stageButton(s,j,true)).join('');
+ const steps=crmStages.slice(0,5).map((s,j)=>stageButton(s,j)).join('');
  const nums=[...new Set([...salePhones(x),...phones(x).filter(mobile)])];
  return '<article class="cd-card cd-contact cd-progress-card" style="--cd-swatch:#191b20;--cd-custom:#191b20;content-visibility:auto;contain-intrinsic-size:auto 400px"><div class="cd-card-top"><div class="cd-avatar">'+crmAvatar(l)+'</div><div class="cd-contact-name"><h3><button type="button" class="cd-name" data-bulk-promote="'+i+'">'+esc(l.name)+'</button></h3><p>'+esc([l.niche,l.city,x.uf].filter(Boolean).join(' · '))+'</p><small>Lead importado da busca</small></div></div><div class="cd-progress-panel"><div class="cd-progress-meta"><span>'+(lost?'NEGOCIAÇÃO ENCERRADA':'ETAPA '+(stageIndex+1)+' DE 5')+'</span><strong>'+(lost?'Perdido':done*20+'% concluído')+'</strong></div><div class="cd-progress-bar">'+segments+'</div><div class="cd-progress-list">'+steps+'</div><div class="stack" style="gap:6px">'+prospectPhoneActions(x)+(prospectEmail(x)?emailCardAddress(x):'')+prospectWebsiteLink(x)+nums.map(n=>'<a class="button" href="https://wa.me/'+n+'" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>').join('')+'<button type="button" class="ghost" data-bulk-promote="'+i+'">Gerenciar lead</button></div></div><div class="cd-card-bottom cd-progress-footer"><div class="cd-origin"><small>Origem do lead</small><strong>Busca Rayus</strong></div><small>'+esc(stage)+'</small></div></article>';
 }
+async function bulkSetStage(i,next){
+ const x=bulkRows[i],list=bulkView?.id;
+ if(!x||!list||!x.bulkContactKey||!crmStages.slice(0,5).includes(next))return;
+ const key=list+'|'+x.bulkContactKey,existing=savedProspect(x);
+ if(bulkStagePending.has(key)||crmStage(existing||{crmStage:x.bulkCrmStage})===next)return;
+ bulkStagePending.add(key);
+ const redraw=()=>{if(bulkView?.id===list&&bulkTab)bulkPaint();};
+ redraw();
+ try{
+  const d=await bulkRequest('stage',list,{key:x.bulkContactKey,stage:next});
+  if(d.stage!==next)throw Error('O servidor não confirmou a etapa.');
+  x.bulkCrmStage=next;
+  if(bulkView?.id===list){const current=bulkRows.find(r=>r.bulkContactKey===x.bulkContactKey);if(current)current.bulkCrmStage=next;}
+  const lead=savedProspect(x);
+  if(lead&&crmStage(lead)!==next&&!crmCommit(lead,{crmStage:next,crmReturnDismissed:false},'Etapa comercial alterada: '+next)){notify('Etapa salva na lista, mas não foi possível sincronizar o contato individual.');return;}
+  notify('Etapa atualizada: '+next+'.');
+ }catch(e){notify(e.message||'Não foi possível salvar a etapa.');}
+ finally{bulkStagePending.delete(key);redraw();}
+}
 function bulkManageLead(x){
- let l=savedProspect(x);if(!l){const old=state.leads.slice();l={id:uid(),prospectKey:prospectKey(x),name:x.name||x.legalName||'Contato comercial',niche:x.activity||'',city:x.city||'',phone:salePhones(x)[0]||phones(x)[0]||'',email:prospectEmail(x)||'',source:'Busca Rayus',crmLeadOrigin:'Busca Rayus',crmStage:'Novo',website:prospectWebsiteUrl(x.website),instagram:crmInstagramUrl(x.instagram),consent:'pending',evidence:'',contactListIds:[]};replace(state.leads,l);if(!save()){state.leads=old;return;}}
+ let l=savedProspect(x);if(!l){const old=state.leads.slice();l={id:uid(),prospectKey:prospectKey(x),name:x.name||x.legalName||'Contato comercial',niche:x.activity||'',city:x.city||'',phone:salePhones(x)[0]||phones(x)[0]||'',email:prospectEmail(x)||'',source:'Busca Rayus',crmLeadOrigin:'Busca Rayus',crmStage:x.bulkCrmStage||'Novo',website:prospectWebsiteUrl(x.website),instagram:crmInstagramUrl(x.instagram),consent:'pending',evidence:'',contactListIds:[]};replace(state.leads,l);if(!save()){state.leads=old;return;}}
  bulkTab=false;openCrmContact(l.id,'crm');
 }
 function bulkIsCrm(){return ['crm','leads'].includes(crmRoute()?.page)&&!crmRoute()?.id;}
@@ -640,7 +662,8 @@ async function bulkImport(id,extend,target=null){
  finally{bulkImports.delete(id);paint();if(bulkIsCrm()&&!bulkBusy&&!bulkView)void bulkLoadLists();}
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-bulk-tab],[data-bulk-save],[data-bulk-resume],[data-bulk-open],[data-bulk-back],[data-bulk-reload],[data-bulk-page],[data-bulk-list-page],[data-bulk-promote]');if(!b)return;
+ const b=e.target.closest('[data-bulk-stage],[data-bulk-tab],[data-bulk-save],[data-bulk-resume],[data-bulk-open],[data-bulk-back],[data-bulk-reload],[data-bulk-page],[data-bulk-list-page],[data-bulk-promote]');if(!b)return;
+ if(b.hasAttribute('data-bulk-stage')){void bulkSetStage(Number(b.dataset.bulkIndex),b.dataset.bulkStage);return;}
  if(b.hasAttribute('data-bulk-tab')){bulkTab=!bulkTab;render();if(bulkTab&&!bulkBusy)void bulkLoadLists();return;}
  if(b.hasAttribute('data-bulk-save')){void bulkChooseQuantity(b.dataset.id);return;}
  if(b.hasAttribute('data-bulk-resume')){void bulkImport(b.dataset.id,false);return;}
