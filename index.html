@@ -654,4 +654,60 @@ body.capture-home #view .rayus-result-compact .rg-result-summary .rg-result-open
 }
 @media(prefers-reduced-motion:reduce){body.capture-home #view :is(.rayus-result-compact,.history-item){transition:none!important}}
 </style>
+
+<style id="rayus-guide-animated-light">
+/* Visual enhancement confined to the existing prospect guide form. */
+@property --rgx-light-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 42deg;
+}
+@keyframes rgx-guide-edge-orbit {
+  from { --rgx-light-angle: 42deg; }
+  to { --rgx-light-angle: 402deg; }
+}
+#rayusGuideDialog .rgx-layout > .rgx-form {
+  --rgx-light-angle: 42deg;
+  position:relative;
+  isolation:isolate;
+  border:1px solid transparent!important;
+  background:
+    linear-gradient(145deg,#24242b,#15171b 60%,#17141b) padding-box,
+    conic-gradient(from var(--rgx-light-angle) at 50% 50%,#514454 0deg,#906680 33deg,#ffd0f0 48deg,#f1b2e5 56deg,#9b6ba9 72deg,#3a3545 106deg,#302f39 170deg,#494052 212deg,#a18acb 232deg,#dcd1ff 244deg,#77628f 257deg,#39343e 284deg,#514454 360deg) border-box!important;
+  box-shadow:inset 0 1px 3px #ffffff0e,0 0 24px #d18ecb18,0 12px 32px #0006!important;
+  animation:rgx-guide-edge-orbit 9s linear infinite;
+}
+#rayusGuideDialog .rgx-layout > .rgx-form::before{
+  content:"";
+  position:absolute;
+  inset:-1px;
+  border-radius:inherit;
+  padding:1px;
+  background:conic-gradient(from var(--rgx-light-angle),transparent 0deg,#d78bc2 33deg,#fff0fc 50deg,#eab0f0 59deg,transparent 93deg,transparent 212deg,#b7a0ed 236deg,#ece1ff 245deg,transparent 273deg);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  mask-composite:exclude;
+  pointer-events:none;
+  z-index:1;
+}
+#rayusGuideDialog .rgx-layout > .rgx-form::after{
+  content:"";
+  position:absolute;
+  inset:-5px;
+  border-radius:inherit;
+  padding:5px;
+  background:conic-gradient(from var(--rgx-light-angle),transparent 0deg,#d78bc255 34deg,#f4b4e9a0 50deg,#cf8ce45e 65deg,transparent 100deg,transparent 212deg,#b7a0ed65 244deg,transparent 278deg);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  mask-composite:exclude;
+  filter:blur(7px);
+  pointer-events:none;
+  z-index:-1;
+}
+@media(prefers-reduced-motion:reduce){
+  #rayusGuideDialog .rgx-layout > .rgx-form{animation:none!important}
+}
+</style>
 </body></html>
