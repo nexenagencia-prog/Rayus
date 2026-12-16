@@ -626,18 +626,19 @@ async function bulkSetStage(i,next){
  try{
   const d=await bulkRequest('stage',list,{key:x.bulkContactKey,stage:next});
   if(d.stage!==next)throw Error('O servidor não confirmou a etapa.');
+  const changedBulkStage=x.bulkCrmStage!==next;
   x.bulkCrmStage=next;
   if(bulkView?.id===list){const current=bulkRows.find(r=>r.bulkContactKey===x.bulkContactKey);if(current)current.bulkCrmStage=next;}
   const lead=savedProspect(x);
   if(lead&&crmStage(lead)!==next&&!crmCommit(lead,{crmStage:next,crmReturnDismissed:false},'Etapa comercial alterada: '+next)){notify('Etapa salva na lista, mas não foi possível sincronizar o contato individual.');return;}
-  if(!lead&&next!=='Novo'&&!bulkEnsureCrmLead(x)){notify('Etapa salva na lista, mas não foi possível adicionar o contato ao funil. Abra Gerenciar lead para tentar novamente.');return;}
+  if(!lead&&next!=='Novo'&&!bulkEnsureCrmLead(x,changedBulkStage&&next==='Venda concluída'?new Date().toISOString():null)){notify('Etapa salva na lista, mas não foi possível adicionar o contato ao funil. Abra Gerenciar lead para tentar novamente.');return;}
   if(!lead&&next!=='Novo')render();
   notify('Etapa atualizada: '+next+'.');
  }catch(e){notify(e.message||'Não foi possível salvar a etapa.');}
  finally{bulkStagePending.delete(key);redraw();}
 }
-function bulkEnsureCrmLead(x){
- let l=savedProspect(x);if(!l){const old=state.leads.slice();l={id:uid(),prospectKey:prospectKey(x),name:x.name||x.legalName||'Contato comercial',niche:x.activity||'',city:x.city||'',phone:salePhones(x)[0]||phones(x)[0]||'',email:prospectEmail(x)||'',source:'Busca Rayus',crmLeadOrigin:'Busca Rayus',crmStage:x.bulkCrmStage||'Novo',website:prospectWebsiteUrl(x.website),instagram:crmInstagramUrl(x.instagram),consent:'pending',evidence:'',contactListIds:[]};replace(state.leads,l);if(!save()){state.leads=old;return null;}}
+function bulkEnsureCrmLead(x,wonAt=null){
+ let l=savedProspect(x);if(!l){const old=state.leads.slice();l={id:uid(),prospectKey:prospectKey(x),name:x.name||x.legalName||'Contato comercial',niche:x.activity||'',city:x.city||'',phone:salePhones(x)[0]||phones(x)[0]||'',email:prospectEmail(x)||'',source:'Busca Rayus',crmLeadOrigin:'Busca Rayus',crmStage:x.bulkCrmStage||'Novo',...(wonAt?{crmWonAt:wonAt}:{}),website:prospectWebsiteUrl(x.website),instagram:crmInstagramUrl(x.instagram),consent:'pending',evidence:'',contactListIds:[]};replace(state.leads,l);if(!save()){state.leads=old;return null;}}
  return l;
 }
 function bulkManageLead(x){const l=bulkEnsureCrmLead(x);if(!l)return;
@@ -865,7 +866,7 @@ const crmDate=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.g
 const crmReturn=l=>l.crmFollowup?(l.crmFollowupTime?crmDate(l.crmFollowup+'T'+l.crmFollowupTime):crmDay(l.crmFollowup)+' · definir horário'):'Não agendado';
 const crmDay=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?v.split('-').reverse().join('/'):'—';
 function crmRecord(l,message){l.crmHistory=[...crmHistory(l),{at:new Date().toISOString(),message}].slice(-100)}
-function crmCommit(l,patch,message){const old={...l};Object.assign(l,patch);crmRecord(l,message);if(!save()){Object.keys(l).forEach(k=>delete l[k]);Object.assign(l,old);return false}render();return true}
+function crmCommit(l,patch,message){const old={...l};Object.assign(l,patch);if(crmStage(old)!==crmStage(l))l.crmWonAt=crmStage(l)==='Venda concluída'?new Date().toISOString():null;crmRecord(l,message);if(!save()){Object.keys(l).forEach(k=>delete l[k]);Object.assign(l,old);return false}render();return true}
 function crmAvatar(l){
  const initials=String(l.name||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(v=>Array.from(v)[0]).join('').toUpperCase()||'–';
  const src=String(l.profilePhoto||'');
@@ -1094,7 +1095,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-rayus-calendar]
 
 function crm(){
  const selected=state.leads.find(l=>l.id===crmSelected);if(selected)return crmDetail(selected);
- if(!commercialAllowed(1))return head('','CRM','Organize seus clientes e acompanhe cada conversa.','<button type="button" data-action="lead">+ Novo contato</button>')+rayusCalendarButton()+'<section class="card stack"><h2>Meus contatos</h2><p>Abra um contato para registrar uma conversa, atualizar a situação do cliente ou agendar um retorno.</p><a class="button" href="#crm/contatos">Ver meus contatos</a></section>';
+ if(!commercialAllowed(1))return head('','CRM','Organize seus clientes e acompanhe cada conversa.','<button type="button" data-action="lead">+ Novo contato</button>')+rayusCalendarButton()+rayusGoalButton()+'<section class="card stack"><h2>Meus contatos</h2><p>Abra um contato para registrar uma conversa, atualizar a situação do cliente ou agendar um retorno.</p><a class="button" href="#crm/contatos">Ver meus contatos</a></section>';
  const all=state.leads,tot=pipelineTotals(all),due=all.filter(pipelineDue),today=crmDeskToday();
  const match=(l,demo=false)=>pipelineFilter==='all'||(pipelineFilter==='transferred'?!demo&&!!l.crmTransferredFrom:pipelineFilter==='due'?!demo&&pipelineDue(l):(demo&&crmStages.includes(crmDeskPrefs[l.id]?.stage)?crmDeskPrefs[l.id].stage:crmStage(l))===pipelineFilter);
  const visible=all.filter(l=>match(l)).sort((a,b)=>Number(!!pipelineDue(b))-Number(!!pipelineDue(a))||crmStages.indexOf(crmStage(a))-crmStages.indexOf(crmStage(b)));
@@ -1141,7 +1142,7 @@ function crm(){
  const grid=(cards,id='')=>'<div class="cd-grid"'+(id?' id="'+id+'"':'')+'>'+cards+'</div>';
  const exampleHeading=t=>'<div class="cd-example-head">'+t+' <small>Dados fictícios · exclua quando quiser.</small></div>';
  const empty=t=>'<div class="cd-empty">'+t+'</div>';
- return '<section class="crm-desk"><header class="cd-header"><div class="cd-heading"><h1>Workspace <span>CRM</span></h1><div class="cd-header-actions"><button class="cd-primary" type="button" data-action="lead">'+crmDeskIcon('plus')+' Novo contato</button><button class="cd-chip" type="button" data-crm-new-task>'+crmDeskIcon('plus')+' Nova tarefa</button><a class="cd-chip" href="#crm/contatos">Meus contatos</a>'+rayusCalendarButton()+'<button type="button" class="cd-chip" data-bulk-tab aria-pressed="'+bulkTab+'">Leads importados</button><button type="button" class="cd-chip" data-crm-team>Minha equipe</button></div></div><div class="cd-metrics">'+metric+'</div></header>'+'<section class="cd-section"><div class="cd-section-top"><h2>'+esc(pipelineFilter==='all'?'Todos os contatos':pipelineFilter==='transferred'?'Leads transferidos':pipelineFilter==='due'?'Retornos pendentes':pipelineFilter)+' <span>'+(visible.length+archived.length)+'</span></h2></div><div class="cd-filters cd-interest-bar">'+heatFilters+'</div>'+'<div class="cd-adaptive-board"'+(board?' id="pipelineBoard"':'')+'>'+(board?grid(board):'')+(samples.length?'<div class="cd-adaptive-heading">'+exampleHeading('Contatos de exemplo')+'</div>'+grid(samples.map(l=>card(l,true)).join('')):'')+(archiveCards?'<h3 class="cd-adaptive-heading">Enviados para a equipe</h3>'+grid(archiveCards):'')+'</div>'+pagination+(!board&&!samples.length&&!archiveCards?empty('Nenhum contato neste filtro.'):'')+'</section><section class="cd-section"><div class="cd-section-top"><h2>'+(crmDeskTaskFilter==='future'?'Próximas tarefas':crmDeskTaskFilter==='today'?'Tarefas do dia':'Retornos e tarefas')+' <span>'+(realTasks.length+taskSamples.length)+'</span></h2></div><div class="crm-filter-label">Quando atender</div><div class="cd-filters">'+taskFilters+'</div>'+'<div class="cd-adaptive-board">'+(realTasks.length?grid(realTasks.map((l,i)=>task(l,false,i===0)).join('')):'')+(taskSamples.length?grid(taskSamples.map((t,i)=>task(t,true,i===0)).join('')):'')+'</div>'+(!realTasks.length&&!taskSamples.length?empty('Nenhuma tarefa neste filtro. Agende um retorno em Nova tarefa.'):'')+'</section></section>';
+ return '<section class="crm-desk"><header class="cd-header"><div class="cd-heading"><h1>Workspace <span>CRM</span></h1><div class="cd-header-actions"><button class="cd-primary" type="button" data-action="lead">'+crmDeskIcon('plus')+' Novo contato</button><button class="cd-chip" type="button" data-crm-new-task>'+crmDeskIcon('plus')+' Nova tarefa</button><a class="cd-chip" href="#crm/contatos">Meus contatos</a>'+rayusCalendarButton()+rayusGoalButton()+'<button type="button" class="cd-chip" data-bulk-tab aria-pressed="'+bulkTab+'">Leads importados</button><button type="button" class="cd-chip" data-crm-team>Minha equipe</button></div></div><div class="cd-metrics">'+metric+'</div></header>'+'<section class="cd-section"><div class="cd-section-top"><h2>'+esc(pipelineFilter==='all'?'Todos os contatos':pipelineFilter==='transferred'?'Leads transferidos':pipelineFilter==='due'?'Retornos pendentes':pipelineFilter)+' <span>'+(visible.length+archived.length)+'</span></h2></div><div class="cd-filters cd-interest-bar">'+heatFilters+'</div>'+'<div class="cd-adaptive-board"'+(board?' id="pipelineBoard"':'')+'>'+(board?grid(board):'')+(samples.length?'<div class="cd-adaptive-heading">'+exampleHeading('Contatos de exemplo')+'</div>'+grid(samples.map(l=>card(l,true)).join('')):'')+(archiveCards?'<h3 class="cd-adaptive-heading">Enviados para a equipe</h3>'+grid(archiveCards):'')+'</div>'+pagination+(!board&&!samples.length&&!archiveCards?empty('Nenhum contato neste filtro.'):'')+'</section><section class="cd-section"><div class="cd-section-top"><h2>'+(crmDeskTaskFilter==='future'?'Próximas tarefas':crmDeskTaskFilter==='today'?'Tarefas do dia':'Retornos e tarefas')+' <span>'+(realTasks.length+taskSamples.length)+'</span></h2></div><div class="crm-filter-label">Quando atender</div><div class="cd-filters">'+taskFilters+'</div>'+'<div class="cd-adaptive-board">'+(realTasks.length?grid(realTasks.map((l,i)=>task(l,false,i===0)).join('')):'')+(taskSamples.length?grid(taskSamples.map((t,i)=>task(t,true,i===0)).join('')):'')+'</div>'+(!realTasks.length&&!taskSamples.length?empty('Nenhuma tarefa neste filtro. Agende um retorno em Nova tarefa.'):'')+'</section></section>';
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-crm-example-delete],[data-crm-task-delete],[data-crm-new-task],[data-crm-task-filter],[data-crm-photo],[data-crm-heat-edit],[data-crm-heat-filter],[data-crm-task-bell],[data-crm-color],[data-crm-lead-tab],[data-crm-lead-stage],[data-crm-inline-edit],[data-crm-loss-edit]');if(!b||crmRoute()?.page!=='crm'||!commercialAllowed(1))return;
@@ -1663,6 +1664,42 @@ document.addEventListener('pointerdown',e=>{const input=e.target.closest?.('#sea
 document.addEventListener('click',e=>{const input=e.target.closest?.('#searchForm input[name="niche"]');if(input)clearSubmittedNiche(input);});
 document.addEventListener('input',e=>{if(e.target.matches?.('#searchForm input[name="niche"]'))delete e.target.dataset.submittedNiche;});
 document.addEventListener('submit',e=>{const f=e.target;if(f.id==='agentTestForm'){e.preventDefault();runAgentTest(new FormData(f).get('message'));return}if(f.id==='liveMessage'||f.id==='liveAgreement'){e.preventDefault();const chat=liveChat();if(!chat)return;const v=Object.fromEntries(new FormData(f));if(f.id==='liveMessage'&&chat.mode==='manual'&&v.text?.trim()){chat.messages.push({from:'operator',text:v.text.trim().slice(0,1000),time:demoTime()});chat.notes.push(demoTime()+' · Resposta manual simulada');render()}else if(f.id==='liveAgreement'){chat.agreement=String(v.agreement||'').trim().slice(0,1000);chat.notes.push(demoTime()+' · Resumo atualizado na demonstração');render()}return}if(!['searchForm','agentForm'].includes(f.id))return;e.preventDefault();const v=Object.fromEntries(new FormData(f));if(f.id==='searchForm'){if(!String(v.niche||'').trim()||!String(v.city||'').trim()){notify('Informe o nicho e a localização, ou selecione Todo o Brasil.');return;}if(searchBlockedUntil>Date.now()){updateSearchBlock();return;}enableProspectNotices();const matchesSearch=x=>rayusSuggestNorm(x.niche)===rayusSuggestNorm(v.niche)&&rayusSuggestNorm(x.city)===rayusSuggestNorm(v.city)&&(prospectIsBrazil(v.city)||String(x.radius)===String(v.radius||'200'));const active=state.searches.find(x=>x.id===activeProspectId);if(pendingSearch&&active&&matchesSearch(active)){selectedSearch=active.id;refreshProspectView();notify('Esta busca já está em andamento na nuvem.');return;}const existing=!pendingSearch&&state.searches.find(x=>x.serverJob&&x.status==='pending'&&matchesSearch(x));if(existing){selectedProspects.clear();selectedSearch=existing.id;void runProspect(existing,false,true);notify('Esta busca já está em andamento na nuvem.');return;}cancelProspect();selectedProspects.clear();Object.assign(filters,{phone:false,waOnly:false,noSite:false,hasSite:false,text:'',status:'',newOnly:false});selectedSearch=uid();state.searches.unshift({...v,radius:prospectIsBrazil(v.city)?'500':v.radius||'200',id:selectedSearch,status:'pending'});save();runProspect(state.searches[0]).catch(err=>{console.error('Rayus: busca',err);pendingSearch=false;loadingMessage='';updateSearchBlock();notify('Não foi possível iniciar a busca. Tente novamente.');})}else{state.agent={...agentConfig(),...v};if(Object.hasOwn(v,'offerId'))agentTestOffer='';save();render();notify('Configuração salva neste aparelho')}});
+function rayusGoalWonDate(l){
+ if(crmStage(l)!=='Venda concluída'||l.crmWonAt===null)return '';
+ const v=l.crmWonAt||crmHistory(l).slice().reverse().find(h=>/^(Etapa comercial alterada: Venda concluída$|Acompanhamento atualizado: Venda concluída(?: · retorno .*)?$)/.test(h.message||''))?.at;
+ if(!v)return '';const d=new Date(v);return Number.isFinite(d.getTime())?rayusCalendarKey(d):'';
+}
+function rayusGoalStats(rows,profile,today){
+ const goal=Number(profile?.monthlyGoal),ticket=Number(profile?.averageTicket);if(!Number.isFinite(goal)||goal<=0)return null;
+ const month=today.slice(0,7),wins=[],open=[];let won=0,lost=0,undated=0;
+ for(const l of rows){const st=crmStage(l);if(st==='Venda concluída'){won++;const d=rayusGoalWonDate(l);if(!d)undated++;else if(d.slice(0,7)===month&&d<=today)wins.push(l)}else if(st==='Perdido')lost++;else if(l.consent!=='no')open.push(l)}
+ const priced=wins.filter(l=>pipelineValue(l)!==null),revenue=priced.reduce((sum,l)=>sum+Math.round(pipelineValue(l)*100),0)/100,remaining=Math.max(0,goal-revenue),pct=Math.floor(revenue/goal*100),needed=Number.isFinite(ticket)&&ticket>0?Math.ceil(remaining/ticket):null;
+ const closed=won+lost,rate=closed>=10?won/closed:null;
+ return {goal,revenue,remaining,pct,needed,sales:wins.length,unpriced:wins.length-priced.length,undated,proposals:open.filter(l=>crmStage(l)==='Proposta enviada').length,negotiations:open.filter(l=>crmStage(l)==='Em negociação').length,fresh:open.filter(l=>crmStage(l)==='Novo').length,due:open.filter(pipelineDue).length,closed,rate};
+}
+function rayusCurrentGoal(){return rayusGoalStats(state.leads,state.prospectGuide,crmDeskToday())}
+function rayusGoalAdvice(g){
+ if(g.remaining<=0)return 'Meta atingida nas vendas registradas. Confira os recebimentos.';
+ if(g.unpriced)return 'Preencha os valores das vendas concluídas para acompanhar sua meta.';
+ if(g.due)return 'Priorize '+g.due+' retorno(s) vencido(s).';
+ if(g.proposals)return 'Acompanhe '+g.proposals+' proposta(s) em aberto.';
+ if(g.negotiations)return 'Avance nas '+g.negotiations+' negociações em aberto.';
+ if(g.fresh)return 'Qualifique '+g.fresh+' novos contatos.';
+ return 'Busque novas empresas alinhadas ao seu perfil.';
+}
+function rayusGoalButton(){const g=rayusCurrentGoal();return '<button type="button" class="cd-chip" data-rayus-goal>Minha meta'+(g?' · '+g.pct+'%':'')+'</button>'}
+function rayusOpenGoal(){
+ const g=rayusCurrentGoal(),{d,root}=rayusWorkDialog('Minha meta comercial');
+ if(!g)root.insertAdjacentHTML('beforeend','<p>Defina sua meta mensal e ticket médio no perfil de prospecção.</p><button type="button" data-goal-edit>Definir minha meta</button>');
+ else{
+ const metric=(label,value)=>'<div style="padding:11px;border:1px solid var(--line);border-radius:10px;min-width:0"><small>'+esc(label)+'</small><h3 style="margin:5px 0;overflow-wrap:anywhere">'+esc(value)+'</h3></div>';
+ root.insertAdjacentHTML('beforeend','<small>'+esc(new Date().toLocaleDateString('pt-BR',{month:'long',year:'numeric'}))+' · vendas concluídas registradas</small><div style="font-size:28px;font-weight:600">'+esc(money(g.revenue))+' <small style="font-size:13px">de '+esc(money(g.goal))+'</small></div><div class="bar"><span style="width:'+Math.min(100,g.pct)+'%"></span></div><small>'+g.pct+'% da meta · faltam '+esc(money(g.remaining))+'</small><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+metric('Vendas no mês',g.sales)+metric('Vendas adicionais estimadas',g.needed===null?'Defina o ticket':g.needed)+metric('Propostas em aberto',g.proposals)+metric('Retornos vencidos',g.due)+'</div><div class="notice"><strong>Minha recomendação para hoje</strong><p>'+esc(rayusGoalAdvice(g))+'</p></div>'+(g.unpriced||g.undated?'<small>'+g.unpriced+' venda(s) no mês sem valor e '+g.undated+' concluída(s) sem data verificável; não somadas ao faturamento mensal.</small>':'')+(g.rate!==null?'<small>Taxa histórica entre '+g.closed+' negócios encerrados: '+Math.round(g.rate*100)+'%. Não é a taxa de conversão de todos os leads.</small>':'<small>São necessários pelo menos 10 negócios encerrados para estimar a taxa histórica.</small>')+'<small>O ticket médio estima vendas adicionais; vendas registradas não comprovam pagamento.</small><div class="row" style="flex-wrap:wrap"><button type="button" data-goal-agenda>Ver agenda comercial</button><button type="button" class="ghost" data-goal-edit>Editar meta</button></div>');
+ }
+ root.querySelector('[data-goal-edit]')?.addEventListener('click',()=>{d.close();if(location.hash!=='#search'){location.hash='#search';render()}if(!document.getElementById('rayusGuideDialog')?.open)rayusOpenGuide()});
+ root.querySelector('[data-goal-agenda]')?.addEventListener('click',()=>{d.close();rayusOpenCalendar()});
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-rayus-goal]'))rayusOpenGoal()});
+
 function crmAlerts(now=Date.now()){
  const seen=state.crmAlertRead||{}, out=[];
  for(const l of state.leads){
@@ -1675,6 +1712,7 @@ function crmAlerts(now=Date.now()){
    out.push({id,l,due,at,label:now>=due?kind+' pendente · aviso de '+hours+' h':hours===1?kind+' em '+Math.max(1,Math.ceil((due-now)/60000))+' min':now-at<60000?label:'Lembrete de '+hours+' h',read:!!seen[id]});
   }
  }
+ const g=rayusCurrentGoal();if(g){const day=crmDeskToday(),id='goal:'+day+(g.remaining<=0?':achieved':'');out.push({id,at:new Date(day+'T00:00').getTime(),goal:true,label:g.pct+'% da meta · '+(g.remaining>0?'Faltam '+money(g.remaining):'Meta atingida'),advice:rayusGoalAdvice(g),read:!!seen[id]});}
  return out.sort((a,b)=>b.at-a.at);
 }
 let crmKnownUnread=new Set();
@@ -1705,7 +1743,7 @@ function updateCrmAlerts(){
  const count=root.querySelector('.crm-alert-count');count.textContent=unread>99?'99+':String(unread);count.hidden=!unread;
  root.querySelector('.crm-bell').setAttribute('aria-label','Notificações'+(unread?', '+unread+' não lidas':''));
  const panel=$('#crmAlertPanel');if(panel.hidden)return;
- const body=panel.querySelector('.crm-alert-list');const markup=alerts.length?alerts.map(a=>'<button type="button" class="crm-alert-item'+(a.read?'':' unread')+'" data-crm-alert="'+esc(a.id)+'"><strong>'+esc(a.l.name)+'</strong><span>'+esc(a.label)+' · '+esc(crmReturn(a.l))+'</span><small>Abrir contato →</small></button>').join(''):'<p>Nenhum lembrete no momento.</p>';
+ const body=panel.querySelector('.crm-alert-list');const markup=alerts.length?alerts.map(a=>'<button type="button" class="crm-alert-item'+(a.read?'':' unread')+'" data-crm-alert="'+esc(a.id)+'"><strong>'+esc(a.goal?'Minha meta comercial':a.l.name)+'</strong><span>'+esc(a.label)+(a.goal?'':' · '+esc(crmReturn(a.l)))+'</span><small>'+esc(a.goal?a.advice:'Abrir contato →')+'</small></button>').join(''):'<p>Nenhum lembrete no momento.</p>';
  if(body.innerHTML!==markup)body.innerHTML=markup;
  panel.querySelector('[data-crm-read-all]').hidden=!unread;
 }
@@ -1727,7 +1765,7 @@ function initCrmAlerts(){
   const alerts=crmAlerts(),chosen=item?alerts.find(a=>a.id===item.dataset.crmAlert):null;
   if(item&&!chosen)return;
   state.crmAlertRead={...(state.crmAlertRead||{})};for(const a of all?alerts:[chosen])state.crmAlertRead[a.id]=true;save();
-  if(chosen){toggle(false);openCrmContact(chosen.l.id,'crm')}updateCrmAlerts();
+  if(chosen){toggle(false);if(chosen.goal)rayusOpenGoal();else openCrmContact(chosen.l.id,'crm')}updateCrmAlerts();
  });
  document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
  window.addEventListener('focus',updateCrmAlerts);document.addEventListener('visibilitychange',updateCrmAlerts);setInterval(updateCrmAlerts,5000);setInterval(updateCrmCountdown,1000);updateCrmAlerts();
