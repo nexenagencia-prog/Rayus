@@ -710,4 +710,35 @@ body.capture-home #view .rayus-result-compact .rg-result-summary .rg-result-open
   #rayusGuideDialog .rgx-layout > .rgx-form{animation:none!important}
 }
 </style>
+<style id="rayus-guide-silver-type">
+/* Reference-inspired typography; keep the existing layout and animated edge. */
+#rayusGuideDialog {
+  font-family:"Helvetica Neue",-apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Arial,sans-serif!important;
+}
+#rayusGuideDialog :is(button,input,select,textarea) {font-family:inherit!important}
+#rayusGuideDialog .rgx-copy #rayusGuideTitle {
+  font-family:inherit!important;
+  font-weight:400!important;
+  letter-spacing:-.052em!important;
+  line-height:1.06!important;
+  font-size:clamp(30px,3.7vw,46px)!important;
+  color:#d7dce2!important;
+  padding-bottom:.06em;
+}
+@supports ((-webkit-background-clip:text) or (background-clip:text)) {
+  #rayusGuideDialog .rgx-copy #rayusGuideTitle {
+    background:linear-gradient(105deg,#a0a5ad 0%,#d1d5db 27%,#f9fafc 49%,#d6dae0 65%,#969da7 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+    color:transparent!important;
+  }
+}
+@media(max-width:700px){
+  #rayusGuideDialog .rgx-copy #rayusGuideTitle {font-size:clamp(27px,6.5vw,33px)!important}
+}
+@media(forced-colors:active){
+  #rayusGuideDialog .rgx-copy #rayusGuideTitle {background:none!important;-webkit-text-fill-color:CanvasText;color:CanvasText!important}
+}
+</style>
 </body></html>
