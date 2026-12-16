@@ -312,10 +312,71 @@ async function searchPage(req,res){
   const codes=classification.codes,mapTerms=buyer?eventTerms:classification.terms.length?[niche,...classification.terms].join(';'):niche;
   const mapReq={headers:req.headers,method:req.method,rayusWorker:req.rayusWorker===true,query:{...req.query,niche:mapTerms}};
   const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState||national,origin):[],sourceStatus={};
+  // National worker uses bounded keyset scans instead of overlapping geographic queries.
+  const nationalFast=national&&req.rayusWorker===true;
+  if(nationalFast){
+   if(pos.natMap===undefined)pos.natMap={wa:true,after:'',tries:0};
+   if(pos.natCnpj===undefined)pos.natCnpj={after:'',tries:0};
+   if(pos.freeRegistry===undefined)pos.freeRegistry=codes.length?{index:0,after:'',tries:0}:null;
+   // Keep regional auxiliary sources and existing registry cursor; don't repeat overlapping places tiles.
+   for(const lane of pos.lanes)lane.places=null;
+  }
+  const nationalRpc=async(name,args)=>{
+   const headers=prospectJobs.searchHeaders(req,require('../lib/rayus-auth'));
+   const response=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args),signal:AbortSignal.timeout(12000),cache:'no-store'});
+   if(!response.ok)throw Error('National index HTTP '+response.status);return response.json();
+  };
+  const nationalMap=async()=>{
+   const p=pos.natMap;if(!p)return;
+   try{
+    const data=await nationalRpc('rayus_national_places_scan',{p_terms:osmIndex.terms(mapTerms),p_after:p.after,p_whatsapp:p.wa});
+    if(!Array.isArray(data?.rows))throw Error('Invalid national places response');
+    const rows=data.rows.map(x=>({id:'overture:'+x.id,cnpj:'',name:x.name,legalName:'',activity:x.category,city:x.city,uf:x.uf,address:x.address,phone:[...new Set([...(x.whatsapp_numbers||[]),...(x.phones||[])])].join(' / '),phones:x.phones||[],email:x.email||'',status:'Estabelecimento comercial · base aberta',source:'Overture Maps Foundation · '+x.license,sourceUrl:x.source_url,sourceChecked:x.release_id,website:x.website||'não verificado',whatsapp:x.whatsapp_numbers?.length?'divulgado':'não verificado',whatsappNumbers:x.whatsapp_numbers||[]}));
+    results.push(...rows);sourceStatus.nationalPlaces={count:rows.length};
+    if(data.next&&data.next!==p.after)pos.natMap={wa:p.wa,after:String(data.next),tries:0};
+    else pos.natMap=p.wa?{wa:false,after:'',tries:0}:null;
+   }catch(e){p.tries=(p.tries||0)+1;sourceStatus.nationalPlaces={error:true,retrying:p.tries<3};if(p.tries>=3){pos.natMap=null;failedSources.add('nationalPlaces');notes.push('Índice nacional comercial indisponível; resultado parcial.');}}
+  };
+  const nationalCnpj=async()=>{
+   const p=pos.natCnpj;if(!p)return;
+   try{
+    const data=await nationalRpc('rayus_national_cnpj_page',{p_codes:codes,p_term:clean(niche),p_after:p.after,p_limit:501});
+    if(!Array.isArray(data))throw Error('Invalid national CNPJ response');
+    const page=data.slice(0,500);
+    const rows=page.map(x=>({cnpj:x.cnpj,name:x.name,legalName:'',activity:'CNAE '+x.cnae,matchedCnae:codes.find(k=>k===x.cnae||(x.secondary_cnaes||[]).includes(k))||x.cnae,city:x.city,uf:x.uf,address:x.address,phone:contactNumbers(x.phone).join(' / '),phones:contactNumbers(x.phone),email:registeredEmail(x.email),status:'Ativa no cadastro importado',source:'Dados abertos da Receita Federal',sourceChecked:x.dataset_month,website:'não verificado',whatsapp:'não verificado',whatsappNumbers:[]}));
+    results.push(...rows);sourceStatus.nationalCnpj={count:rows.length};
+    pos.natCnpj=data.length>500&&page.at(-1)?.cnpj!==p.after?{after:page.at(-1).cnpj,tries:0}:null;
+   }catch(e){p.tries=(p.tries||0)+1;sourceStatus.nationalCnpj={error:true,retrying:p.tries<3};if(p.tries>=3){pos.natCnpj=null;failedSources.add('nationalCnpj');notes.push('Cadastro nacional importado indisponível; resultado parcial.');}}
+  };
+  const freeNationalRegistry=async()=>{
+   const p=pos.freeRegistry;if(!p)return;
+   const code=codes[p.index];if(!/^\d{7}$/.test(code||'')){pos.freeRegistry=null;return;}
+   try{
+    // One shared budget for the project, below the documented free provider limits.
+    if(await nationalRpc('rayus_claim_free_directory_slot',{})!==true){pos.freeRegistry=null;failedSources.add('freeRegistry');sourceStatus.freeRegistry={limited:true};notes.push('Fonte cadastral gratuita atingiu a cota compartilhada; outras fontes continuam.');return;}
+    const url=new URL('https://api.apifordevs.com/api/v1/cnpj');
+    url.search=new URLSearchParams({cnae:code,situacao:'2',limit:'100',...(p.after?{cursor:p.after}:{})}).toString();
+    const response=await fetch(url,{signal:AbortSignal.timeout(10000),cache:'no-store',headers:{Accept:'application/json'}});
+    if(response.status===429){pos.freeRegistry=null;failedSources.add('freeRegistry');sourceStatus.freeRegistry={limited:true};notes.push('Fonte cadastral gratuita atingiu a cota; outras fontes continuam.');return;}
+    if(!response.ok)throw Error('Free directory HTTP '+response.status);
+    const payload=await response.json(),page=payload?.data?.[0];
+    if(payload.success!==true||!Array.isArray(page?.results))throw Error('Invalid free directory response');
+    const rows=page.results.slice(0,100).flatMap(x=>{
+     const cnpj=String(x.cnpj||'').replace(/\D/g,''),name=String(x.nome_fantasia||x.razao_social||'').trim();
+     if(!/^\d{14}$/.test(cnpj)||!name||String(x.cnae_principal)!==code)return [];
+     return [{cnpj,name,legalName:String(x.razao_social||''),activity:'CNAE '+code,matchedCnae:code,city:String(x.municipio||''),uf:String(x.uf||''),address:'',phone:'',phones:[],email:'',status:'Ativa no cadastro público',source:'ApiForDevs · Receita Federal',sourceChecked:page.reference_month||null,website:'não verificado',whatsapp:'não verificado',whatsappNumbers:[]}];
+    });
+    results.push(...rows);sourceStatus.freeRegistry={count:rows.length};
+    const next=String(page.next_cursor||'');
+    if(next&&next!==p.after&&next.length<=256)pos.freeRegistry={index:p.index,after:next,tries:0};
+    else if(next){pos.freeRegistry=null;failedSources.add('freeRegistry');notes.push('Paginação da fonte cadastral gratuita não avançou.');}
+    else pos.freeRegistry=p.index+1<codes.length?{index:p.index+1,after:'',tries:0}:null;
+   }catch(e){p.tries=(p.tries||0)+1;sourceStatus.freeRegistry={error:true,retrying:p.tries<3};if(p.tries>=3){pos.freeRegistry=null;failedSources.add('freeRegistry');notes.push('Fonte cadastral gratuita indisponível; outras fontes continuam.');}}
+  };
   // Preserve source offsets on transient failures; retry on the next request without losing other results.
   const retryFields=['osm','reviewed','places'];
   const retryCounts=Object.fromEntries(retryFields.map(f=>[f,Math.min(3,Math.max(0,Math.floor(Number(pos.retries?.[f])||0)))]));
-  const failedSources=new Set(Array.isArray(pos.failedSources)?pos.failedSources.filter(f=>retryFields.includes(f)):[]);
+  const failedSources=new Set(Array.isArray(pos.failedSources)?pos.failedSources.filter(f=>[...retryFields,'nationalPlaces','nationalCnpj','freeRegistry'].includes(f)):[]);
   if(buyer){sourceStatus.eventDirectory={count:results.length};notes.push('Potenciais contratantes e parceiros de eventos; não significa que exista contratação aberta.');}
   // Return reviewed contacts immediately; subsequent pages continue national sources.
   if(buyer&&!rawCursor&&results.length){res.setHeader('Cache-Control','no-store');return res.status(200).json({results:results.sort((a,b)=>Number(!!b.whatsappNumbers.length)-Number(!!a.whatsappNumbers.length)),cursor:JSON.stringify(pos),total:null,scope:national?'brasil':requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState||national?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' ')});}
@@ -364,7 +425,7 @@ async function searchPage(req,res){
    }catch{sourceStatus.registry={error:true};pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';notes.push('Fonte empresarial temporariamente indisponível.');}
   };
   if(national){
-   await Promise.all([registry(),...pos.lanes.flatMap(l=>{l.retries=Object.fromEntries(retryFields.map(f=>[f,Math.min(3,Math.max(0,Math.floor(Number(l.retries?.[f])||0)))]));return [collect('osm',osmIndex.search,l,l.retries),collect('reviewed',osmIndex.reviewedSearch,l,l.retries),collect('places',osmIndex.openPlacesSearch,l,l.retries)];})]);
+   await Promise.all([registry(),...(nationalFast?[nationalMap(),nationalCnpj(),freeNationalRegistry()]:[]),...pos.lanes.flatMap(l=>{l.retries=Object.fromEntries(retryFields.map(f=>[f,Math.min(3,Math.max(0,Math.floor(Number(l.retries?.[f])||0)))]));return [collect('osm',osmIndex.search,l,l.retries),collect('reviewed',osmIndex.reviewedSearch,l,l.retries),...(nationalFast?[]:[collect('places',osmIndex.openPlacesSearch,l,l.retries)])];})]);
    pos.lanes=pos.lanes.flatMap(l=>l.osm===null&&l.reviewed===null&&l.places===null?(l.tile+nationalWidth<tiles.length?[makeLane(l.tile+nationalWidth)]:[]):[l]);
   }else await Promise.all([collect('osm',osmIndex.search),collect('reviewed',osmIndex.reviewedSearch),collect('places',osmIndex.openPlacesSearch),registry()]);
   if(requestedState&&pos.osm===null&&pos.reviewed===null&&pos.places===null&&pos.tile+1<tiles.length){pos.tile++;pos.osm=0;pos.reviewed=0;pos.places=0;}
@@ -379,7 +440,7 @@ async function searchPage(req,res){
   const mobile=x=>contactNumbers([x.phone,...(x.phones||[])]).some(n=>/^55[1-9]\d9\d{8}$/.test(n));
   const rows=[...merged.values()].filter(x=>nicheCatalog.relevant(niche,x)&&(!supplementNiche(niche)||supplementEvidence(x))&&(!salesPerson(niche)||!salesRepresentative(x))).sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||Number(mobile(b))-Number(mobile(a))||(a.distanceKm??999)-(b.distanceKm??999));
   pos.retries=retryCounts;pos.failedSources=[...failedSources];
-  const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null||(national&&pos.lanes.length)?JSON.stringify(pos):null;
+  const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null||(national&&pos.lanes.length)||(nationalFast&&(pos.natMap||pos.natCnpj||pos.freeRegistry))?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
   return res.status(200).json({results:rows,cursor,total:null,scope:national?'brasil':requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState||national?null:radius,municipalities:nearby.length,sourceStatus,partialSources:[...failedSources],classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:|Resultado parcial/.test(n)).join(' ')||undefined});
  }catch(e){return res.status(502).json({error:'Não foi possível consultar a base geográfica ou a fonte de empresas.'});}
