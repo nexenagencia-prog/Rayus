@@ -162,7 +162,7 @@ function rayusSuggestClose(box){if(!box)return;box.hidden=true;box.replaceChildr
 function rayusSuggestShow(input){const box=input.closest('.rayus-suggest-field')?.querySelector('.rayus-suggest-list');if(!box)return;const term=rayusSuggestNorm(input.value);if(!term){rayusSuggestClose(box);return;}const values=input.name==='city'?[...new Set(['Todo o Brasil',...rayusCityNames,...rayusStates.map(s=>'Estado de '+s),...Object.values(rayusUFById),...state.searches.map(x=>x.city)].filter(Boolean))]:rayusSearchNiches();const matches=values.map(v=>({v,n:rayusSuggestNorm(v)})).filter(x=>x.n.includes(term)).sort((x,y)=>Number(!x.n.startsWith(term))-Number(!y.n.startsWith(term))||x.v.length-y.v.length||x.v.localeCompare(y.v,'pt-BR')).slice(0,8);box.replaceChildren();for(const {v} of matches){const b=document.createElement('button');b.type='button';b.className='rayus-suggest-option';b.textContent=v;b.dataset.rayusSuggestion=v;box.append(b);}box.hidden=!matches.length;input.setAttribute('aria-expanded',String(!box.hidden));}
 function rayusLoadCities(){if(rayusCityReady||rayusCityRequest)return;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);rayusCityRequest=fetch('https://servicodados.ibge.gov.br/api/v1/localidades/municipios',{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('IBGE indisponível');return r.json()}).then(rows=>{if(!Array.isArray(rows)||rows.length<5000)throw Error('Lista incompleta');const names=rows.map(x=>{const uf=x.microrregiao?.mesorregiao?.UF?.sigla||x['regiao-imediata']?.['regiao-intermediaria']?.UF?.sigla||rayusUFById[String(x.id).slice(0,2)];return x.nome&&uf?x.nome+', '+uf:'';}).filter(Boolean);if(names.length<5000)throw Error('Lista incompleta');rayusCityNames=[...new Set([...rayusLocationFallback,...names])];rayusCityReady=true;const input=document.activeElement;if(input?.matches('#searchForm input[name="city"]'))rayusSuggestShow(input);}).catch(()=>{}).finally(()=>{clearTimeout(timer);rayusCityRequest=null;});}
 document.addEventListener('focusin',e=>{const input=e.target;if(input.matches?.('#searchForm .rayus-suggest-field input')){if(input.name==='city')rayusLoadCities();rayusSuggestShow(input);}});
-function switchSearchOnEdit(){if(!pendingSearch)return;cancelProspect();refreshProspectView();updateSearchBlock();}
+function switchSearchOnEdit(){/* Editing a draft does not cancel the server job. Only explicit Stop or submitting a different search does. */updateSearchBlock();}
 document.addEventListener('input',e=>{if(e.target.matches?.('#searchForm .rayus-suggest-field input')){switchSearchOnEdit();rayusSyncNational();rayusSuggestShow(e.target);}});
 document.addEventListener('change',e=>{const radius=e.target;if(radius.matches?.('#searchForm select[name="radius"]')){const city=radius.form?.elements.city;if(city){if(radius.value==='brasil'){if(!prospectIsBrazil(city.value))city.dataset.localCity=city.value;city.value='Todo o Brasil';rayusSuggestClose(city.closest('.rayus-suggest-field')?.querySelector('.rayus-suggest-list'));}else{radius.dataset.localRadius=radius.value;if(prospectIsBrazil(city.value))city.value=city.dataset.localCity||'';}rayusSyncNational(radius.form);}}if(radius.matches?.('#searchForm select[name="radius"],#searchForm select[name="limit"]'))switchSearchOnEdit();});
 document.addEventListener('focusout',e=>{const wrap=e.target.closest?.('.rayus-suggest-field');if(wrap&&!wrap.contains(e.relatedTarget))rayusSuggestClose(wrap.querySelector('.rayus-suggest-list'));});
@@ -228,13 +228,13 @@ function rayusSyncSearchCounter(current,next){
  if(!current||!next)return;
  current.hidden=next.hidden;
  const target=Math.max(0,Number(next.dataset.count)||0);
- if(Number(current.dataset.count)===target)return;
+ if(Number(current.dataset.count)===target){if(!document.hidden&&Number(current.dataset.displayed)!==target){const old=rayusCounterFrames.get(current);if(old!=null)cancelAnimationFrame(old);rayusCounterFrames.delete(current);rayusPaintCounter(current,target,true);}return;}
  current.dataset.count=String(target);
  const sr=current.querySelector('.rayus-counter-sr');if(sr)sr.textContent=target+' empresas encontradas';
  const oldFrame=rayusCounterFrames.get(current);if(oldFrame!=null)cancelAnimationFrame(oldFrame);
  rayusCounterFrames.delete(current);
  const from=Math.min(target,Math.max(0,Number(current.dataset.displayed)||0));
- if(current.hidden||from===target||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){rayusPaintCounter(current,target,true);return;}
+ if(document.hidden||current.hidden||from===target||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){rayusPaintCounter(current,target,true);return;}
  const started=performance.now();
  const tick=now=>{
   if(!current.isConnected){rayusCounterFrames.delete(current);return;}
@@ -692,6 +692,10 @@ finally{if(current()){activeSearchController=null;activeProspectId=null;pendingS
 }
 
 const serverProspectLoops=new Map();
+const prospectPollWakeups=new Set();
+function waitProspectPoll(ms){return new Promise(resolve=>{let timer;const finish=()=>{clearTimeout(timer);prospectPollWakeups.delete(finish);resolve();};prospectPollWakeups.add(finish);timer=setTimeout(finish,ms);});}
+function wakeProspectPoll(){if(document.hidden)return;for(const wake of [...prospectPollWakeups])wake();if(!pendingSearch&&!serverProspectLoops.size)void restoreServerProspects();else if(selectedSearch)refreshProspectView();}
+document.addEventListener('visibilitychange',wakeProspectPoll);window.addEventListener('focus',wakeProspectPoll);window.addEventListener('pageshow',wakeProspectPoll);
 let serverProspectNoticeRegistration=null,serverProspectStopping=Promise.resolve();
 function enableProspectNotices(){try{if('Notification' in window&&Notification.permission==='default')void Notification.requestPermission().catch(()=>{});}catch{}}
 function prospectFinishedNotice(q,live,status){
@@ -725,9 +729,10 @@ function prospectCloudMerge(live,body,seen){
 async function pollServerProspect(q,{running=false,start=false}={}){
  const id=q.id,marker={};serverProspectLoops.set(id,marker);
  const current=()=>serverProspectLoops.get(id)===marker;
- let live={results:[],page:0,pageSize:prospectPageSize(liveResults.get(id)),cursor:null,serverStep:0},seen=new Map(),lastDraw=0,registered=!start;
+ const cached=liveResults.get(id),checkpoint=!start&&!cached?.cachePartial&&Array.isArray(cached?.results)&&Number.isInteger(cached.serverStep)?cached:null;
+ let live=checkpoint?{...checkpoint,results:[...checkpoint.results]}:{results:[],page:cached?.page||0,pageSize:prospectPageSize(cached),cursor:null,serverStep:0},seen=new Map(live.results.map((x,i)=>[prospectKey(x),i])),lastDraw=0,registered=!start;
  const redraw=()=>{if(selectedSearch===id)refreshProspectView();};
- liveResults.set(id,live);
+ if(!cached?.cachePartial||start)liveResults.set(id,live);
  try{
  while(current()){
   try{
@@ -739,12 +744,12 @@ async function pollServerProspect(q,{running=false,start=false}={}){
    liveResults.set(id,live);
    const caughtUp=live.serverStep>=job.step;
    q.status=job.status==='running'?'pending':job.status==='stopped'?'interrupted':'returned';
-   if(job.status==='running'&&running&&activeProspectId===id){loadingMessage=job.error?'Buscando na nuvem · aguardando nova tentativa…':'Buscando na nuvem…';}
+   if(job.status==='running'&&running&&activeProspectId===id){loadingMessage=job.error?'Busca na nuvem · nova tentativa automática…':'Busca na nuvem · pode sair desta tela';}
    const terminal=job.status!=='running'&&caughtUp;
    if(terminal){live.cursor=null;if(job.status==='failed'){live.warning=job.error||'Busca interrompida. Os contatos já encontrados foram mantidos.';live.partialSources=[...new Set([...(live.partialSources||[]),'processing'])];}if(job.status==='stopped')live.warning='Busca interrompida. Os contatos já encontrados foram mantidos.';if(running&&activeProspectId===id){pendingSearch=false;activeProspectId=null;loadingMessage='';}storeProspects(id,live);save();redraw();updateSearchBlock();prospectFinishedNotice(q,live,job.status);return;}
    const now=Date.now();if(now-lastDraw>=1200){lastDraw=now;redraw();}
-   await new Promise(r=>setTimeout(r,caughtUp?3000:25));
-  }catch(e){if(!current())return;if(e.status===400||e.status===404||e.status===402){live.warning=e.message;if(!live.results.length)liveResults.set(id,{error:e.message});q.status='interrupted';save();return;}if(running&&activeProspectId===id)loadingMessage='Conexão interrompida · recuperando busca na nuvem…';await new Promise(r=>setTimeout(r,5000));}
+   await waitProspectPoll(caughtUp?3000:0);
+  }catch(e){if(!current())return;if(e.status===400||e.status===404||e.status===402){live.warning=e.message;if(!live.results.length)liveResults.set(id,{error:e.message});q.status='interrupted';save();return;}if(running&&activeProspectId===id)loadingMessage='Conexão interrompida · recuperando busca na nuvem…';await waitProspectPoll(5000);}
  }
  }finally{if(current()){serverProspectLoops.delete(id);if(running&&activeProspectId===id){activeProspectId=null;pendingSearch=false;loadingMessage='';}redraw();updateSearchBlock();}}
 }
@@ -752,7 +757,7 @@ async function runProspect(q,more=false,restore=false){
  if(more&&!q.serverJob)return runProspectLegacy(q,true);
  if(pendingSearch&&activeProspectId!==q.id)cancelProspect();
  q.serverJob=true;q.status='pending';save();
- const run=++prospectRun;activeProspectId=q.id;pendingSearch=true;stopLoading=false;loadingMessage='Buscando na nuvem…';
+ const run=++prospectRun;activeProspectId=q.id;pendingSearch=true;stopLoading=false;loadingMessage='Busca na nuvem · pode sair desta tela';
  if(location.hash==='#search'||!location.hash){render();if(!restore)rayusRevealSearch(run,q);}
  return pollServerProspect(q,{running:true,start:!restore&&!more});
 }
@@ -1519,7 +1524,7 @@ function clearSubmittedNiche(input){const previous=input.dataset.submittedNiche;
 document.addEventListener('pointerdown',e=>{const input=e.target.closest?.('#searchForm input[name="niche"]');if(input&&(e.button===0||e.pointerType==='touch'))clearSubmittedNiche(input);});
 document.addEventListener('click',e=>{const input=e.target.closest?.('#searchForm input[name="niche"]');if(input)clearSubmittedNiche(input);});
 document.addEventListener('input',e=>{if(e.target.matches?.('#searchForm input[name="niche"]'))delete e.target.dataset.submittedNiche;});
-document.addEventListener('submit',e=>{const f=e.target;if(f.id==='agentTestForm'){e.preventDefault();runAgentTest(new FormData(f).get('message'));return}if(f.id==='liveMessage'||f.id==='liveAgreement'){e.preventDefault();const chat=liveChat();if(!chat)return;const v=Object.fromEntries(new FormData(f));if(f.id==='liveMessage'&&chat.mode==='manual'&&v.text?.trim()){chat.messages.push({from:'operator',text:v.text.trim().slice(0,1000),time:demoTime()});chat.notes.push(demoTime()+' · Resposta manual simulada');render()}else if(f.id==='liveAgreement'){chat.agreement=String(v.agreement||'').trim().slice(0,1000);chat.notes.push(demoTime()+' · Resumo atualizado na demonstração');render()}return}if(!['searchForm','agentForm'].includes(f.id))return;e.preventDefault();const v=Object.fromEntries(new FormData(f));if(f.id==='searchForm'){if(!String(v.niche||'').trim()||!String(v.city||'').trim()){notify('Informe o nicho e a localização, ou selecione Todo o Brasil.');return;}if(searchBlockedUntil>Date.now()){updateSearchBlock();return;}enableProspectNotices();cancelProspect();selectedProspects.clear();Object.assign(filters,{phone:false,waOnly:false,noSite:false,hasSite:false,text:'',status:'',newOnly:false});selectedSearch=uid();state.searches.unshift({...v,radius:prospectIsBrazil(v.city)?'500':v.radius||'200',id:selectedSearch,status:'pending'});save();runProspect(state.searches[0]).catch(err=>{console.error('Rayus: busca',err);pendingSearch=false;loadingMessage='';updateSearchBlock();notify('Não foi possível iniciar a busca. Tente novamente.');})}else{state.agent={...agentConfig(),...v};if(Object.hasOwn(v,'offerId'))agentTestOffer='';save();render();notify('Configuração salva neste aparelho')}});
+document.addEventListener('submit',e=>{const f=e.target;if(f.id==='agentTestForm'){e.preventDefault();runAgentTest(new FormData(f).get('message'));return}if(f.id==='liveMessage'||f.id==='liveAgreement'){e.preventDefault();const chat=liveChat();if(!chat)return;const v=Object.fromEntries(new FormData(f));if(f.id==='liveMessage'&&chat.mode==='manual'&&v.text?.trim()){chat.messages.push({from:'operator',text:v.text.trim().slice(0,1000),time:demoTime()});chat.notes.push(demoTime()+' · Resposta manual simulada');render()}else if(f.id==='liveAgreement'){chat.agreement=String(v.agreement||'').trim().slice(0,1000);chat.notes.push(demoTime()+' · Resumo atualizado na demonstração');render()}return}if(!['searchForm','agentForm'].includes(f.id))return;e.preventDefault();const v=Object.fromEntries(new FormData(f));if(f.id==='searchForm'){if(!String(v.niche||'').trim()||!String(v.city||'').trim()){notify('Informe o nicho e a localização, ou selecione Todo o Brasil.');return;}if(searchBlockedUntil>Date.now()){updateSearchBlock();return;}enableProspectNotices();const active=state.searches.find(x=>x.id===activeProspectId);if(pendingSearch&&active&&rayusSuggestNorm(active.niche)===rayusSuggestNorm(v.niche)&&rayusSuggestNorm(active.city)===rayusSuggestNorm(v.city)&&(prospectIsBrazil(v.city)||String(active.radius)===String(v.radius||'200'))){selectedSearch=active.id;refreshProspectView();notify('Esta busca já está em andamento na nuvem.');return;}cancelProspect();selectedProspects.clear();Object.assign(filters,{phone:false,waOnly:false,noSite:false,hasSite:false,text:'',status:'',newOnly:false});selectedSearch=uid();state.searches.unshift({...v,radius:prospectIsBrazil(v.city)?'500':v.radius||'200',id:selectedSearch,status:'pending'});save();runProspect(state.searches[0]).catch(err=>{console.error('Rayus: busca',err);pendingSearch=false;loadingMessage='';updateSearchBlock();notify('Não foi possível iniciar a busca. Tente novamente.');})}else{state.agent={...agentConfig(),...v};if(Object.hasOwn(v,'offerId'))agentTestOffer='';save();render();notify('Configuração salva neste aparelho')}});
 function crmAlerts(now=Date.now()){
  const seen=state.crmAlertRead||{}, out=[];
  for(const l of state.leads){
@@ -1613,7 +1618,7 @@ $('#menu').addEventListener('click',()=>$('.sidebar').classList.toggle('open'));
  if(['#crm','#leads'].includes(hash))crmSelected=null;
  if(location.hash!==hash){history.pushState(null,'',hash);render();campaignTop();}
  else if(['#crm','#leads'].includes(hash))render();
-});initCrmAlerts();render();checkSource();if(cloud.dirty)queueCloud();if('serviceWorker' in navigator){serverProspectNoticeRegistration=navigator.serviceWorker.register('/rayus-notifications.js');serverProspectNoticeRegistration.catch(()=>{});}void restoreServerProspects();window.addEventListener('online',()=>{if(!pendingSearch)void restoreServerProspects();});
+});initCrmAlerts();render();checkSource();if(cloud.dirty)queueCloud();if('serviceWorker' in navigator){serverProspectNoticeRegistration=navigator.serviceWorker.register('/rayus-notifications.js');serverProspectNoticeRegistration.catch(()=>{});}void restoreServerProspects();window.addEventListener('online',wakeProspectPoll);
 void rayusFlowSync();
 /* Date and time use each signed-in user's local browser timezone. */
 const rayusDateFormat=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
