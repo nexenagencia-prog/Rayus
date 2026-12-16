@@ -25,12 +25,12 @@ function rayusOpportunityLine(x){
  return parts.length?'<small style="display:block;margin:5px 0 0;color:var(--muted);font-size:12px">'+esc(parts.join(' · '))+'</small>':'';
 }
 let rayusGuideAutoShown=false;
-function rayusMaybeOpenGuide(){if(rayusGuideAutoShown||state.prospectGuide?.onboardingComplete||!document.getElementById('searchForm'))return;if(document.querySelector('dialog[open]'))return;rayusGuideAutoShown=true;rayusOpenGuide();}
+function rayusMaybeOpenGuide(){if(rayusGuideAutoShown||state.prospectGuide?.onboardingComplete||state.prospectGuide?.dismissed||!document.getElementById('searchForm'))return;if(document.querySelector('dialog[open]'))return;rayusGuideAutoShown=true;rayusOpenGuide();}
 function rayusOpenGuide(){
  let dlg=document.getElementById('rayusGuideDialog');
  if(!dlg){dlg=document.createElement('dialog');dlg.id='rayusGuideDialog';dlg.setAttribute('aria-labelledby','rayusGuideTitle');dlg.style.cssText='width:min(680px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box;background:#191b1f;border:1px solid #373b43;color:#edf0f4;border-radius:18px;padding:clamp(16px,4vw,28px)';document.body.append(dlg)}
  const selected=state.prospectGuide?.profile||rayusGuideCatalog.find(x=>x.name===state.prospectGuide?.profession)||null;
- dlg.innerHTML='<div class="row spread" style="align-items:center;gap:10px"><h2 id="rayusGuideTitle" style="margin:0">Vou te ajudar a conquistar novos clientes</h2><button type="button" class="ghost" data-guide-close aria-label="Fechar guia">✕</button></div><p>Me conte um pouco sobre o seu negócio. Vou identificar quem pode comprar de você e ajudar a organizar sua prospecção.</p><label>O que você vende?<input id="rayusGuideInput" type="search" list="rayusGuideOptions" maxlength="120" placeholder="Ex.: Biquíni, grama, cadeira, aulas de inglês" autocomplete="off" value="'+esc(state.prospectGuide?.offerTerm||selected?.name||'')+'"></label><datalist id="rayusGuideOptions">'+rayusGuideCatalog.slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>'<option value="'+esc(x.name)+'"></option>').join('')+'</datalist><label style="margin-top:10px">Ou escolha um exemplo<select id="rayusGuideSelect"><option value="">Exemplos de atividades</option>'+rayusGuideCatalog.slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>'<option value="'+esc(x.name)+'" '+(x.name===selected?.name?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label style="margin-top:10px">Quais tipos de empresas você gostaria de atender?<input id="rayusGuideTarget" maxlength="100" placeholder="Ex.: clínicas, imobiliárias ou restaurantes" autocomplete="off" value="'+esc(state.prospectGuide?.targetNiche||'')+'"></label><small>Se ainda não definiu seu público, deixe em branco. Eu sugiro os segmentos.</small><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-top:16px"><label>Qual sua meta de vendas por mês? (R$)<input id="rayusGuideGoal" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Ex.: 10000" value="'+esc(state.prospectGuide?.monthlyGoal??'')+'"></label><label>Quanto custa, em média, sua venda? (R$)<input id="rayusGuideTicket" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Ex.: 500" value="'+esc(state.prospectGuide?.averageTicket??'')+'"></label></div><small id="rayusGuideGoalHint" style="display:block;margin-top:8px" aria-live="polite"></small><div class="row" style="margin:12px 0;flex-wrap:wrap"><button type="button" data-guide-continue>Salvar meu perfil</button><button type="button" class="ghost" data-guide-save>Ver meus potenciais clientes</button><button type="button" class="ghost" data-guide-close>Agora não</button></div><div id="rayusGuideOutput" aria-live="polite"></div>';
+ dlg.innerHTML='<div class="row spread" style="align-items:center;gap:10px"><h2 id="rayusGuideTitle" style="margin:0">Vou te ajudar a conquistar novos clientes</h2><button type="button" class="ghost" data-guide-close aria-label="Fechar guia">✕</button></div><p>Me conte um pouco sobre o seu negócio. Vou identificar quem pode comprar de você e ajudar a organizar sua prospecção.</p><label>O que você vende?<input id="rayusGuideInput" type="search" list="rayusGuideOptions" maxlength="120" placeholder="Ex.: Biquíni, grama, cadeira, aulas de inglês" autocomplete="off" value="'+esc(state.prospectGuide?.offerTerm||selected?.name||'')+'"></label><datalist id="rayusGuideOptions">'+rayusGuideCatalog.slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>'<option value="'+esc(x.name)+'"></option>').join('')+'</datalist><label style="margin-top:10px">Ou escolha um exemplo<select id="rayusGuideSelect"><option value="">Exemplos de atividades</option>'+rayusGuideCatalog.slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>'<option value="'+esc(x.name)+'" '+(x.name===selected?.name?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label style="margin-top:10px">Quais tipos de empresas você gostaria de atender?<input id="rayusGuideTarget" maxlength="100" placeholder="Ex.: clínicas, imobiliárias ou restaurantes" autocomplete="off" value="'+esc(state.prospectGuide?.targetNiche||'')+'"></label><small>Se ainda não definiu seu público, deixe em branco. Eu sugiro os segmentos.</small><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-top:16px"><label>Qual sua meta de vendas por mês? (R$)<input id="rayusGuideGoal" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Ex.: 10000" value="'+esc(state.prospectGuide?.monthlyGoal??'')+'"></label><label>Quanto custa, em média, sua venda? (R$)<input id="rayusGuideTicket" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Ex.: 500" value="'+esc(state.prospectGuide?.averageTicket??'')+'"></label></div><small id="rayusGuideGoalHint" style="display:block;margin-top:8px" aria-live="polite"></small><div class="row" style="margin:12px 0;flex-wrap:wrap"><button type="button" data-guide-continue>Salvar meu perfil</button><button type="button" class="ghost" data-guide-dismiss>Não ver mais</button></div><div id="rayusGuideOutput" aria-live="polite"></div>';
 
  // Presentation only: preserve the existing form fields, IDs, actions and saved profile.
  const guideHeader=dlg.firstElementChild,guideIntro=guideHeader.nextElementSibling;
@@ -43,18 +43,11 @@ function rayusOpenGuide(){
  const guideForm=document.createElement('section');guideForm.className='rgx-form';
  const guideBadge=document.createElement('span');guideBadge.className='rgx-badge';guideBadge.textContent='✧  Estratégia comercial';
  guideCopy.append(guideBadge,guideTitle,guideIntro);
- const guideFeatures=document.createElement('div');guideFeatures.className='rgx-features';
- [['◎','Clientes certos','Identifique segmentos com potencial para seu negócio.'],['↗','Sua meta de vendas','Calcule quantas vendas você precisa realizar.'],['◷','Acompanhamento comercial','Organize oportunidades e retornos no CRM.']].forEach(([symbol,title,desc])=>{
-  const item=document.createElement('div');item.className='rgx-feature';
-  const icon=document.createElement('span');icon.className='rgx-icon';icon.textContent=symbol;icon.setAttribute('aria-hidden','true');
-  const copy=document.createElement('div'),heading=document.createElement('strong'),detail=document.createElement('small');heading.textContent=title;detail.textContent=desc;copy.append(heading,detail);item.append(icon,copy);guideFeatures.append(item);
- });
- guideCopy.append(guideFeatures);guideFields.forEach(el=>guideForm.append(el));guideLayout.append(guideCopy,guideForm);
+ guideFields.forEach(el=>guideForm.append(el));guideLayout.append(guideCopy,guideForm);
  guideClose.classList.add('rgx-close');guideHeader.remove();
  const guideStyle=document.createElement('style');guideStyle.textContent=`
  #rayusGuideDialog{width:min(1060px,calc(100vw - 32px))!important;max-height:calc(100dvh - 32px)!important;padding:clamp(24px,4vw,48px)!important;background:radial-gradient(ellipse 80% 54% at 50% 0%,#28534e 0%,#142b2a 32%,transparent 82%),#080909!important;color:#f3f5f4!important;border:1px solid #ffffff18!important;border-radius:24px!important;box-shadow:0 32px 100px #000b!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;isolation:isolate;overflow:auto!important}
  #rayusGuideDialog::backdrop{background:#000b;backdrop-filter:blur(9px)}
- #rayusGuideDialog::before{content:"PROSPECÇÃO";position:absolute;z-index:-1;top:7px;left:0;right:0;text-align:center;white-space:nowrap;overflow:hidden;font-size:clamp(36px,9vw,116px);font-weight:800;letter-spacing:-.075em;line-height:1.2;color:#c4e7dc0b;pointer-events:none}
  #rayusGuideDialog .rgx-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(22px,4vw,44px);align-items:center;position:relative}
  #rayusGuideDialog .rgx-copy{display:flex;flex-direction:column;gap:16px;min-width:0}
  #rayusGuideDialog .rgx-badge{align-self:flex-start;padding:8px 14px;border:1px solid #ffffff1f;background:#ffffff0b;border-radius:999px;font-size:12px;color:#dceae6;box-shadow:inset 0 1px 0 #ffffff13}
@@ -74,7 +67,7 @@ function rayusOpenGuide(){
  #rayusGuideDialog input:focus,#rayusGuideDialog select:focus{outline:2px solid #7caaa0!important;outline-offset:1px}
  #rayusGuideDialog .rgx-form>div[style*="grid-template-columns"]{margin-top:0!important}
  #rayusGuideDialog .rgx-form>small{font-size:11px!important;margin:0!important}
- #rayusGuideDialog .rgx-form>.row{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;margin:0!important}
+ #rayusGuideDialog .rgx-form>.row{display:grid!important;grid-template-columns:1fr;gap:8px!important;margin:0!important}
  #rayusGuideDialog button{border-radius:11px!important;font-weight:600!important;white-space:normal;line-height:1.3}
  #rayusGuideDialog [data-guide-continue]{grid-column:1/-1;background:linear-gradient(#fff,#e9eeec)!important;color:#111514!important;border:1px solid #fff!important;min-height:45px;box-shadow:0 2px 12px #ffffff10!important}
  #rayusGuideDialog button.ghost:not(.rgx-close){background:#ffffff06!important;border:1px solid #ffffff20!important;color:#e0e7e4!important;min-height:40px;padding:9px 12px}
@@ -102,22 +95,22 @@ function rayusOpenGuide(){
  }
 
  let version=0;
- const submit=dlg.querySelector('[data-guide-save]');
+ let analyzing=false;
  async function analyze(){
   const term=input.value.trim();if(!term){output.textContent='Informe o produto ou serviço que você vende.';input.focus();return;}
-  const request=++version;submit.disabled=true;submit.textContent='Analisando oportunidades…';output.innerHTML='<div class="notice">Identificando compradores, revendedores e parceiros para '+esc(term)+'…</div>';
+  const request=++version;analyzing=true;output.innerHTML='<div class="notice">Identificando compradores, revendedores e parceiros para '+esc(term)+'…</div>';
   try{
    const r=await fetch('/api/workspace?guide=1',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({term}),signal:AbortSignal.timeout(24000)});
    const data=await r.json();if(request!==version||!dlg.open)return;
    if(!r.ok||!data.profile?.targets?.length)throw Error(data.error||'Não foi possível concluir a análise.');
    display(data.profile,true);
   }catch(e){if(request!==version||!dlg.open)return;const known=find();if(known){display(known,true);output.insertAdjacentHTML('afterbegin','<p class="notice">Análise por IA indisponível no momento. Exibindo sugestões do catálogo enquanto isso.</p>');}else{output.innerHTML='<div class="notice">'+esc(e.name==='TimeoutError'?'A análise demorou mais que o esperado. Tente novamente.':e.message||'Tente novamente.')+'</div>';}}
-  finally{if(request===version){submit.disabled=false;submit.textContent='Ver meus potenciais clientes';}}
+  finally{if(request===version){analyzing=false;}}
  }
  select.onchange=()=>{input.value=select.value;if(input.value)analyze()};
- input.oninput=()=>{version++;submit.disabled=false;submit.textContent='Ver meus potenciais clientes';select.value=find()?.name||'';output.innerHTML='';output.onclick=null;};
- input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!submit.disabled)analyze()}};
- dlg.onclick=e=>{if(e.target.closest('[data-guide-close]')){version++;dlg.close()}else if(e.target.closest('[data-guide-continue]')){const term=input.value.trim();if(!term){output.textContent='Informe o produto ou serviço que você vende.';input.focus();return;}finishGuide(term,targetInput.value.trim(),find());}else if(e.target.closest('[data-guide-save]')&&!submit.disabled)analyze()};
+ input.oninput=()=>{version++;analyzing=false;select.value=find()?.name||'';output.innerHTML='';output.onclick=null;};
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!analyzing)analyze()}};
+ dlg.onclick=e=>{if(e.target.closest('[data-guide-dismiss]')){const old=state.prospectGuide;state.prospectGuide={...old,dismissed:true};if(!save()){state.prospectGuide=old;return;}void flushCloud();version++;dlg.close();}else if(e.target.closest('[data-guide-close]')){version++;dlg.close()}else if(e.target.closest('[data-guide-continue]')){const term=input.value.trim();if(!term){output.textContent='Informe o produto ou serviço que você vende.';input.focus();return;}finishGuide(term,targetInput.value.trim(),find());}};
  if(selected?.targets?.length)display(selected,false);
  if(!dlg.open)dlg.showModal();
 }
