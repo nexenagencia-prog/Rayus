@@ -827,9 +827,9 @@ function prospectFinishedNotice(q,live,status){
 }
 async function prospectJobRequest(mode,id='',body,after=0){
  const p=new URLSearchParams({job:mode,...(id?{id}:{}),...(mode==='read'?{after:String(after)}:{})});
- const options={credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000),...(body!==undefined?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})};
+ const options={credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(mode==='read'?45000:20000),...(body!==undefined?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})};
  let r=await fetch('/api/prospect?'+p,options);
- if(r.status===401&&typeof window.RayusRefreshSession==='function'&&await window.RayusRefreshSession().catch(()=>false))r=await fetch('/api/prospect?'+p,{...options,signal:AbortSignal.timeout(20000)});
+ if(r.status===401&&typeof window.RayusRefreshSession==='function'&&await window.RayusRefreshSession().catch(()=>false))r=await fetch('/api/prospect?'+p,{...options,signal:AbortSignal.timeout(mode==='read'?45000:20000)});
  const data=await r.json().catch(()=>({}));if(!r.ok){const e=Error(data.error||'Conexão com a busca na nuvem indisponível.');e.status=r.status;throw e;}return data;
 }
 function stopServerProspect(id){
@@ -855,15 +855,18 @@ async function pollServerProspect(q,{running=false,start=false}={}){
    const data=await prospectJobRequest('read',id,undefined,live.serverStep);
    if(!current())return;
    const job=data.job;
-   for(const batch of data.batches||[]){live=prospectCloudMerge(live,batch.body,seen);live.serverStep=batch.step;}
+   if(!job||!Number.isInteger(job.step))throw Error('Resposta de busca incompleta.');
+   q.serverStep=job.step;
+   const previousStep=live.serverStep;
+   for(const batch of data.batches||[]){if(batch.step<=live.serverStep)continue;if(batch.step!==live.serverStep+1)throw Error('Lote de busca fora de sequência.');live=prospectCloudMerge(live,batch.body,seen);live.serverStep=batch.step;}
    liveResults.set(id,live);
    const caughtUp=live.serverStep>=job.step;
    q.status=job.status==='running'?'pending':job.status==='stopped'?'interrupted':'returned';
    if(job.status==='running'&&running&&activeProspectId===id){loadingMessage=job.error?'Busca na nuvem · nova tentativa automática…':'Busca na nuvem · pode sair desta tela';}
    const terminal=job.status!=='running'&&caughtUp;
    if(terminal){live.cursor=null;if(job.status==='failed'){live.warning=job.error||'Busca interrompida. Os contatos já encontrados foram mantidos.';live.partialSources=[...new Set([...(live.partialSources||[]),'processing'])];}if(job.status==='stopped')live.warning='Busca interrompida. Os contatos já encontrados foram mantidos.';if(running&&activeProspectId===id){pendingSearch=false;activeProspectId=null;loadingMessage='';}storeProspects(id,live);save();redraw();updateSearchBlock();prospectFinishedNotice(q,live,job.status);return;}
-   const now=Date.now();if(now-lastDraw>=1200){lastDraw=now;redraw();}
-   await waitProspectPoll(caughtUp?3000:0);
+   const now=Date.now();if(live.serverStep!==previousStep||now-lastDraw>=1200){lastDraw=now;redraw();}
+   await waitProspectPoll(caughtUp?2500:150);
   }catch(e){if(!current())return;if(e.status===400||e.status===404||e.status===402){live.warning=e.message;if(!live.results.length)liveResults.set(id,{error:e.message});q.status='interrupted';save();return;}if(running&&activeProspectId===id)loadingMessage='Conexão interrompida · recuperando busca na nuvem…';await waitProspectPoll(5000);}
  }
  }finally{if(current()){serverProspectLoops.delete(id);if(running&&activeProspectId===id){activeProspectId=null;pendingSearch=false;loadingMessage='';}redraw();updateSearchBlock();}}
@@ -888,7 +891,7 @@ async function restoreServerProspects(){
   let q=state.searches.find(x=>x.id===j.id);
   if(!q){q={id:j.id,niche:j.niche,city:j.city,radius:j.radius,limit:String(j.goal)};state.searches.unshift(q);changed=true;}
   const status=j.status==='running'?'pending':j.status==='stopped'?'interrupted':'returned';
-  if(!q.serverJob||q.status!==status){q.serverJob=true;q.status=status;changed=true;}
+  if(!q.serverJob||q.status!==status||q.serverStep!==j.step){q.serverJob=true;q.status=status;q.serverStep=j.step;changed=true;}
  }
  if(changed){save();if(!pendingSearch&&(!location.hash||location.hash==='#search'))render();}
  }catch(e){console.warn('Rayus: recuperação de busca',e.message);}
@@ -897,7 +900,7 @@ async function restoreServerProspects(){
 function loadServerHistory(q){
  if(!q?.serverJob||serverProspectLoops.has(q.id))return;
  if(q.status==='pending'&&!pendingSearch){void runProspect(q,false,true);return;}
- if(q.status==='pending'||liveResults.get(q.id)?.serverStep===undefined||liveResults.get(q.id)?.cachePartial)void pollServerProspect(q);
+ if(q.status==='pending'||liveResults.get(q.id)?.serverStep===undefined||liveResults.get(q.id)?.cachePartial||!Number.isInteger(q.serverStep)||liveResults.get(q.id).serverStep<q.serverStep)void pollServerProspect(q);
 }
 
 async function checkSource(){try{const r=await fetch('/api/prospect?status=1',{cache:'no-store'});if(r.ok){const status=await r.json();sourceConfigured=status.configured===true;directoryConfigured=status.directoryConfigured===true;const el=$('.connection-label');if(el)el.textContent=sourceConfigured?'Busca disponível':'Busca temporariamente indisponível';if(location.hash==='#search'||!location.hash){const info=$('.prospect-options small');if(info)info.textContent='Encontre empresas e profissionais por atividade e região.';}}}catch{}}
