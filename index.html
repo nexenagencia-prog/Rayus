@@ -742,48 +742,52 @@ body.capture-home #view .rayus-result-compact .rg-result-summary .rg-result-open
 }
 </style>
 <style id="rayus-search-desktop-harness">
-/* Remove the entire promotional banner from the search page at every viewport. */
+/* Keep the existing search banner hidden. The editorial theme is confined to Search. */
 body.capture-home #view .rayus-guide-banner{display:none!important}
-/* Reference-inspired glass: slate, deep navy and ice turquoise. Desktop search only. */
 @media screen and (min-width:761px){
  body.capture-home .shell main{
   background:
-   radial-gradient(ellipse 95% 65% at 64% -18%,#526e8199 0%,#2e465e88 36%,transparent 77%),
-   radial-gradient(ellipse 55% 78% at 3% 38%,#277a824a 0%,#17445338 38%,transparent 78%),
-   radial-gradient(ellipse 64% 55% at 98% 64%,#30495e45 0%,transparent 78%),
-   linear-gradient(156deg,#253746 0%,#172435 37%,#101a29 68%,#0d101a 100%)!important;
+   linear-gradient(90deg,transparent calc(74% - .5px),#ffffff24 74%,transparent calc(74% + .5px)),
+   linear-gradient(0deg,transparent calc(17% - .5px),#ffffff1a 17%,transparent calc(17% + .5px)),
+   linear-gradient(153deg,transparent 53.85%,#ffffff0c 53.95%,transparent 54.05%),
+   radial-gradient(ellipse 80% 72% at 94% 0%,#3b3e41 0%,#202224 42%,transparent 76%),
+   linear-gradient(152deg,#0b0c0d 0%,#141516 48%,#090a0b 100%)!important;
+  background-size:100% 100%!important;
   background-attachment:fixed!important;
   animation:none!important;
  }
- body.capture-home #view{background:transparent!important;--rs-surface:#29333f;--rs-ink:#f5f7fa;--rs-muted:#bdc9d1;--rs-line:#64778555}
+ body.capture-home #view{
+  background:transparent!important;--rs-surface:#202122;--rs-ink:#f4f4f4;--rs-muted:#b8babc;--rs-line:#414345;
+ }
  body.capture-home #view :is(#searchForm,.results-header,.history-panel,.rayus-result-compact,.result-empty,.results-panel>.card){
-  border:1px solid #dceaf21d!important;
-  background:linear-gradient(142deg,#acced32a 0%,#8093a326 38%,#48546730 100%),#2834409c!important;
-  box-shadow:inset 0 1px 0 #e5f4ff25,0 10px 28px #070d1b26!important;
-  backdrop-filter:blur(14px);
+  border:1px solid #ffffff29!important;
+  background:linear-gradient(150deg,#28292b 0%,#1b1c1e 55%,#151617 100%)!important;
+  box-shadow:inset 0 1px 0 #ffffff0d,0 8px 24px #00000026!important;
+  backdrop-filter:none;
  }
  body.capture-home #view #searchForm{
-  background:radial-gradient(ellipse 85% 100% at 0% 0%,#8ec6ca38,transparent 80%),linear-gradient(150deg,#829caf40,#53667f32 52%,#303b4b65),#2634439c!important;
-  border:1px solid #d1e7ef38!important;
-  box-shadow:inset 0 1px 0 #f3ffff2a,0 16px 36px #080e1b33!important;
+  background:linear-gradient(120deg,#ffffff08,transparent 55%),linear-gradient(150deg,#303234,#1d1e20 55%,#171819)!important;
+  border:1px solid #ffffff38!important;
+  box-shadow:inset 0 1px 0 #ffffff14,0 12px 28px #00000033!important;
   animation:none!important;
  }
  body.capture-home #view :is(.rayus-result-compact,.history-item):hover{
-  background:linear-gradient(145deg,#a7c8d34a,#6a80943b 80%),#293643!important;
-  border-color:#b7e6e45c!important;box-shadow:inset 0 1px 0 #ffffff24,0 8px 24px #050c1829!important;
+  background:linear-gradient(145deg,#303234,#222325)!important;
+  border-color:#ffffff4d!important;box-shadow:inset 0 1px 0 #ffffff12,0 6px 18px #00000024!important;
  }
+ body.capture-home #view .history-item.chosen{background:#ffffff14!important;border-color:#ffffff55!important}
  body.capture-home #view :is(#searchForm,.results-toolbar) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select){
-  background:#101c2c8c!important;border:1px solid #c0d5df29!important;color:#f4f7fa!important;
+  background:#111213!important;border:1px solid #ffffff26!important;color:#f4f4f4!important;
  }
- body.capture-home #view .rayus-suggest-list{background:#233343!important;border-color:#a6c9d144!important}
+ body.capture-home #view .rayus-suggest-list{background:#242526!important;border-color:#ffffff36!important}
  body.capture-home #view #searchForm .capture{
-  background:linear-gradient(125deg,#b4f3e9,#77e6dc 56%,#a5e6e9)!important;
-  color:#122d36!important;border:1px solid #d7fff070!important;box-shadow:inset 0 1px 0 #fff8,0 4px 16px #62e6d21a!important;
+  background:linear-gradient(125deg,#fafafa,#d7d8da 58%,#b8bbbe)!important;
+  color:#171819!important;border:1px solid #ffffff80!important;box-shadow:inset 0 1px 0 #ffffff80,0 3px 12px #00000026!important;
  }
- body.capture-home #view #searchForm .capture:not(:disabled):hover{background:linear-gradient(125deg,#d4fff7,#8cebe0)!important}
- body.capture-home #view .results-toolbar .check-inline:has(input:checked){background:#89e0d334!important;border-color:#a4e7de65!important;color:#e1fffb!important}
- body.capture-home #view input[type=checkbox]{accent-color:#8de0d4}
- body.capture-home #view :is(button,a,input,select):focus-visible{outline-color:#a7e5de!important}
+ body.capture-home #view #searchForm .capture:not(:disabled):hover{background:linear-gradient(125deg,#ffffff,#e1e2e3)!important}
+ body.capture-home #view .results-toolbar .check-inline:has(input:checked){background:#ffffff17!important;border-color:#ffffff42!important;color:#f3f3f3!important}
+ body.capture-home #view input[type=checkbox]{accent-color:#d2d4d6}
+ body.capture-home #view :is(button,a,input,select):focus-visible{outline-color:#dedfe0!important}
 }
 </style>
 </body></html>
