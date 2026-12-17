@@ -376,7 +376,7 @@ async function searchPage(req,res){
   // Preserve source offsets on transient failures; retry on the next request without losing other results.
   const retryFields=['osm','reviewed','places'];
   const retryCounts=Object.fromEntries(retryFields.map(f=>[f,Math.min(3,Math.max(0,Math.floor(Number(pos.retries?.[f])||0)))]));
-  const failedSources=new Set(Array.isArray(pos.failedSources)?pos.failedSources.filter(f=>[...retryFields,'nationalPlaces','nationalCnpj','freeRegistry'].includes(f)):[]);
+  const failedSources=new Set(Array.isArray(pos.failedSources)?pos.failedSources.filter(f=>[...retryFields,'nationalPlaces','nationalCnpj','freeRegistry','registry'].includes(f)):[]);
   if(buyer){sourceStatus.eventDirectory={count:results.length};notes.push('Potenciais contratantes e parceiros de eventos; não significa que exista contratação aberta.');}
   // Return reviewed contacts immediately; subsequent pages continue national sources.
   if(buyer&&!rawCursor&&results.length){res.setHeader('Cache-Control','no-store');return res.status(200).json({results:results.sort((a,b)=>Number(!!b.whatsappNumbers.length)-Number(!!a.whatsappNumbers.length)),cursor:JSON.stringify(pos),total:null,scope:national?'brasil':requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState||national?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' ')});}
@@ -403,6 +403,11 @@ async function searchPage(req,res){
   };
   const registry=async()=>{
    if(!town)return;
+   const retryRegistry=(status)=>{
+    const attempts=Math.min(3,Math.max(0,Math.floor(Number(pos.registryRetries)||0)))+1;
+    if(attempts<3){pos.registryRetries=attempts;sourceStatus.registry={error:true,status,retrying:true};return;}
+    pos.registryRetries=0;failedSources.add('registry');sourceStatus.registry={error:true,status,retrying:false};pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';
+   };
    let status=200,body={};const capture={setHeader(){},status(n){status=n;return this},json(b){body=b;return b}};
    try{
     let codeIndex=0,providerCursor=pos.provider;
@@ -411,9 +416,10 @@ async function searchPage(req,res){
     if(status!==200){
      sourceStatus.registry={error:true,status};
      notes.push('Fonte empresarial: '+String(body.error||'consulta indisponível'));
-     if(status===429||status===503||status===502){pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';return;}
-     pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';return;
+     if(status===429||status>=500){retryRegistry(status);return;}
+     pos.registryRetries=0;failedSources.add('registry');pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';return;
     }
+    pos.registryRetries=0;
     const rows=Array.isArray(body.results)?body.results:[];
      const broadRole=/^(sdr|closers?|sales closer|sales development representative|pre vendas|vendedor(?:a|es|as)?)$/.test(clean(niche));
      results.push(...rows.filter(x=>!requestedState||stateCode(x.uf)===requestedState).map(x=>({...x,...(buyer?{status:'Potencial contratante — contratação não confirmada'}:broadRole?{status:'Atividade comercial relacionada — confirme a função'}:{}),...(requestedState||national?{}:{distanceKm:undefined,locationUnverified:true})})));
@@ -422,7 +428,7 @@ async function searchPage(req,res){
     if(body.cursor&&body.cursor!==providerCursor){pos.provider=codes.length?'evt:'+JSON.stringify([codeIndex,String(body.cursor)]):String(body.cursor);}
     else if(codes.length&&codeIndex+1<codes.length){pos.provider='evt:'+JSON.stringify([codeIndex+1,'']);}
     else{pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';}
-   }catch{sourceStatus.registry={error:true};pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';notes.push('Fonte empresarial temporariamente indisponível.');}
+   }catch{retryRegistry(503);notes.push('Fonte empresarial temporariamente indisponível.');}
   };
   if(national){
    await Promise.all([registry(),...(nationalFast?[nationalMap(),nationalCnpj(),freeNationalRegistry()]:[]),...pos.lanes.flatMap(l=>{l.retries=Object.fromEntries(retryFields.map(f=>[f,Math.min(3,Math.max(0,Math.floor(Number(l.retries?.[f])||0)))]));return [collect('osm',osmIndex.search,l,l.retries),collect('reviewed',osmIndex.reviewedSearch,l,l.retries),...(nationalFast?[]:[collect('places',osmIndex.openPlacesSearch,l,l.retries)])];})]);
