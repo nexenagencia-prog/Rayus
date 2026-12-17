@@ -963,4 +963,41 @@ body.capture-home #view .rayus-guide-banner{display:none!important}
  schedule();
 })();
 </script>
+<style id="rayus-search-detail-fixes">
+/* Search only: restore text navigation, WhatsApp identity and safe header spacing. */
+@media screen and (min-width:761px){
+ body.capture-home .shell:not([hidden]) .sidebar #nav{
+  background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  padding:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ body.capture-home .shell:not([hidden]) .sidebar #nav a,
+ body.capture-home .shell:not([hidden]) .sidebar #nav a.active,
+ body.capture-home .shell:not([hidden]) .sidebar #nav a:not(.active):hover{
+  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  color:#d0d1d3!important;
+ }
+ body.capture-home .shell:not([hidden]) .sidebar #nav a.active,
+ body.capture-home .shell:not([hidden]) .sidebar #nav a:hover{color:#fff!important}
+ body.capture-home #view .results-header{
+  box-sizing:border-box!important;min-width:0!important;max-width:100%!important;width:100%!important;
+  padding:14px 16px!important;
+ }
+ body.capture-home #view .results-header>.row.spread{
+  display:flex!important;flex-wrap:wrap!important;gap:10px 16px!important;min-width:0!important;max-width:100%!important;
+ }
+ body.capture-home #view .results-header>.row.spread>div:first-child{
+  flex:1 1 180px;min-width:0;max-width:100%;overflow-wrap:anywhere;
+ }
+ body.capture-home #view .results-header h2{white-space:normal!important;overflow-wrap:anywhere!important}
+ body.capture-home #view .results-header .rayus-search-counter{min-width:0!important;max-width:100%!important;flex:0 1 auto!important}
+ body.capture-home #view .results-header .rayus-search-counter-label{white-space:normal!important;text-align:center}
+ body.capture-home #view .results-header .rayus-counter-reels{max-width:100%;box-sizing:border-box}
+}
+body.capture-home #view .rayus-result-compact .sample-actions a[href^="https://wa.me/"]{
+ background:#25d366!important;color:#092b17!important;border:1px solid #25d366!important;
+}
+body.capture-home #view .rayus-result-compact .sample-actions a[href^="https://wa.me/"]:hover{
+ background:#39df78!important;color:#092b17!important;
+}
+</style>
 </body></html>
