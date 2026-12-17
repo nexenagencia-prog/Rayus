@@ -35,6 +35,7 @@ module.exports=async(req,res)=>{
  if(String(req.query?.support)==='1')return require('../lib/rayus-support').support(req,res);
  const u=await getUser(req);if(!u)return res.status(401).json({error:'Entre na sua conta.'});
  if(req.method!=='GET'&&(req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json')))return res.status(405).json({error:'Solicitação inválida.'});
+ if(String(req.query?.admin)==='1')return require('../lib/rayus-admin').handler(req,res,u);
  if(req.query?.crmBulk){const entitled=await require('../lib/rayus-auth').requireUser(req,res);if(!entitled)return;if(!await securityProtect(req,res,'crm_bulk',{user:u.id}))return;return require('../lib/crm-bulk')(req,res,u);}
  if(req.method==='POST'&&String(req.query?.guide)==='1'){const entitled=await require('../lib/rayus-auth').requireUser(req,res);if(!entitled)return;if(!await securityProtect(req,res,'guide',{user:u.id}))return;try{return await semanticGuide(req,res,u)}catch{return res.status(400).json({error:'Solicitação inválida.'})}}
  if(req.method==='POST'&&String(req.query?.crmTeam)==='1'){
