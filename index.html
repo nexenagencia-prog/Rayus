@@ -747,10 +747,10 @@ body.capture-home #view .rayus-guide-banner{display:none!important}
 @media screen and (min-width:761px){
  body.capture-home .shell main{
   background:
-   linear-gradient(90deg,transparent calc(74% - .5px),#ffffff24 74%,transparent calc(74% + .5px)),
-   linear-gradient(0deg,transparent calc(17% - .5px),#ffffff1a 17%,transparent calc(17% + .5px)),
+   linear-gradient(90deg,transparent calc(74% - .5px),#ffffff15 74%,transparent calc(74% + .5px)),
+   linear-gradient(0deg,transparent calc(17% - .5px),#ffffff10 17%,transparent calc(17% + .5px)),
    linear-gradient(153deg,transparent 53.85%,#ffffff0c 53.95%,transparent 54.05%),
-   radial-gradient(ellipse 80% 72% at 94% 0%,#3b3e41 0%,#202224 42%,transparent 76%),
+   radial-gradient(ellipse 80% 72% at 94% 0%,#2c2e30 0%,#1b1d1f 42%,transparent 76%),
    linear-gradient(152deg,#0b0c0d 0%,#141516 48%,#090a0b 100%)!important;
   background-size:100% 100%!important;
   background-attachment:fixed!important;
@@ -760,34 +760,52 @@ body.capture-home #view .rayus-guide-banner{display:none!important}
   background:transparent!important;--rs-surface:#202122;--rs-ink:#f4f4f4;--rs-muted:#b8babc;--rs-line:#414345;
  }
  body.capture-home #view :is(#searchForm,.results-header,.history-panel,.rayus-result-compact,.result-empty,.results-panel>.card){
-  border:1px solid #ffffff29!important;
-  background:linear-gradient(150deg,#28292b 0%,#1b1c1e 55%,#151617 100%)!important;
-  box-shadow:inset 0 1px 0 #ffffff0d,0 8px 24px #00000026!important;
+  border:1px solid #ffffff16!important;
+  border-radius:12px!important;
+  background:linear-gradient(145deg,#ffffff07,#ffffff02 68%),#17181990!important;
+  box-shadow:none!important;
   backdrop-filter:none;
  }
  body.capture-home #view #searchForm{
-  background:linear-gradient(120deg,#ffffff08,transparent 55%),linear-gradient(150deg,#303234,#1d1e20 55%,#171819)!important;
-  border:1px solid #ffffff38!important;
-  box-shadow:inset 0 1px 0 #ffffff14,0 12px 28px #00000033!important;
+  background:radial-gradient(ellipse 75% 110% at 5% -60%,#ffffff14,transparent 80%),linear-gradient(150deg,#ffffff06,#ffffff01 75%),#171819a6!important;
+  border:1px solid #ffffff20!important;
+  border-radius:14px!important;
+  box-shadow:inset 0 1px 0 #ffffff08!important;
   animation:none!important;
  }
  body.capture-home #view :is(.rayus-result-compact,.history-item):hover{
-  background:linear-gradient(145deg,#303234,#222325)!important;
-  border-color:#ffffff4d!important;box-shadow:inset 0 1px 0 #ffffff12,0 6px 18px #00000024!important;
+  background:linear-gradient(145deg,#ffffff0b,#ffffff04),#191a1b!important;
+  border-color:#ffffff32!important;box-shadow:none!important;
  }
  body.capture-home #view .history-item.chosen{background:#ffffff14!important;border-color:#ffffff55!important}
  body.capture-home #view :is(#searchForm,.results-toolbar) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select){
-  background:#111213!important;border:1px solid #ffffff26!important;color:#f4f4f4!important;
+  background:#10111280!important;border:1px solid #ffffff1b!important;color:#f4f4f4!important;box-shadow:none!important;
  }
  body.capture-home #view .rayus-suggest-list{background:#242526!important;border-color:#ffffff36!important}
  body.capture-home #view #searchForm .capture{
-  background:linear-gradient(125deg,#fafafa,#d7d8da 58%,#b8bbbe)!important;
-  color:#171819!important;border:1px solid #ffffff80!important;box-shadow:inset 0 1px 0 #ffffff80,0 3px 12px #00000026!important;
+  background:linear-gradient(115deg,#eeeeef,#c8cbce)!important;
+  color:#171819!important;border:1px solid #ffffff55!important;box-shadow:none!important;
  }
  body.capture-home #view #searchForm .capture:not(:disabled):hover{background:linear-gradient(125deg,#ffffff,#e1e2e3)!important}
  body.capture-home #view .results-toolbar .check-inline:has(input:checked){background:#ffffff17!important;border-color:#ffffff42!important;color:#f3f3f3!important}
  body.capture-home #view input[type=checkbox]{accent-color:#d2d4d6}
  body.capture-home #view :is(button,a,input,select):focus-visible{outline-color:#dedfe0!important}
+ body.capture-home #view .results-header{
+  background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+ }
+ body.capture-home #view .history-item{
+  background:#ffffff03;border-color:#ffffff10;border-radius:9px;
+ }
+ body.capture-home #view .rayus-result-compact{
+  border-radius:10px!important;
+ }
+ body.capture-home #view :is(.rayus-result-info h3,.results-header h2){
+  letter-spacing:-.025em;font-weight:500;
+ }
+ body.capture-home #view :is(.rayus-result-compact,.history-panel,.results-header,#searchForm) :is(button.ghost,a.button.ghost,.niche-chips button){
+  background:#ffffff04!important;border-color:#ffffff16!important;box-shadow:none!important;
+ }
+
 }
 </style>
 <style id="rayus-search-frosted-menu">
