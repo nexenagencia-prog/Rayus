@@ -314,6 +314,8 @@ async function clearSearchHistory(){
  render();updateSearchBlock();notify('Histórico de buscas apagado.');
 }
 function search(){
+// Desktop Search has no visible result filters; never retain a hidden mobile filter.
+if(window.matchMedia('(min-width:761px)').matches)Object.assign(filters,{phone:false,waOnly:false,noSite:false,hasSite:false,text:'',status:'',newOnly:false});
 rayusSearchCounterStyles();
 const q=state.searches.find(x=>x.id===selectedSearch)||{};
 const options=(values,current)=>values.map(v=>'<option value="'+v+'" '+(String(values.includes(Number(current))?Number(current):200)===String(v)?'selected':'')+'>'+v+' km</option>').join('');
