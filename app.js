@@ -1683,7 +1683,89 @@ document.addEventListener('click',async e=>{
 });
 labels.admin='Administração';
 
-const pages={admin:rayAdminPage,overview,search,leads,crm,campaigns,settings,tenders,flow:rayusFlowPage,'commercial-pro':commercialPro,'commercial-business':commercialBusiness};
+
+/* Rayus Workspace — account-scoped boards using the existing save/sync pipeline. */
+labels.workspace='Workspace';
+let rwSelected='',rwMode='board',rwDrag='';
+const rwPriorities=['Normal','Alta','Urgente'];
+const rwDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+function rwData(){return Array.isArray(state.taskBoards)?state.taskBoards:[]}
+function rwBoard(){return rwData().find(b=>b.id===rwSelected)||rwData()[0]}
+function rwNewBoard(name){return {id:uid(),name,columns:[{id:uid(),name:'A fazer'},{id:uid(),name:'Em andamento'},{id:uid(),name:'Concluído',done:true}],tasks:[]}}
+function rwChange(fn){const old=state.taskBoards;const next=JSON.parse(JSON.stringify(rwData()));fn(next);state.taskBoards=next;if(!save()){state.taskBoards=old;return false}render();return true}
+function rwUpdate(id,fn){return rwChange(bs=>{const b=bs.find(x=>x.id===id);if(b)fn(b)})}
+function rwDone(b,t){return !!b.columns.find(c=>c.id===t.column)?.done}
+function rwDue(b,t){return t.due&&!rwDone(b,t)&&t.due<=rwDate()}
+function rwTaskCard(b,t,agenda=false){
+ const list=Array.isArray(t.checklist)?t.checklist:[],lead=state.leads.find(l=>l.id===t.leadId);
+ return '<article class="rw-task" data-rw-task="'+esc(t.id)+'" '+(!agenda?'draggable="true"':'')+'><div class="rw-task-head"><strong>'+esc(t.title)+'</strong><button type="button" class="ghost rw-icon" data-rw="edit" data-id="'+esc(t.id)+'" aria-label="Editar tarefa">⋯</button></div>'+
+ (t.priority&&t.priority!=='Normal'?'<span class="rw-tag rw-priority">'+esc(t.priority)+'</span>':'')+
+ (t.notes?'<p class="rw-notes">'+esc(t.notes)+'</p>':'')+
+ (t.due?'<small class="'+(rwDue(b,t)?'rw-overdue':'')+'">'+(rwDue(b,t)?'Prazo: ':'')+esc(t.due.split('-').reverse().join('/'))+'</small>':'')+
+ (t.assignee?'<small>Responsável: '+esc(t.assignee)+'</small>':'')+
+ (lead?'<a class="rw-lead" href="#crm/contato/'+encodeURIComponent(lead.id)+'">CRM · '+esc(lead.name||'Contato')+' ↗</a>':'')+
+ (list.length?'<div class="rw-checks"><small>'+list.filter(x=>x.done).length+'/'+list.length+' concluídos</small>'+list.map((x,i)=>'<label><input type="checkbox" data-rw-check="'+i+'" data-id="'+esc(t.id)+'" '+(x.done?'checked':'')+'><span class="'+(x.done?'rw-strike':'')+'">'+esc(x.text)+'</span></label>').join('')+'</div>':'')+
+ '<label class="rw-move-label">Mover para<select aria-label="Mover tarefa" data-rw-move="'+esc(t.id)+'">'+b.columns.map(c=>'<option value="'+esc(c.id)+'" '+(t.column===c.id?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label></article>';
+}
+function rwPage(){
+ const bs=rwData(),b=rwBoard();if(b)rwSelected=b.id;
+ const css='<style>#rw{min-width:0;max-width:1500px;margin:auto}#rw .rw-toolbar,#rw .rw-task-head,#rw .rw-column-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}#rw .rw-toolbar{justify-content:flex-start;margin:18px 0}#rw button,#rw select{font:inherit;min-height:38px}#rw select{width:auto;max-width:100%;padding:7px 10px}#rw .rw-board{display:flex;gap:14px;overflow-x:auto;align-items:flex-start;padding:4px 2px 20px;scroll-snap-type:x proximity}#rw .rw-column{flex:0 0 290px;max-width:88vw;background:rgba(128,128,128,.07);border:1px solid var(--line);border-radius:15px;padding:12px;scroll-snap-align:start;min-height:170px}#rw .rw-column-head{margin-bottom:12px}#rw .rw-column-head strong{font-size:14px;overflow-wrap:anywhere}#rw .rw-task{display:grid;gap:8px;border:1px solid var(--line);background:var(--panel,#1b1d21);border-radius:11px;padding:12px;margin:0 0 9px;min-width:0;overflow-wrap:anywhere}#rw .rw-task-head{flex-wrap:nowrap;align-items:flex-start}#rw .rw-task-head strong{font-size:14px;min-width:0}#rw .rw-icon{padding:4px 10px;min-height:30px!important;flex:none}#rw .rw-notes{white-space:pre-wrap;font-size:12px;margin:0;max-height:110px;overflow:auto}#rw .rw-tag{justify-self:start;font-size:11px;padding:3px 7px;border:1px solid var(--line);border-radius:6px}#rw .rw-priority,#rw .rw-overdue{color:#e6aa78}#rw .rw-lead{font-size:12px;text-decoration:underline}#rw .rw-checks{display:grid;gap:5px}#rw .rw-checks label{display:flex;align-items:flex-start;gap:7px;font-size:12px}#rw .rw-checks input{width:16px;height:16px;min-height:0;margin:1px 0;flex:none}#rw .rw-strike{text-decoration:line-through;opacity:.6}#rw .rw-move-label{display:flex;gap:7px;align-items:center;font-size:11px;color:var(--muted)}#rw .rw-move-label select{flex:1;min-width:0;min-height:30px;font-size:12px}#rw .rw-add{width:100%;text-align:left}#rw .rw-column.rw-drop{outline:2px solid #8c9dad;outline-offset:-2px}#rw .rw-agenda{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}#rw .rw-summary{display:flex;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:13px}#rw .rw-summary strong{color:inherit}#rw .rw-empty{padding:24px;text-align:center}#rw .rw-tabs button[aria-pressed="true"]{border-color:#8c9dad}#rw .rw-tabs{display:flex;gap:6px}@media(max-width:599px){#rw .rw-column{flex-basis:265px}#rw .rw-toolbar{gap:6px}#rw .rw-task{padding:10px}}</style>';
+ const title=head('RAYUS / PRODUTIVIDADE','Workspace','Organize tarefas, projetos e sua rotina comercial.','<button type="button" data-rw="new-board">+ Novo quadro</button>');
+ if(!b)return css+'<section id="rw">'+title+'<div class="card rw-empty"><h2>Seu primeiro quadro</h2><p>Crie um quadro para prospecção, marketing ou qualquer projeto da sua empresa.</p><button type="button" data-rw="new-board">Criar quadro</button></div></section>';
+ const done=b.tasks.filter(t=>rwDone(b,t)).length,due=b.tasks.filter(t=>rwDue(b,t)).length;
+ const controls='<div class="rw-toolbar"><select aria-label="Quadro ativo" id="rwBoardSelect">'+bs.map(x=>'<option value="'+esc(x.id)+'" '+(x.id===b.id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><button type="button" class="ghost" data-rw="rename-board">Renomear</button><button type="button" class="ghost" data-rw="delete-board">Excluir quadro</button><div class="rw-tabs"><button type="button" class="ghost" data-rw="board" aria-pressed="'+(rwMode==='board')+'">Quadro</button><button type="button" class="ghost" data-rw="agenda" aria-pressed="'+(rwMode==='agenda')+'">Agenda</button></div><button type="button" class="ghost" data-rw="suggest">Importar retornos do CRM</button></div><div class="rw-summary"><span><strong>'+b.tasks.length+'</strong> tarefas</span><span><strong>'+done+'</strong> concluídas</span><span><strong>'+due+'</strong> com prazo hoje ou atrasado</span></div>';
+ const board='<div class="rw-board" aria-label="Quadro de tarefas">'+b.columns.map(c=>{const tasks=b.tasks.filter(t=>t.column===c.id);return '<section class="rw-column" data-rw-column="'+esc(c.id)+'"><div class="rw-column-head"><strong>'+esc(c.name)+' <small>· '+tasks.length+'</small></strong><button type="button" class="ghost rw-icon" data-rw="column-edit" data-id="'+esc(c.id)+'" aria-label="Editar coluna">⋯</button></div>'+tasks.map(t=>rwTaskCard(b,t)).join('')+'<button type="button" class="ghost rw-add" data-rw="new-task" data-id="'+esc(c.id)+'">+ Tarefa</button></section>'}).join('')+'<button type="button" class="ghost" data-rw="new-column" style="flex:0 0 160px">+ Nova coluna</button></div>';
+ const dated=b.tasks.filter(t=>t.due&&!rwDone(b,t)).sort((a,z)=>a.due.localeCompare(z.due));
+ const agenda='<div class="rw-toolbar"><button type="button" data-rw="new-task" data-id="'+esc(b.columns[0].id)+'">+ Tarefa</button></div><div class="rw-agenda">'+(dated.length?dated.map(t=>rwTaskCard(b,t,true)).join(''):'<div class="card rw-empty">Nenhuma tarefa pendente com prazo neste quadro.</div>')+'</div>';
+ return css+'<section id="rw">'+title+controls+(rwMode==='board'?board:agenda)+'</section>';
+}
+function rwModal(title,body,handler){modal('<h2>'+esc(title)+'</h2><form class="stack" data-rw-form>'+body+'<div class="row" style="flex-wrap:wrap"><button type="submit">Salvar</button><button type="button" class="ghost" data-action="close">Cancelar</button></div></form>',handler)}
+function rwEditTask(b,c,t){
+ const x=t||{title:'',notes:'',due:'',priority:'Normal',assignee:'',leadId:'',checklist:[]},existing=state.leads.find(l=>l.id===x.leadId);
+ const body=field('title','Título',x.title,'text','required maxlength="140"')+area('notes','Anotações',x.notes)+field('due','Prazo',x.due,'date')+'<label>Prioridade<select name="priority">'+rwPriorities.map(p=>'<option '+(x.priority===p?'selected':'')+'>'+p+'</option>').join('')+'</select></label>'+field('assignee','Responsável (referência)',x.assignee,'text','maxlength="100"')+'<label>Buscar contato do CRM<input name="leadQuery" autocomplete="off" placeholder="Digite o nome do contato" value="'+esc(existing?.name||'')+'"></label><label>Contato vinculado<select name="leadId"></select></label>'+area('checklist','Checklist (um item por linha)',(x.checklist||[]).map(i=>i.text).join('\n'))+(t?'<button type="button" class="ghost" data-rw="delete-task" data-id="'+esc(t.id)+'">Excluir tarefa</button>':'');
+ rwModal(t?'Editar tarefa':'Nova tarefa',body,v=>{
+  const title=v.title.trim().slice(0,140);if(!title)return;
+  const prev=new Map((x.checklist||[]).map(i=>[i.text,i.done]));
+  const checklist=String(v.checklist||'').split('\n').map(s=>s.trim().slice(0,160)).filter(Boolean).slice(0,30).map(text=>({text,done:!!prev.get(text)}));
+  const patch={title,notes:String(v.notes||'').slice(0,2000),due:/^\d{4}-\d{2}-\d{2}$/.test(v.due)?v.due:'',priority:rwPriorities.includes(v.priority)?v.priority:'Normal',assignee:String(v.assignee||'').slice(0,100),leadId:state.leads.some(l=>l.id===v.leadId)?v.leadId:'',checklist};
+  if(rwUpdate(b.id,z=>{if(t){const current=z.tasks.find(i=>i.id===t.id);if(current)Object.assign(current,patch)}else z.tasks.push({id:uid(),column:c,...patch})}))$('#modal').close();
+ });
+ const form=$('#modalBody [data-rw-form]'),input=form.elements.leadQuery,select=form.elements.leadId;
+ const fill=()=>{const old=select.value||x.leadId,q=String(input.value||'').toLocaleLowerCase('pt-BR').trim();const rows=state.leads.filter(l=>l.id===old||!q||String(l.name||'').toLocaleLowerCase('pt-BR').includes(q)).slice(0,80);const keep=state.leads.find(l=>l.id===old);if(keep&&!rows.some(l=>l.id===old))rows.unshift(keep);select.innerHTML='<option value="">Sem vínculo</option>'+rows.map(l=>'<option value="'+esc(l.id)+'" '+(l.id===old?'selected':'')+'>'+esc(l.name||'Contato')+'</option>').join('')};
+ fill();input.addEventListener('input',fill);
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-rw]');if(!el||location.hash!=='#workspace')return;
+ const a=el.dataset.rw,b=rwBoard(),id=el.dataset.id;
+ if(a==='new-board'){if(rwData().length>=40)return notify('Limite de 40 quadros por conta.');rwModal('Novo quadro',field('name','Nome do quadro','','text','required maxlength="80"'),v=>{const name=v.name.trim();if(!name)return;const z=rwNewBoard(name);rwSelected=z.id;rwMode='board';if(rwChange(bs=>bs.push(z)))$('#modal').close()});return}
+ if(!b)return;
+ if(a==='board'||a==='agenda'){rwMode=a;render();return}
+ if(a==='rename-board'){rwModal('Renomear quadro',field('name','Nome',b.name,'text','required maxlength="80"'),v=>{if(v.name.trim()&&rwUpdate(b.id,z=>z.name=v.name.trim().slice(0,80)))$('#modal').close()});return}
+ if(a==='delete-board'){if(confirm('Excluir o quadro e todas as tarefas nele?'))rwChange(bs=>{const i=bs.findIndex(z=>z.id===b.id);if(i>=0)bs.splice(i,1)});return}
+ if(a==='new-column'){if(b.columns.length>=15)return notify('Limite de 15 colunas por quadro.');rwModal('Nova coluna',field('name','Nome','','text','required maxlength="60"'),v=>{if(v.name.trim()&&rwUpdate(b.id,z=>z.columns.push({id:uid(),name:v.name.trim().slice(0,60)})))$('#modal').close()});return}
+ if(a==='column-edit'){const c=b.columns.find(x=>x.id===id);if(!c)return;rwModal('Editar coluna',field('name','Nome',c.name,'text','required maxlength="60"')+'<label><input type="checkbox" name="done" '+(c.done?'checked':'')+'> Representa tarefas concluídas</label>'+(b.columns.length>1&&!b.tasks.some(t=>t.column===id)?'<button type="button" class="ghost" data-rw="delete-column" data-id="'+esc(id)+'">Excluir coluna vazia</button>':''),v=>{if(v.name.trim()&&rwUpdate(b.id,z=>{const col=z.columns.find(i=>i.id===id);col.name=v.name.trim().slice(0,60);col.done=v.done==='on'}))$('#modal').close()});return}
+ if(a==='delete-column'){if(b.columns.length>1&&!b.tasks.some(t=>t.column===id)&&confirm('Excluir coluna vazia?')&&rwUpdate(b.id,z=>z.columns=z.columns.filter(c=>c.id!==id)))$('#modal').close();return}
+ if(a==='new-task'){if(b.tasks.length>=500)return notify('Limite de 500 tarefas por quadro.');rwEditTask(b,id);return}
+ if(a==='edit'){const t=b.tasks.find(x=>x.id===id);if(t)rwEditTask(b,t.column,t);return}
+ if(a==='delete-task'){if(confirm('Excluir esta tarefa?')&&rwUpdate(b.id,z=>z.tasks=z.tasks.filter(t=>t.id!==id)))$('#modal').close();return}
+ if(a==='suggest'){
+  const rows=state.leads.filter(l=>l.crmFollowup&&l.consent!=='no'&&!['Venda concluída','Perdido'].includes(crmStage(l))&&!b.tasks.some(t=>t.leadId===l.id&&t.due===l.crmFollowup)).sort((a,z)=>a.crmFollowup.localeCompare(z.crmFollowup)).slice(0,Math.max(0,Math.min(20,500-b.tasks.length)));
+  if(!rows.length)return notify('Nenhum retorno novo disponível para importar.');
+  if(confirm('Criar '+rows.length+' tarefas a partir dos retornos agendados no CRM?'))rwUpdate(b.id,z=>{const col=z.columns.find(c=>!c.done)||z.columns[0];rows.forEach(l=>z.tasks.push({id:uid(),column:col.id,title:'Retorno · '+String(l.name||'Contato').slice(0,120),notes:l.crmFollowupTime?'Horário: '+l.crmFollowupTime:'',due:l.crmFollowup,priority:'Normal',assignee:'',leadId:l.id,checklist:[]}))});return
+ }
+});
+document.addEventListener('change',e=>{
+ if(location.hash!=='#workspace')return;const el=e.target,b=rwBoard();if(!b)return;
+ if(el.id==='rwBoardSelect'){rwSelected=el.value;render();return}
+ if(el.dataset.rwMove){const id=el.dataset.rwMove,col=el.value;if(b.columns.some(c=>c.id===col))rwUpdate(b.id,z=>{const t=z.tasks.find(x=>x.id===id);if(t)t.column=col});return}
+ if(el.hasAttribute('data-rw-check')){const id=el.dataset.id,i=Number(el.dataset.rwCheck),done=el.checked;rwUpdate(b.id,z=>{const x=z.tasks.find(t=>t.id===id)?.checklist?.[i];if(x)x.done=done})}
+});
+document.addEventListener('dragstart',e=>{const t=e.target.closest?.('#rw [data-rw-task]');if(!t)return;rwDrag=t.dataset.rwTask;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',rwDrag)});
+document.addEventListener('dragover',e=>{const c=e.target.closest?.('#rw [data-rw-column]');if(!rwDrag||!c)return;e.preventDefault();e.dataTransfer.dropEffect='move';document.querySelectorAll('#rw .rw-drop').forEach(x=>x.classList.remove('rw-drop'));c.classList.add('rw-drop')});
+document.addEventListener('dragend',()=>{rwDrag='';document.querySelectorAll('#rw .rw-drop').forEach(x=>x.classList.remove('rw-drop'))});
+document.addEventListener('drop',e=>{const c=e.target.closest?.('#rw [data-rw-column]'),b=rwBoard();if(!rwDrag||!c||!b)return;e.preventDefault();const id=rwDrag,col=c.dataset.rwColumn,target=e.target.closest('[data-rw-task]')?.dataset.rwTask;rwDrag='';if(!b.columns.some(x=>x.id===col)||id===target)return;rwUpdate(b.id,z=>{const i=z.tasks.findIndex(t=>t.id===id);if(i<0)return;const [t]=z.tasks.splice(i,1);t.column=col;const at=z.tasks.findIndex(x=>x.id===target);if(at<0)z.tasks.push(t);else z.tasks.splice(at,0,t)})});
+
+const pages={workspace:rwPage,admin:rayAdminPage,overview,search,leads,crm,campaigns,settings,tenders,flow:rayusFlowPage,'commercial-pro':commercialPro,'commercial-business':commercialBusiness};
 /* Rayus: short, opt-out motion; no animation on routine redraws. */
 function rayusMotion(el,frames,duration=160){
  if(!el||typeof el.animate!=='function'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
