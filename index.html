@@ -931,11 +931,9 @@ body.capture-home #view .rayus-guide-banner{display:none!important}
   if(!desktop.matches||!document.body.classList.contains("capture-home")||!form){if(root)root.remove();return;}
   if(!root){
    root=document.createElement("section");root.id="rsiOverview";root.className="rsi-overview";root.setAttribute("aria-label","Visão geral da prospecção");
-   const ticks=Array.from({length:100},(_,i)=>{const angle=(i*3.6-90)*Math.PI/180;const inner=i%5===0?89:95;return '<line data-tick="'+i+'" x1="'+(120+inner*Math.cos(angle)).toFixed(2)+'" y1="'+(120+inner*Math.sin(angle)).toFixed(2)+'" x2="'+(120+108*Math.cos(angle)).toFixed(2)+'" y2="'+(120+108*Math.sin(angle)).toFixed(2)+'" stroke-width="'+(i%5===0?1.4:.8)+'"/>';}).join('');
-   root.innerHTML='<div class="rsi-cockpit-head"><span class="rsi-kicker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg> Inteligência comercial</span><span class="rsi-live-state" data-rsi-status>Inicie uma busca</span></div><div class="rsi-instruments"><div class="rsi-total"><span>Empresas encontradas</span><strong data-rsi-count>—</strong><span class="rsi-small-label">Total nesta busca</span><div class="rsi-contact"><span>WhatsApp identificado</span><strong data-rsi-wa>—</strong><div class="rsi-signal" aria-hidden="true">'+Array.from({length:24},()=>'<i></i>').join('')+'</div></div></div><div class="rsi-gauge"><div class="rsi-dial"><svg viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="117" class="rsi-outer"/><circle cx="120" cy="120" r="85" class="rsi-inner"/><g class="rsi-ticks">'+ticks+'</g><circle cx="120" cy="120" r="111" class="rsi-arc" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 120 120)"/></svg><div class="rsi-dial-center"><span>WHATSAPP</span><strong data-rsi-percent>—</strong><small>Identificado</small></div></div><span class="rsi-dial-caption" data-rsi-ratio>Sem dados nesta busca</span></div></div>';
+   root.innerHTML='<div><div class="rsi-kicker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4m-7-3 5-5"/></svg> Inteligência comercial</div><h1>Encontre seus próximos clientes.</h1><p>Escolha o nicho e a localização para iniciar a prospecção.</p></div><div class="rsi-metrics"><div class="rsi-metric"><span>Empresas encontradas</span><strong data-rsi-count>—</strong><span class="rsi-note" data-rsi-status>Inicie uma busca</span></div><div class="rsi-metric"><span>WhatsApp identificado</span><strong data-rsi-wa>—</strong><div class="rsi-signal" aria-hidden="true">'+Array.from({length:24},()=>'<i></i>').join('')+'</div><span class="rsi-note" data-rsi-ratio>Sem dados nesta busca</span></div></div>';
    form.before(root);
   }
-  if(!form.querySelector(".rsi-cockpit-title")){const t=document.createElement("div");t.className="rsi-cockpit-title";t.innerHTML='<span>RAYUS / PROSPECÇÃO</span><h2>Nova busca</h2><p>Escolha o nicho e a região para encontrar empresas.</p>';form.prepend(t);}
   const summary=view.querySelector("#prospect-page-start");
   const raw=summary?.textContent||"";
   const m=raw.match(/([0-9]+) encontrados\s*·\s*([0-9]+) com WhatsApp identificado/);
@@ -950,11 +948,6 @@ body.capture-home #view .rayus-guide-banner{display:none!important}
   const ratio=wa!==null&&count>0?Math.min(1,Math.max(0,wa/count)):null;
   set("[data-rsi-ratio]",ratio===null?"Sem dados para calcular":formatter.format(Math.round(ratio*100))+"% das empresas encontradas");
   root.querySelectorAll(".rsi-signal i").forEach((el,i)=>el.classList.toggle("on",ratio!==null&&i<Math.round(ratio*24)));
-  set("[data-rsi-percent]",ratio===null?"—":formatter.format(Math.round(ratio*100))+"%");
-  const percent=ratio===null?0:ratio*100;
-  const arc=root.querySelector(".rsi-arc"),dash=percent.toFixed(2)+" 100";
-  if(arc&&arc.getAttribute("stroke-dasharray")!==dash)arc.setAttribute("stroke-dasharray",dash);
-  root.querySelectorAll("[data-tick]").forEach((el,i)=>el.classList.toggle("on",ratio!==null&&i<Math.round(percent)));
  }
  function schedule(){if(!queued){queued=true;requestAnimationFrame(sync);}}
  const observer=new MutationObserver(records=>{
@@ -1006,71 +999,5 @@ body.capture-home #view .rayus-result-compact .sample-actions a[href^="https://w
 body.capture-home #view .rayus-result-compact .sample-actions a[href^="https://wa.me/"]:hover{
  background:#39df78!important;color:#092b17!important;
 }
-</style>
-<style id="rayus-cockpit-desktop">
-/* Automotive-inspired instrument cluster. Only desktop Search. */
-@media screen and (min-width:761px){
- body.capture-home .shell main{background:radial-gradient(ellipse 80% 55% at 50% 0%,#303134 0%,#151618 42%,transparent 78%),#0d0e0f!important}
- body.capture-home #view:has(>#searchForm){display:grid!important;grid-template-columns:minmax(270px,.84fr) minmax(0,1.36fr);grid-template-areas:"form cockpit" "results results";grid-auto-rows:auto;align-items:stretch;gap:16px!important;max-width:1400px!important;width:100%!important;box-sizing:border-box}
- body.capture-home #view>#searchForm{grid-area:form;min-width:0;order:0;margin:0!important;padding:24px!important;display:flex!important;flex-direction:column;gap:16px!important;justify-content:center;border:1px solid #ffffff12!important;border-radius:25px!important;background:radial-gradient(ellipse 90% 100% at 0% 0%,#ffffff0c,transparent 85%),linear-gradient(160deg,#292a2c,#18191b 70%)!important;box-shadow:inset 0 1px 0 #ffffff0b!important}
- body.capture-home #view .rsi-cockpit-title>span{font-size:10px;letter-spacing:.16em;color:#b9bbbe}
- body.capture-home #view .rsi-cockpit-title h2{font-size:clamp(26px,3vw,42px);font-weight:400;letter-spacing:-.055em;line-height:1.12;margin:6px 0;color:#f3f3f3}
- body.capture-home #view .rsi-cockpit-title p{font-size:12px;line-height:1.5;color:#b1b3b5;margin:0}
- body.capture-home #view #searchForm .prospect-fields{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px 10px!important}
- body.capture-home #view #searchForm .prospect-fields>.rayus-suggest-field{grid-column:1/-1!important;min-width:0}
- body.capture-home #view #searchForm .prospect-fields>label{grid-column:auto!important;font-size:10px!important;line-height:1.45;min-width:0;overflow-wrap:anywhere}
- body.capture-home #view #searchForm .prospect-fields>label:has(select[name="limit"]){border:0!important;padding:0!important}
- body.capture-home #view #searchForm .prospect-fields :is(input,select){width:100%;min-width:0;box-sizing:border-box;border-radius:10px!important}
- body.capture-home #view #searchForm .capture,body.capture-home #view #searchForm #rayusStopSearch{grid-column:1/-1!important;width:100%;white-space:normal}
- body.capture-home #view #searchForm .capture{background:linear-gradient(160deg,#f1f2f3,#bfc2c5)!important;color:#131415!important;border-radius:11px!important;font-weight:500!important}
- body.capture-home #view #searchForm .niche-chips{display:flex;flex-wrap:wrap;gap:6px}
- body.capture-home #view #searchForm .niche-chips small{flex-basis:100%;color:#b4b6b8}
- body.capture-home #view>.rsi-overview{grid-area:cockpit;min-width:0;display:flex!important;flex-direction:column;justify-content:space-between;gap:16px;margin:0!important;padding:22px!important;border-radius:25px!important;border:1px solid #ffffff14!important;box-sizing:border-box;background:radial-gradient(ellipse 70% 100% at 100% 20%,#34363a 0%,transparent 80%),linear-gradient(145deg,#1a1b1e,#101113 85%)!important;box-shadow:inset 0 1px 0 #ffffff0b}
- body.capture-home #view .rsi-cockpit-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid #ffffff12}
- body.capture-home #view .rsi-live-state{font-size:11px;color:#bec3c6}
- body.capture-home #view .rsi-instruments{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:center;gap:12px;flex:1}
- body.capture-home #view .rsi-total{display:flex;flex-direction:column;min-width:0;gap:8px;padding:4px 0}
- body.capture-home #view .rsi-total span{font-size:12px;color:#c0c2c4;line-height:1.35}
- body.capture-home #view .rsi-total strong{font-size:clamp(30px,4vw,56px);line-height:1.04;font-weight:400;letter-spacing:-.06em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#f2f2f3}
- body.capture-home #view .rsi-total .rsi-small-label{font-size:10px;color:#a5a8ab}
- body.capture-home #view .rsi-contact{display:grid;gap:8px;border-top:1px solid #ffffff14;padding-top:16px;margin-top:9px}
- body.capture-home #view .rsi-contact strong{font-size:clamp(25px,3.2vw,40px)}
- body.capture-home #view .rsi-contact .rsi-signal{height:5px;margin:4px 0}
- body.capture-home #view .rsi-signal i.on{background:#8edaa8}
- body.capture-home #view .rsi-gauge{min-width:0;display:grid;justify-items:center;gap:8px}
- body.capture-home #view .rsi-dial{width:min(100%,300px);aspect-ratio:1;position:relative;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#151619 0%,#151619 43%,#25262a 44%,#151618 63%,#101113 74%);box-shadow:inset 0 0 20px #0009,0 10px 35px #0003}
- body.capture-home #view .rsi-dial svg{position:absolute;inset:0;width:100%;height:100%;fill:none;overflow:visible}
- body.capture-home #view .rsi-outer{stroke:#ffffff15;stroke-width:.7}
- body.capture-home #view .rsi-inner{stroke:#ffffff13;stroke-width:.6}
- body.capture-home #view .rsi-ticks line{stroke:#b0b4b8;opacity:.26}
- body.capture-home #view .rsi-ticks line.on{stroke:#e6e8ea;opacity:.94}
- body.capture-home #view .rsi-arc{stroke:#cbd2d0;stroke-width:2.3;stroke-linecap:butt}
- body.capture-home #view .rsi-dial-center{display:grid;justify-items:center;gap:4px;z-index:1;min-width:0}
- body.capture-home #view .rsi-dial-center span{font-size:9px;letter-spacing:.15em;color:#b0b3b6}
- body.capture-home #view .rsi-dial-center strong{font-size:clamp(26px,4vw,54px);font-weight:300;letter-spacing:-.07em;line-height:1.12;color:#f3f4f5;font-variant-numeric:tabular-nums}
- body.capture-home #view .rsi-dial-center small,body.capture-home #view .rsi-dial-caption{font-size:11px;color:#b9bcbe;text-align:center}
- @supports (background-clip:text) or (-webkit-background-clip:text){
- body.capture-home #view :is(.rsi-total strong,.rsi-dial-center strong,.rsi-cockpit-title h2){background:linear-gradient(155deg,#fff 0%,#e2e4e6 40%,#92979d 100%);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
- }
- body.capture-home #view>.prospect-layout{grid-area:results;margin:0!important;grid-template-columns:minmax(180px,.64fr) minmax(0,2.4fr);gap:16px;align-items:start;min-width:0}
- body.capture-home #view .history-panel{background:linear-gradient(160deg,#222326,#161719)!important;border-radius:23px!important;padding:18px!important}
- body.capture-home #view .history-item{background:transparent;border-radius:8px;border-color:#ffffff0e;box-shadow:none}
- body.capture-home #view .results-header{background:#1c1d1f!important;border:1px solid #ffffff0c!important;border-radius:22px!important;padding:17px!important}
- body.capture-home #view .rayus-result-compact{background:linear-gradient(155deg,#252628,#1a1b1d)!important;border-radius:20px!important;padding:16px!important;gap:12px!important;grid-template-columns:minmax(0,1fr) minmax(120px,190px)!important}
- body.capture-home #view .rayus-result-compact .rayus-result-actions{border-left:1px solid #ffffff12;padding-left:12px}
-}
-@media screen and (min-width:761px) and (max-width:1000px){
- body.capture-home #view:has(>#searchForm){grid-template-columns:minmax(235px,.85fr) minmax(0,1.15fr)}
- body.capture-home #view>#searchForm,body.capture-home #view>.rsi-overview{padding:16px!important}
- body.capture-home #view .rsi-instruments{grid-template-columns:minmax(0,1fr);gap:10px}
- body.capture-home #view .rsi-total{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- body.capture-home #view .rsi-total .rsi-contact{grid-column:2;grid-row:1/4;margin:0;padding:0 0 0 9px;border:0;border-left:1px solid #ffffff12}
- body.capture-home #view .rsi-total>strong,body.capture-home #view .rsi-total>.rsi-small-label{grid-column:1}
- body.capture-home #view .rsi-dial{max-width:185px}
- body.capture-home #view .rayus-result-compact{grid-template-columns:minmax(0,1fr)!important}
- body.capture-home #view .rayus-result-compact .rayus-result-actions{border:0;padding-left:0}
-}
-@media screen and (max-width:760px){.rsi-cockpit-title{display:none!important}}
-@media(forced-colors:active){.rsi-total strong,.rsi-dial-center strong,.rsi-cockpit-title h2{background:none!important;-webkit-text-fill-color:CanvasText!important;color:CanvasText!important}}
 </style>
 </body></html>
