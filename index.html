@@ -929,7 +929,7 @@ body.capture-home #view .rayus-guide-banner{display:none!important}
   const form=view.querySelector("#searchForm"),header=view.querySelector(".results-header");
   let root=view.querySelector("#rsiOverview"),intro=view.querySelector("#rsiSearchIntro");
   if(!desktop.matches||!document.body.classList.contains("capture-home")||!form||!header){if(root)root.remove();if(intro)intro.remove();return;}
-  if(!intro){intro=document.createElement("div");intro.id="rsiSearchIntro";intro.className="rsi-overview rsi-search-intro";intro.innerHTML='<div><div class="rsi-kicker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4m-7-3 5-5"/></svg> Inteligência comercial</div><h1>Encontre seus próximos clientes.</h1><p>Escolha o nicho e a localização para iniciar a prospecção.</p></div>';form.before(intro);}
+  if(intro)intro.remove();
   if(!root){
    root=document.createElement("section");root.id="rsiOverview";root.className="rsi-overview";root.setAttribute("aria-label","Visão geral da prospecção");
    root.innerHTML='<div class="rsi-metrics"><div class="rsi-metric"><span>Empresas encontradas</span><strong data-rsi-count>—</strong><span class="rsi-note" data-rsi-status>Inicie uma busca</span></div><div class="rsi-metric"><span>WhatsApp identificado</span><strong data-rsi-wa>—</strong><div class="rsi-signal" aria-hidden="true">'+Array.from({length:24},()=>'<i></i>').join('')+'</div><span class="rsi-note" data-rsi-ratio>Sem dados nesta busca</span></div></div>';
@@ -1011,5 +1011,11 @@ body.capture-home #view .rayus-result-compact .sample-actions a[href^="https://w
  body.capture-home #view .results-header>.results-toolbar{display:none!important}
 }
 @media screen and (max-width:760px){#rsiSearchIntro{display:none!important}}
+</style>
+<style id="rayus-search-noza-type">
+/* Match the NOZA Fazer calibragem CTA font family; only the search view. */
+body.capture-home #view#view{--font:monospace!important;--mono:monospace!important;font-family:monospace!important}
+body.capture-home #view#view :is(h1,h2,h3,h4,h5,h6,p,span,small,strong,b,em,label,button,input,select,textarea,output,a,li,dt,dd,th,td,div,section,article):not(svg *,[class*="icon-font"],[class*="material-icons"],[class*="material-symbols"]){font-family:monospace!important}
+body.capture-home #view#view :is(input,textarea)::placeholder{font-family:monospace!important}
 </style>
 </body></html>
