@@ -18,36 +18,51 @@ body #view #rw input.rw-subtitle{min-width:0;width:100%;font:inherit;font-size:1
 body #view #rw input.rw-subtitle::placeholder{color:#a5acb7;opacity:.8}
 body #view #rw input.rw-subtitle:focus{border-color:color-mix(in srgb,var(--rw-tone) 55%,transparent);outline:0;background:#080b102b}
 body #view #rw input.rw-subtitle:not(:focus):hover{border-color:#ffffff20}
-body #view .ra-my{max-width:1200px;padding-top:12px;display:grid;gap:17px}
-body #view .ra-my .ra-my-page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-body #view .ra-my .ra-my-page-head h1{font-size:clamp(25px,3.2vw,34px);margin:0;font-weight:580;letter-spacing:-.05em}
-body #view .ra-my .ra-my-card{margin:0;border:1px solid #3a4048;border-radius:19px;background:linear-gradient(142deg,#232830,#181c22);box-shadow:0 7px 28px #0002}
-body #view .ra-my .ra-my-profile{padding:24px;background:radial-gradient(ellipse at 5% 0%,#65b4c516,transparent 65%),linear-gradient(142deg,#252b34,#191d23);border-color:#44515b;position:relative;overflow:hidden}
-body #view .ra-my .ra-my-profile:before{position:absolute;content:"";left:0;top:18px;bottom:18px;width:3px;border-radius:0 3px 3px 0;background:#68d9c5}
-body #view .ra-my .ra-my-avatar{width:62px;height:62px;border-radius:18px;background:#69c8c218;color:#9be5dc;border-color:#70d7c64a}
-body #view .ra-my .ra-my-avatar svg{width:27px;height:27px}
-body #view .ra-my .ra-my-profiletext strong{font-size:18px;letter-spacing:-.025em}
-body #view .ra-my .ra-my-profiletext small{font-size:13px;margin:5px 0}
-body #view .ra-my .ra-my-plan{display:inline-block;font-size:11px;color:#9be5dc;background:#6ad6c610;border:1px solid #6ad6c638;border-radius:20px;padding:4px 9px;margin-top:3px}
-body #view .ra-my .ra-my-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-body #view .ra-my .ra-my-tile{display:grid;gap:8px;min-width:0;text-decoration:none;color:#eef2f6;background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--ra-accent) 11%,transparent),transparent 75%),#1d2128;border:1px solid color-mix(in srgb,var(--ra-accent) 32%,#343b46);border-left:3px solid var(--ra-accent);border-radius:16px;padding:16px;transition:background .18s,border-color .18s,transform .18s;overflow:hidden}
-body #view .ra-my .ra-my-tile:hover{transform:translateY(-2px);border-color:var(--ra-accent)}
-body #view .ra-my .ra-my-tile-head{display:flex;align-items:center;justify-content:space-between;color:#aab3bf}
-body #view .ra-my .ra-my-tile-icon{display:grid;place-items:center;color:var(--ra-accent);width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--ra-accent) 13%,transparent);border:1px solid color-mix(in srgb,var(--ra-accent) 35%,transparent)}
-body #view .ra-my .ra-my-tile small{font-size:12px;color:#c0c9d2}
-body #view .ra-my .ra-my-tile strong{font-size:clamp(17px,2.5vw,27px);font-weight:570;letter-spacing:-.045em;overflow-wrap:anywhere}
-body #view .ra-my .ra-my-admin-link{display:flex;gap:7px;align-items:center;text-decoration:none;color:#a6e7dd;border:1px solid #68d9c542;background:#68d9c513;padding:8px 12px;border-radius:11px;font-size:12px}
-body #view .ra-my .ra-my-head{padding:22px 24px 18px}
-body #view .ra-my .ra-my-list{padding:0 24px}
-body #view .ra-my .ra-my-row{border:1px solid #414953;background:#171b214d;border-radius:11px;padding:13px 14px;margin-bottom:8px;gap:8px 14px}
-body #view .ra-my .ra-my-label{font-size:12px;color:#abb5c2}
-body #view .ra-my .ra-my-value{font-size:14px;color:#edf1f5}
-body #view .ra-my button.ra-my-icon{background:#ffffff08;border:1px solid #434b55;border-radius:9px;color:#c2d0de}
-body #view .ra-my button.ra-my-icon:hover{border-color:#8ed5cf;color:#9de5d9;background:#8ed5cf11}
-body #view .ra-my button.ra-my-ghost{border-radius:10px;border-color:#4b545e;background:#ffffff06}
-body #view .ra-my button.ra-my-primary,body #view .ra-my .ra-my-add{background:#64dccb;border-color:#64dccb;color:#102923;font-weight:650}
-body #view .ra-my .ra-my-bottom{padding:16px 24px 24px}
-body #view .ra-my .ra-my-edit-row input{background:#15191f;border-color:#47515d;border-radius:10px;color:#f0f4f8}
+/* Minha conta — monochrome, restrained, and intentionally independent from
+   the colored Workspace and owner-only administrative dashboard. */
+body #view .ra-my{max-width:1080px;width:100%;padding:14px 0 38px;display:grid;gap:14px;color:#ededed;--muted:#a2a2a2;--line:#353535;--text:#ececec}
+body #view .ra-my .ra-my-page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:2px}
+body #view .ra-my .ra-my-page-head h1{font-size:clamp(25px,3.2vw,32px);margin:0;font-weight:540;letter-spacing:-.045em;line-height:1.25}
+body #view .ra-my .ra-my-card{margin:0;border:1px solid #363636;border-radius:13px;background:#191919;box-shadow:none}
+body #view .ra-my .ra-my-profile{padding:18px 20px;background:#1c1c1c;border-color:#3a3a3a;position:relative;overflow:hidden}
+body #view .ra-my .ra-my-profileinfo{gap:13px}
+body #view .ra-my .ra-my-avatar{width:46px;height:46px;border-radius:12px;background:#252525;color:#d5d5d5;border:1px solid #424242}
+body #view .ra-my .ra-my-avatar svg{width:23px;height:23px}
+body #view .ra-my .ra-my-profiletext strong{font-size:15px;letter-spacing:-.02em;font-weight:550}
+body #view .ra-my .ra-my-profiletext small{font-size:13px;margin:4px 0;color:#b8b8b8}
+body #view .ra-my .ra-my-plan{display:inline-block;font-size:10px;color:#bcbcbc;background:transparent;border:1px solid #444;border-radius:5px;padding:2px 7px;margin-top:2px;letter-spacing:.01em}
+body #view .ra-my .ra-my-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+body #view .ra-my .ra-my-tile{display:grid;gap:6px;min-width:0;text-decoration:none;color:#ededed;background:#1a1a1a;border:1px solid #353535;border-radius:12px;padding:13px 15px;transition:background .18s,border-color .18s;overflow:hidden;box-shadow:none}
+body #view .ra-my .ra-my-tile:hover{background:#222;border-color:#686868}
+body #view .ra-my .ra-my-tile:focus-visible,body #view .ra-my .ra-my-admin-link:focus-visible{outline:2px solid #a7a7a7;outline-offset:2px}
+body #view .ra-my .ra-my-tile-head{display:flex;align-items:center;justify-content:space-between;color:#8f8f8f;margin-bottom:3px}
+body #view .ra-my .ra-my-tile-head>svg{width:14px;height:14px}
+body #view .ra-my .ra-my-tile-icon{display:grid;place-items:center;color:#d1d1d1;width:29px;height:29px;border-radius:8px;background:#252525;border:1px solid #3d3d3d}
+body #view .ra-my .ra-my-tile-icon svg{width:16px;height:16px}
+body #view .ra-my .ra-my-tile small{font-size:12px;color:#b1b1b1;font-weight:400;line-height:1.25}
+body #view .ra-my .ra-my-tile strong{font-size:clamp(21px,2.65vw,29px);font-weight:550;letter-spacing:-.045em;overflow-wrap:anywhere;line-height:1.2;font-variant-numeric:tabular-nums}
+body #view .ra-my .ra-my-admin-link{display:flex;gap:6px;align-items:center;text-decoration:none;color:#d4d4d4;background:transparent;border:1px solid #414141;padding:8px 11px;border-radius:8px;font-size:12px;transition:border-color .18s,background .18s}
+body #view .ra-my .ra-my-admin-link:hover{border-color:#686868;background:#242424}
+body #view .ra-my .ra-my-admin-link svg{width:14px;height:14px}
+body #view .ra-my .ra-my-head{padding:17px 20px 15px;border-bottom:1px solid #343434}
+body #view .ra-my .ra-my-head h2{font-size:17px;font-weight:550;letter-spacing:-.025em}
+body #view .ra-my .ra-my-head p{color:#a7a7a7;font-size:12px}
+body #view .ra-my .ra-my-list{padding:0 20px}
+body #view .ra-my .ra-my-row{border:0;border-bottom:1px solid #303030;background:transparent;border-radius:0;padding:11px 0;margin:0;gap:8px 14px}
+body #view .ra-my .ra-my-row:last-child{border-bottom:0}
+body #view .ra-my .ra-my-label{font-size:12px;color:#a7a7a7}
+body #view .ra-my .ra-my-value{font-size:13px;color:#e8e8e8}
+body #view .ra-my button.ra-my-icon{background:transparent;border:1px solid #3b3b3b;border-radius:7px;color:#b8b8b8;width:30px;min-width:30px;height:30px;min-height:30px}
+body #view .ra-my button.ra-my-icon:hover,body #view .ra-my button.ra-my-icon[data-copied=true]{border-color:#656565;color:#f0f0f0;background:#2b2b2b}
+body #view .ra-my button.ra-my-ghost{border-radius:8px;border-color:#414141;background:#232323;color:#dedede;font-weight:500}
+body #view .ra-my button.ra-my-ghost:hover{background:#2d2d2d;border-color:#676767}
+body #view .ra-my button.ra-my-primary,body #view .ra-my .ra-my-add{background:#e3e3e3;border:1px solid #e3e3e3;color:#191919;font-weight:600;border-radius:8px}
+body #view .ra-my button.ra-my-primary:hover,body #view .ra-my .ra-my-add:hover{background:#f0f0f0;color:#191919}
+body #view .ra-my .ra-my-bottom{padding:13px 20px 17px;border-top:1px solid #343434;margin-top:0}
+body #view .ra-my .ra-my-edit-row input{background:#141414;border-color:#424242;border-radius:8px;color:#e8e8e8}
+body #view .ra-my .ra-my-feedback,body #view .ra-my .ra-my-feedback[data-error=true]{color:#d0d0d0}
+body #view .ra-my .ra-my-feedback[data-error=true]{font-weight:600}
+body #view .ra-my .ra-my-empty{border:0}
 body #view #rayAdminMount{max-width:1340px;margin:0 auto;gap:17px!important}
 body #view #rayAdminMount .ra-admin-hero{padding:22px 24px;background:radial-gradient(ellipse at 2% 0%,#40c6b91d,transparent 65%),linear-gradient(140deg,#262b34,#191d24);border:1px solid #43525b;border-left:3px solid #66d8c6;border-radius:18px}
 body #view #rayAdminMount .ra-admin-hero .eyebrow{color:#a0e2d9;font-size:10px;letter-spacing:.13em}
@@ -75,6 +90,6 @@ body #view #rayAdminMount .ra-line strong{color:#ebeff4}
 body #view #rayAdminMount .ra-line small{color:#aab5c4}
 body #view #rayAdminMount .ra-line button{border:1px solid #4c5968;border-radius:9px;background:#28313b}
 body #view #rayAdminMount input:not([type=checkbox]),body #view #rayAdminMount select,body #view #rayAdminMount textarea{background:#161b22;border-color:#44505e;border-radius:10px;color:#ebeff4}
-@media(max-width:950px){body #view #rayAdminMount .ra-grid,body #view .ra-my .ra-my-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){body #view .ra-my{gap:12px;padding-top:4px}body #view .ra-my .ra-my-profile{padding:17px}body #view .ra-my .ra-my-tile{padding:12px;gap:6px}body #view .ra-my .ra-my-head{padding:16px}body #view .ra-my .ra-my-list{padding:0 12px}body #view .ra-my .ra-my-bottom{padding:12px 16px 16px}body #view #rayAdminMount .ra-admin-hero{padding:16px}body #view #rayAdminMount .ra-metric{min-height:144px;padding:12px!important}body #view #rayAdminMount .ra-line{align-items:flex-start}}
+@media(max-width:950px){body #view #rayAdminMount .ra-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){body #view .ra-my{gap:10px;padding-top:4px}body #view .ra-my .ra-my-profile{padding:14px}body #view .ra-my .ra-my-tiles{gap:7px}body #view .ra-my .ra-my-tile{padding:10px;gap:5px;border-radius:10px}body #view .ra-my .ra-my-tile small{font-size:11px}body #view .ra-my .ra-my-tile-icon{width:25px;height:25px;border-radius:7px}body #view .ra-my .ra-my-tile-icon svg{width:14px;height:14px}body #view .ra-my .ra-my-head{padding:14px}body #view .ra-my .ra-my-list{padding:0 14px}body #view .ra-my .ra-my-bottom{padding:12px 14px 14px}body #view #rayAdminMount .ra-admin-hero{padding:16px}body #view #rayAdminMount .ra-metric{min-height:144px;padding:12px!important}body #view #rayAdminMount .ra-line{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){body #view .ra-my .ra-my-tile,body #view #rayAdminMount .ra-metric{transition:none}}
