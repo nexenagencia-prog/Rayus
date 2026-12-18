@@ -48,7 +48,7 @@ module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const action=String(req.query.action||'session'),signup=false;
  try{
-  if(req.method==='GET'&&action==='session'){const u=await getUser(req);return res.status(200).json({user:u?info(u):null,signup});}
+  if(req.method==='GET'&&action==='session'){const u=await getUser(req,{strict:true});return res.status(200).json({user:u?info(u):null,signup});}
   if(req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
   const securityAction=['login','signup','recover','confirm'].includes(action)?action:action==='resend'?'recover':action==='complete-link'?'confirm':['account-password','account-email','password','reset'].includes(action)?'account':null;
@@ -60,7 +60,7 @@ module.exports=async(req,res)=>{
    if(!r.ok||!r.data.user?.email_confirmed_at)return res.status(r.status===429?429:401).json({error:r.status===429?'Muitas tentativas. Aguarde alguns instantes.':r.data?.code==='email_not_confirmed' || r.data?.error_code==='email_not_confirmed'?'Confirme seu e-mail antes de entrar. Use Reenviar confirmação se não recebeu o link.':'E-mail ou senha inválidos, ou conta não confirmada. Se acabou de contratar, confirme o e-mail ou solicite a recuperação.'});
    if(String(r.data.user.email||'').toLowerCase()!==b.email.trim().toLowerCase())return res.status(401).json({error:'Identidade da conta não corresponde ao login.'});setSession(req,res,r.data);return res.status(200).json({user:info(r.data.user)});
   }
-  if(action==='refresh'){const bind=binding(req,'refresh'),refresh=cookie(req,refreshName);if(!bind||!refresh)return res.status(401).json({error:'Entre novamente neste navegador.'});const r=await request('token?grant_type=refresh_token','POST',{refresh_token:refresh});if(!r.ok||!r.data.user?.email_confirmed_at||r.data.user.id!==bind.id)return res.status(401).json({error:'Sessão encerrada. Entre novamente.'});setSession(req,res,r.data);return res.status(200).json({user:info(r.data.user)});}
+  if(action==='refresh'){const bind=binding(req,'refresh'),refresh=cookie(req,refreshName);if(!bind||!refresh)return res.status(401).json({error:'Entre novamente neste navegador.'});const r=await request('token?grant_type=refresh_token','POST',{refresh_token:refresh});if(r.status===429||r.status>=500||(r.ok&&!r.data.user?.id))return res.status(503).json({error:'A conexão da RAYUS está temporariamente indisponível. Tente novamente.'});if(!r.ok||!r.data.user?.email_confirmed_at||r.data.user.id!==bind.id)return res.status(401).json({error:'Sessão encerrada. Entre novamente.'});setSession(req,res,r.data);return res.status(200).json({user:info(r.data.user)});}
   if(action==='logout'){const token=cookie(req,cookieName);if(token&&binding(req,'access'))await request('logout?scope=local','POST',{},token).catch(()=>{});clearSession(res);return res.status(200).json({ok:true});}
   if(action==='resend'){
    if(!validEmail(b.email))return res.status(400).json({error:'Informe um e-mail válido.'});
