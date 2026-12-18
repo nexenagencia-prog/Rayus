@@ -22,6 +22,26 @@ async function profileRequest(u,token,data){
  const r=await fetch(url,{method:data?'POST':'GET',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json',...(data?{Prefer:'resolution=merge-duplicates,return=representation'}:{})},...(data?{body:JSON.stringify({user_id:u.id,...data})}:{}),cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(!r.ok)throw Error('Profile unavailable');const rows=await r.json();return rows[0]||{display_name:info(u).name,avatar:''};
 }
+// A private, account-scoped list of values for quick sharing.
+function validateShareItems(items){
+ if(!Array.isArray(items)||items.length>200)return null;
+ const result=[];
+ for(const item of items){
+  if(!item||typeof item.label!=='string'||typeof item.value!=='string')return null;
+  const label=item.label.trim(),value=item.value.trim();
+  if(!label||label.length>80||!value||value.length>2048)return null;
+  result.push({label,value});
+ }
+ return Buffer.byteLength(JSON.stringify(result),'utf8')<=250000?result:null;
+}
+async function shareDataRequest(u,token,items){
+ const key=process.env.RAYUS_AUTH_PUBLIC_KEY,base=process.env.RAYUS_AUTH_URL;
+ const saving=items!==undefined;
+ const url=base+'/rest/v1/rayus_account_share_data?'+(saving?'on_conflict=user_id':'user_id=eq.'+encodeURIComponent(u.id)+'&select=items');
+ const r=await fetch(url,{method:saving?'POST':'GET',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json',...(saving?{Prefer:'resolution=merge-duplicates,return=representation'}:{})},...(saving?{body:JSON.stringify({user_id:u.id,items,updated_at:new Date().toISOString()})}:{}),cache:'no-store',signal:AbortSignal.timeout(10000)});
+ if(!r.ok)throw Error('Share data unavailable');
+ const rows=await r.json();return rows[0]?.items??[{label:'E-mail',value:u.email}];
+}
 const validAvatar=x=>typeof x==='string'&&x.length<=90000&&(x===''||/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(x));
 
 module.exports=async(req,res)=>{
@@ -76,6 +96,15 @@ module.exports=async(req,res)=>{
    const u=await request('user','GET',null,b.access_token);if(!u.ok||!u.data.id||!u.data.email_confirmed_at)return res.status(401).json({error:'Link inválido ou expirado. Solicite outro link.'});
    const r=await request('user','PUT',{password:b.password},b.access_token);if(!r.ok)return res.status(400).json({error:'Não foi possível atualizar a senha. Escolha uma senha diferente ou solicite outro link.'});
    return res.status(200).json({ok:true,email:u.data.email});
+  }
+  if(['share-data-read','share-data-save'].includes(action)){
+   const u=await getUser(req),token=cookie(req,cookieName);
+   if(!u)return res.status(401).json({error:'Entre novamente.'});
+   if(b.accountId!==u.id)return res.status(409).json({error:'A conta ativa mudou. Atualize a página.'});
+   if(action==='share-data-read')return res.status(200).json({accountId:u.id,items:await shareDataRequest(u,token)});
+   const items=validateShareItems(b.items);
+   if(items===null)return res.status(400).json({error:'Confira os campos. Use até 200 informações, com até 2.048 caracteres por valor.'});
+   return res.status(200).json({accountId:u.id,items:await shareDataRequest(u,token,items)});
   }
   if(['profile-read','profile-save','account-password','account-email'].includes(action)){
    const u=await getUser(req),token=cookie(req,cookieName);
