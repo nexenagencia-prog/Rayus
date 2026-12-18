@@ -7,7 +7,7 @@
   edit:'<path d="m13.5 6.5 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',remove:'<path d="M5 7h14M10 7V4h4v3m3 0-1 13H8L7 7m3 4v5m4-5v5"/>',
   up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',check:'<path d="m5 12 4 4L19 6"/>',
-  profile:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5V20"/>'
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/>',tasks:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="m8 10 2 2 5-5M8 16h8"/>',arrow:'<path d="M7 17 17 7M7 7h10v10"/>',profile:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5V20"/>'
  })[kind]+'</svg>';
  function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
  function makeButton(text,kind,fn,cls='ra-my-ghost'){const b=el('button',cls);b.type='button';if(kind)b.innerHTML=svg(kind);if(text)b.append(el('span','',text));b.addEventListener('click',fn);return b}
@@ -112,14 +112,19 @@
   if(state?.id!==accountId||!state||!state.editing&&!state.saving){state={id:accountId,items:[],loading:true,error:'',editing:false,saving:false,draft:[]}}
   const prev=activeRoot;activeRoot=root;
   const email=root.querySelector('.ra-my-email');email.textContent=window.RAYUS_USER.email||'';
-  root.querySelector('.ra-my-avatar').innerHTML=svg('profile');
+  const avatar=root.querySelector('.ra-my-avatar');avatar.innerHTML=svg('profile');const badge=root.querySelector('.ra-my-plan');if(badge){const plan=window.RAYUS_PLAN?.id;badge.textContent=({owner:'Administrador',start:'Plano R1',pro:'Plano R2',business:'Business',support:'Suporte'})[plan]||'Conta Rayus'}
   root.querySelector('.ra-my-profile-button').addEventListener('click',()=>document.getElementById('rayusProfileOpen')?.click());
   root.querySelector('.ra-my-edit').innerHTML=svg('edit')+'<span>Editar</span>';root.querySelector('.ra-my-edit').addEventListener('click',()=>startEdit(root));
   root.querySelector('.ra-my-add').innerHTML=svg('plus')+'<span>Adicionar informação</span>';root.querySelector('.ra-my-add').addEventListener('click',()=>startEdit(root,true));
   if(state.editing||state.saving){if(state.saving&&prev!==root){state.saving=false;message(root,'Confira seus dados antes de salvar novamente.',true)}draw(root)}else void load(root);
  }
- window.RayusMyAccount={render(){
+ window.addEventListener('rayus-gmail-change',()=>{const status=document.querySelector('#rayusMyAccount [data-ra-gmail-state]');if(status&&activeRoot&&same(activeRoot)){status.textContent=window.RayusGmail?.status().connected?'Conectado':'Conectar'}});
+ window.RayusMyAccount={render(metrics={}){
   queueMicrotask(()=>mount(document.getElementById('rayusMyAccount')));
-  return '<section class="ra-my" id="rayusMyAccount"><h1>Minha conta</h1><article class="ra-my-card ra-my-profile"><div class="ra-my-profileinfo"><span class="ra-my-avatar" aria-hidden="true"></span><div class="ra-my-profiletext"><strong>Seu perfil</strong><small class="ra-my-email"></small></div></div><button class="ra-my-ghost ra-my-profile-button" type="button">Configurações do perfil</button></article><article class="ra-my-card"><div class="ra-my-head"><div><h2>Meus dados</h2><p>Copie suas informações e compartilhe com seus clientes.</p></div><button class="ra-my-ghost ra-my-edit" type="button" disabled>Editar</button></div><div class="ra-my-list"></div><div class="ra-my-bottom"><button class="ra-my-ghost ra-my-add" type="button" disabled>Adicionar informação</button><p class="ra-my-feedback" role="status" aria-live="polite"></p></div></article></section>'
+  const count=n=>Number.isFinite(n)?Math.max(0,n).toLocaleString('pt-BR'):'—';
+  const tile=(href,kind,label,value,tone)=>'<a class="ra-my-tile" href="'+href+'" style="--ra-accent:'+tone+'"><span class="ra-my-tile-head"><span class="ra-my-tile-icon">'+svg(kind)+'</span>'+svg('arrow')+'</span><small>'+label+'</small><strong'+(href==='#settings'?' data-ra-gmail-state':'')+'>'+value+'</strong></a>';
+  const tiles=tile('#crm/contatos','profile','Meus contatos',count(metrics.contacts),'#6ab7ff')+tile('#campaigns','mail','Campanhas',count(metrics.campaigns),'#c993ff')+tile('#workspace','tasks','Tarefas',count(metrics.tasks),'#ffbd6a')+tile('#settings','mail','Gmail',metrics.gmail?'Conectado':'Conectar','#48e294');
+  const admin=window.RAYUS_PLAN?.owner?'<a class="ra-my-admin-link" href="#admin">Central administrativa '+svg('arrow')+'</a>':'';
+  return '<section class="ra-my" id="rayusMyAccount"><header class="ra-my-page-head"><h1>Minha conta</h1>'+admin+'</header><article class="ra-my-card ra-my-profile"><div class="ra-my-profileinfo"><span class="ra-my-avatar" aria-hidden="true"></span><div class="ra-my-profiletext"><strong>Seu perfil</strong><small class="ra-my-email"></small><span class="ra-my-plan"></span></div></div><button class="ra-my-ghost ra-my-profile-button" type="button">Configurações do perfil</button></article><div class="ra-my-tiles" aria-label="Acessos rápidos">'+tiles+'</div><article class="ra-my-card ra-my-data"><div class="ra-my-head"><div><h2>Meus dados</h2><p>Copie suas informações e compartilhe com seus clientes.</p></div><button class="ra-my-ghost ra-my-edit" type="button" disabled>Editar</button></div><div class="ra-my-list"></div><div class="ra-my-bottom"><button class="ra-my-ghost ra-my-add" type="button" disabled>Adicionar informação</button><p class="ra-my-feedback" role="status" aria-live="polite"></p></div></article></section>'
  }};
 })();
