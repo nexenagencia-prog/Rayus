@@ -106,11 +106,120 @@
   try{const items=await request('share-data-read',state.id);if(same(root)){state.items=items;state.loading=false;draw(root)}}
   catch(err){if(same(root)){state.error=err.message;state.loading=false;draw(root)}}
  }
+ const goalWrites=new Map();
+ function mountGoals(root,accountId){
+  const card=el('article','ra-my-card rg');
+  root.querySelector('.ra-my-data').before(card);
+  const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const num=n=>n.toLocaleString('pt-BR');
+  const line=(...nodes)=>{const div=el('div','rg-line');div.append(...nodes);return div};
+  const small=t=>el('span','rg-muted',t);
+  const active=()=>card.isConnected&&liveAccount()===accountId;
+  let data,busy=false;
+  async function run(op='read',settings){
+   if(!active()||busy)return;
+   busy=true;
+   card.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+   if(!data)card.textContent='Carregando metas…';
+   try{
+    await goalWrites.get(accountId);
+    if(!active())return;
+    const pending=fetch('/api/auth?action=sales-goals',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({accountId,op,settings,date:data?.date,revision:data?.revision}),signal:AbortSignal.timeout(20000)});
+    if(op!=='read')goalWrites.set(accountId,pending);
+    let r;
+    try{r=await pending}finally{if(goalWrites.get(accountId)===pending)goalWrites.delete(accountId)}
+    const d=await r.json();
+    if(!active())return;
+    if(!r.ok||d.accountId!==accountId)throw Error();
+    data=d;drawGoals();
+   }catch{
+    if(active())card.replaceChildren(line(small(op==='read'?'Não foi possível consultar suas metas.':'Alteração não confirmada. Confira o total antes de repetir.'),makeButton('Recarregar','',()=>run())));
+   }finally{busy=false}
+  }
+  function edit(){
+   const form=el('form'),grid=el('div','rg-grid'),preview=el('div','rg-preview');
+   const fields=[['team','Vendedores',1000],['daily','Vendas por dia por vendedor',100],['days','Dias úteis no mês',31],['price','Parcela em R$',10000000],['parts','Parcelas por venda',60],['months','Meses de projeção',24]];
+   for(const [key,title,max] of fields){
+    const label=el('label','rg-muted',title),input=el('input');
+    input.name=key;input.required=true;
+    if(key==='price'){
+     input.inputMode='decimal';input.pattern='[0-9]+([,.][0-9]{1,2})?';input.value=(data.settings.price/100).toFixed(2).replace('.',',');
+    }else{input.type='number';input.min=1;input.max=max;input.step=1;input.value=data.settings[key]}
+    label.append(input);grid.append(label);
+   }
+   function simulate(){
+    const s={};
+    for(const [key,,max] of fields){
+     const input=form.elements[key];
+     const value=key==='price'?Math.round(Number(input.value.replace(',','.'))*100):Number(input.value);
+     if(!input.validity.valid||!Number.isSafeInteger(value)||value<1||value>max){
+      preview.textContent='Confira os campos. A parcela deve ficar entre R$ 0,01 e R$ 100.000,00.';return;
+     }
+     s[key]=value;
+    }
+    const count=s.team*s.daily*s.days,total=count*s.price*s.parts;
+    preview.textContent=num(count)+' vendas/mês · '+money(total)+' por mês · '+money(total*s.months)+' em '+s.months+(s.months===1?' mês':' meses');
+    return s;
+   }
+   const save=el('button','ra-my-primary','Salvar metas');save.type='submit';
+   form.append(grid,preview,line(makeButton('Cancelar','',drawGoals),save));
+   form.oninput=simulate;form.onsubmit=e=>{e.preventDefault();const s=simulate();if(s)run('save',s)};
+   card.replaceChildren(el('h2','','Simulador de metas'),form);simulate();
+  }
+  function drawGoals(){
+   const {settings:s,count,today,total,date,last}=data;
+   const daily=s.team*s.daily,target=daily*s.days,ticket=s.price*s.parts;
+   const month=new Date(date+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+   const progress=el('div','rg-track'),bar=el('div');
+   bar.style.width=Math.min(100,100*count/target)+'%';progress.append(bar);
+   const info=el('details'),summary=el('summary','', 'Projeções e cenários');
+   info.append(summary,small(s.team+' vendedores · '+s.days+' dias úteis · '+s.parts+' × '+money(s.price)+' por venda'));
+   for(const n of [...new Set([1,2,3,4,5,s.daily])].sort((a,b)=>a-b)){
+    const label=({1:'Mínima',3:'Ideal',5:'Alta performance'})[n];
+    const row=line(small(n+' por dia por vendedor'+(label?' · '+label:'')),el('span','',money(n*s.team*s.days*ticket)));
+    if(n===s.daily)row.classList.add('rg-selected');
+    info.append(row);
+   }
+   info.append(line(small(num(target*s.months)+' contratos em '+s.months+(s.months===1?' mês':' meses')),el('strong','',money(target*s.months*ticket))),small('R$ 1 milhão em '+num(Math.ceil(100000000/(daily*ticket)))+' dias úteis nesse ritmo. Valores brutos contratados, antes de taxas, comissões e despesas.'));
+   const actions=line(makeButton('Registrar venda','plus',()=>run('add'),'ra-my-primary'));
+   if(count)actions.append(makeButton('Desfazer última','',()=>{
+    actions.replaceChildren(small('Desfazer a venda de '+money(last[1])+' do dia '+last[0]+'?'),makeButton('Cancelar','',drawGoals),makeButton('Desfazer','',()=>run('undo')));
+   }));
+   const status=line(el('span','',num(count)+' de '+num(target)+' vendas'),small('Hoje · '+num(today)+' de '+num(daily)));
+   status.setAttribute('aria-live','polite');
+   card.replaceChildren(line(el('h2','','Simulador de metas'),makeButton('Editar metas','edit',edit)),
+    small('Contratado em '+month),line(el('strong','rg-total',money(total)),small('Meta mensal de '+money(target*ticket))),progress,status,actions,info);
+  }
+  run();
+ }
+ style.textContent+=`
+ .ra-my .rg{padding:16px 20px;font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ .rg h2{font-size:17px;font-weight:550;margin:0;letter-spacing:-.025em}
+ .rg-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+ .rg>.rg-line:first-child{margin-bottom:10px}
+ .rg-muted{color:var(--muted,#aaa);font-size:12px}
+ .rg-total{font-size:clamp(22px,3vw,29px);letter-spacing:-.04em;font-weight:500}
+ .rg-track{height:4px;border-radius:4px;background:var(--line,#333);margin:9px 0;overflow:hidden}
+ .rg-track div{background:currentColor;height:100%;min-width:0}
+ .rg [aria-live]+div{margin-top:14px;justify-content:flex-start}
+ .rg details{margin-top:14px;border-top:1px solid var(--line,#333)}
+ .rg summary{cursor:pointer;padding-top:12px;font-size:13px}
+ .rg details[open] summary{margin-bottom:10px}
+ .rg details .rg-line{padding:8px 0;border-bottom:1px solid var(--line,#333)}
+ .rg details>span:last-child{display:block;margin-top:10px}
+ .rg-selected,.rg-selected span{color:inherit;font-weight:600}
+ .rg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:14px 0}
+ .rg-grid label{display:flex;flex-direction:column;justify-content:flex-end;gap:5px}
+ .ra-my .rg input{width:100%;min-width:0;padding:9px 10px;font:inherit;font-size:16px;border-radius:8px;background:transparent;color:var(--text,#eee);border:1px solid var(--line,#444)}
+ .rg-preview{margin:14px 0}
+ @media(max-width:560px){.ra-my .rg{padding:14px}.rg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rg h2{font-size:16px}}
+ `;
  function mount(root){
   if(!root||!root.isConnected)return;
   const accountId=liveAccount();if(!accountId)return;
   if(state?.id!==accountId||!state||!state.editing&&!state.saving){state={id:accountId,items:[],loading:true,error:'',editing:false,saving:false,draft:[]}}
   const prev=activeRoot;activeRoot=root;
+  if(!root.querySelector(".rg"))mountGoals(root,accountId);
   const email=root.querySelector('.ra-my-email');email.textContent=window.RAYUS_USER.email||'';
   const avatar=root.querySelector('.ra-my-avatar');avatar.innerHTML=svg('profile');const badge=root.querySelector('.ra-my-plan');if(badge){const plan=window.RAYUS_PLAN?.id;badge.textContent=({owner:'Administrador',start:'Plano R1',pro:'Plano R2',business:'Business',support:'Suporte'})[plan]||'Conta Rayus'}
   root.querySelector('.ra-my-profile-button').addEventListener('click',()=>document.getElementById('rayusProfileOpen')?.click());

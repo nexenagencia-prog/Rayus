@@ -44,6 +44,39 @@ async function shareDataRequest(u,token,items){
 }
 const validAvatar=x=>typeof x==='string'&&x.length<=90000&&(x===''||/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(x));
 
+async function salesGoals(res,u,token,b){
+ const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+ const period=date.slice(0,7)+'-01';
+ const url=process.env.RAYUS_AUTH_URL+'/rest/v1/rayus_sales_goals';
+ const headers={apikey:process.env.RAYUS_AUTH_PUBLIC_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'return=representation'};
+ const options={headers,cache:'no-store',signal:AbortSignal.timeout(10000)};
+ const filter='?user_id=eq.'+encodeURIComponent(u.id);
+ const read=await fetch(url+filter+'&period=lte.'+period+'&order=period.desc&limit=1',options);
+ if(!read.ok)throw Error('Goals unavailable');
+ const [row]=await read.json();
+ const current=row?.period===period;
+ const revision=current?row.revision:0;
+ const sales=current?row.sales:[];
+ let settings=row?.settings||{team:5,daily:5,days:22,price:12089,parts:12,months:6};
+ const valid=s=>s&&['team','daily','days','price','parts','months'].every((k,i)=>Number.isSafeInteger(s[k])&&s[k]>0&&s[k]<=[1000,100,31,10000000,60,24][i]);
+ if(!valid(settings)||!sales.every(v=>Array.isArray(v)&&Number.isInteger(v[0])&&Number.isSafeInteger(v[1])&&v[1]>0))throw Error('Invalid goals');
+ const result=rev=>res.status(200).json({accountId:u.id,date,settings,revision:rev,count:sales.length,today:sales.filter(v=>v[0]===+date.slice(-2)).length,total:sales.reduce((sum,v)=>sum+v[1],0),last:sales.at(-1)});
+ const conflict=()=>res.status(409).json({error:'Dados atualizados. Confira as vendas antes de repetir.'});
+ if(b.op==='read')return result(revision);
+ if(b.date!==date||b.revision!==revision)return conflict();
+ if(b.op==='save'&&valid(b.settings))settings=b.settings;
+ else if(b.op==='add')sales.push([+date.slice(-2),settings.price*settings.parts]);
+ else if(b.op==='undo'&&sales.length)sales.pop();
+ else return res.status(400).json({error:'Confira os valores.'});
+ const body={settings,sales,revision:revision+1};
+ if(!current)Object.assign(body,{user_id:u.id,period});
+ const write=await fetch(url+(current?filter+'&period=eq.'+period+'&revision=eq.'+revision:''),{...options,method:current?'PATCH':'POST',body:JSON.stringify(body)});
+ if(write.status===409)return conflict();
+ if(!write.ok)throw Error('Goals write failed');
+ if(!(await write.json()).length)return conflict();
+ return result(revision+1);
+}
+
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const action=String(req.query.action||'session'),signup=false;
@@ -100,10 +133,11 @@ module.exports=async(req,res)=>{
    const r=await request('user','PUT',{password:b.password},b.access_token);if(!r.ok)return res.status(400).json({error:'Não foi possível atualizar a senha. Escolha uma senha diferente ou solicite outro link.'});
    return res.status(200).json({ok:true,email:u.data.email});
   }
-  if(['share-data-read','share-data-save'].includes(action)){
+  if(['share-data-read','share-data-save','sales-goals'].includes(action)){
    const u=await getUser(req),token=cookie(req,cookieName);
    if(!u)return res.status(401).json({error:'Entre novamente.'});
    if(b.accountId!==u.id)return res.status(409).json({error:'A conta ativa mudou. Atualize a página.'});
+   if(action==='sales-goals')return await salesGoals(res,u,token,b);
    if(action==='share-data-read')return res.status(200).json({accountId:u.id,items:await shareDataRequest(u,token)});
    const items=validateShareItems(b.items);
    if(items===null)return res.status(400).json({error:'Confira os campos. Use até 200 informações, com até 2.048 caracteres por valor.'});
