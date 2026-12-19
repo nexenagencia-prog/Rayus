@@ -79,6 +79,50 @@ async function salesGoals(res,u,token,b){
  return result(revision+1);
 }
 
+async function instagramPreview(handle){
+ // Only public link metadata. Never forward session data or follow redirects.
+ try{
+  const r=await fetch('https://www.instagram.com/'+handle+'/',{redirect:'error',signal:AbortSignal.timeout(3500),headers:{Accept:'text/html'}});
+  if(!r.ok||!r.headers.get('content-type')?.includes('text/html'))return '';
+  let html='';
+  const decoder=new TextDecoder();
+  for await(const chunk of r.body){
+   html+=decoder.decode(chunk,{stream:true});
+   if(html.includes('</head>')||html.length>350000)break;
+  }
+  const tags=html.match(/<meta\s[^>]{1,5000}>/gi)||[];
+  function meta(key){
+   return tags.find(t=>t.includes('property="og:'+key+'"'))?.match(/\bcontent="([^"]+)"/i)?.[1].replaceAll('&amp;','&')||'';
+  }
+  const canonical=new URL(meta('url'));
+  if(canonical.hostname!=='www.instagram.com'||canonical.pathname.toLowerCase()!=='/'+handle+'/')return '';
+  const image=new URL(meta('image'));
+  if(image.protocol==='https:'&&!image.port&&!image.username&&!image.password&&/\.(cdninstagram\.com|fbcdn\.net)$/.test(image.hostname)&&!image.pathname.includes('/rsrc.php'))return image.href;
+ }catch{}
+ return '';
+}
+async function workspaceAvatar(res,u,token,b){
+ const handle=String(b.handle||'').toLowerCase();
+ if(!/^[a-z0-9_][a-z0-9._]{0,29}$/.test(handle)||handle.includes('..')||handle.endsWith('.'))return res.status(400).json({error:'Perfil inválido.'});
+ const url=process.env.RAYUS_AUTH_URL+'/rest/v1/rayus_workspace_avatars';
+ const filter='?user_id=eq.'+encodeURIComponent(u.id)+'&handle=eq.'+encodeURIComponent(handle);
+ const options={headers:{apikey:process.env.RAYUS_AUTH_PUBLIC_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'return=representation'},cache:'no-store',signal:AbortSignal.timeout(8000)};
+ const accountId=u.id;
+ if(b.op==='read'){
+  const r=await fetch(url+filter+'&select=image,revision',options);
+  if(!r.ok)throw Error('Avatar read failed');
+  const [row]=await r.json();
+  return res.status(200).json({accountId,revision:row?.revision||0,custom:!!row?.image,image:row?.image||await instagramPreview(handle)});
+ }
+ if(b.op!=='save'||!Number.isSafeInteger(b.revision)||b.revision<0||typeof b.image!=='string'||b.image.length>24000||(b.image!==''&&!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(b.image)))return res.status(400).json({error:'Foto inválida.'});
+ const body={image:b.image,revision:b.revision+1};
+ if(!b.revision)Object.assign(body,{user_id:u.id,handle});
+ const write=await fetch(url+(b.revision?filter+'&revision=eq.'+b.revision:''),{...options,method:b.revision?'PATCH':'POST',body:JSON.stringify(body)});
+ if(write.status===409||(write.ok&&!(await write.json()).length))return res.status(409).json({error:'Foto alterada. Reabra a tarefa.'});
+ if(!write.ok)throw Error('Avatar write failed');
+ return res.status(200).json({accountId,...body,custom:!!body.image});
+}
+
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const action=String(req.query.action||'session'),signup=false;
@@ -135,10 +179,11 @@ module.exports=async(req,res)=>{
    const r=await request('user','PUT',{password:b.password},b.access_token);if(!r.ok)return res.status(400).json({error:'Não foi possível atualizar a senha. Escolha uma senha diferente ou solicite outro link.'});
    return res.status(200).json({ok:true,email:u.data.email});
   }
-  if(['share-data-read','share-data-save','sales-goals'].includes(action)){
+  if(['share-data-read','share-data-save','sales-goals','workspace-avatar'].includes(action)){
    const u=await getUser(req),token=cookie(req,cookieName);
    if(!u)return res.status(401).json({error:'Entre novamente.'});
    if(b.accountId!==u.id)return res.status(409).json({error:'A conta ativa mudou. Atualize a página.'});
+   if(action==='workspace-avatar')return await workspaceAvatar(res,u,token,b);
    if(action==='sales-goals')return await salesGoals(res,u,token,b);
    if(action==='share-data-read')return res.status(200).json({accountId:u.id,items:await shareDataRequest(u,token)});
    const items=validateShareItems(b.items);
