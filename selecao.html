@@ -1,0 +1,49 @@
+<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow"><title>Rayus | Seleção comercial</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#16191f;font:16px/1.5 system-ui,sans-serif}main{max-width:730px;margin:auto;padding:28px 18px 80px}header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{margin-bottom:36px;font-size:13px;color:#596271}b{font-size:24px;color:#111;letter-spacing:-1px}h1{font-size:clamp(28px,5vw,40px);letter-spacing:-1.5px;line-height:1.15;margin:12px 0}p,small{color:#56606e;white-space:pre-wrap;overflow-wrap:anywhere}section,article{padding:clamp(18px,4vw,34px);background:white;border-radius:22px;margin:22px 0;border:1px solid #e4e7ed}h2{letter-spacing:-.6px;margin:10px 0;font-size:23px}label,strong{display:block;margin:23px 0 8px;font-weight:550;overflow-wrap:anywhere}input,textarea,select,button{font:inherit;padding:13px;border:1px solid #ccd1da;border-radius:11px;background:white;color:inherit;width:100%;min-width:0}textarea{min-height:125px;resize:vertical}input[type=checkbox]{width:18px;height:18px;vertical-align:middle}button{cursor:pointer;background:#15181d;color:white;border:none;width:auto;padding:12px 20px;font-weight:550}button.secondary{background:#edf0f4;color:#25303f}button:disabled{opacity:.5}progress{width:100%;height:7px;accent-color:#16725c}summary{cursor:pointer;overflow-wrap:anywhere}summary small{display:block}a{color:#126a57}#msg{color:#a52d21}article{padding:20px;margin:12px 0}article p{margin-top:3px}article strong{margin-bottom:0}
+@media print{body{background:white}main{padding:0}header,nav,button,h1,article:not(.printing),#msg{display:none}article{border:0;padding:0}strong,h2{break-after:avoid}p{break-inside:avoid}}
+</style>
+<main><header><b>Rayus</b>Seleção comercial &nbsp; / &nbsp; B2B</header><div id="app"></div><p role=alert id="msg"></p></main>
+<script src="/browser-session.js"></script><script>
+const app=document.querySelector('#app'),msg=document.querySelector('#msg'),url='/api/candidaturas';
+const titles=['Seu perfil','Experiência em vendas','Prospecção ativa','Negociação e fechamento','Disponibilidade e comissão','Autonomia e liderança'];
+const yes='Sim|Não|Gostaria de conversar';
+const questions=[
+['Nome completo'],['Perfil na Workana ou e-mail profissional para retorno'],['Cidade e estado'],['Qual foi sua função comercial mais recente?','SDR|Closer|Vendas de ponta a ponta|Gestão comercial|Outra|Primeira experiência'],['Quanto tempo de experiência você tem em vendas B2B?','Ainda não atuei|Menos de 1 ano|1 a 3 anos|Mais de 3 anos'],
+['Já vendeu assinaturas de software para empresas?','Sim, com prospecção própria|Sim, com leads recebidos|Sim, nos dois formatos|Ainda não'],['Que produto vendeu e para qual público?'],['Quantas vendas pessoais fechou no último mês ativo?','Nenhuma|1 a 5|6 a 15|16 a 30|Mais de 30|Sem histórico'],['Qual foi seu faturamento individual nesse mês e o ticket médio? Use faixas se preferir.'],['Qual era seu ciclo médio de venda?','Até 1 dia|2 a 7 dias|8 a 30 dias|Mais de 30 dias|Sem histórico'],
+['Aceita atuar como SDR e closer, da primeira abordagem ao fechamento, sem depender de reuniões agendadas?',yes],['Usaria sua rede profissional para abrir conversas e pedir indicações?',yes],['Quais segmentos você alcançaria pela sua rede? Se não for usá-la, qual seria sua alternativa?'],['Faria prospecção ativa pela busca da Rayus?', 'Sim, diariamente|Sim, algumas vezes por semana|Somente com listas prontas|Não'],['Escolha um nicho e uma cidade. Como usaria a Rayus para selecionar 20 empresas e identificar quem decide a compra?',true],
+['Escreva a primeira mensagem que enviaria ao responsável por uma dessas empresas.',true],['Como costuma conduzir demonstrações?','Por videochamada|Presencialmente|Nos dois formatos|Ainda não conduzi'],['Um empresário diz “Já encontro empresas de graça no Google”. O que você responderia e perguntaria em seguida?',true],['Depois de ouvir “vou pensar”, quando costuma retomar o contato?','Em data combinada com o cliente|No dia seguinte|Após uma semana|Espero que o cliente retorne|Depende do contexto'],['Como registra oportunidades e próximos passos?','CRM|Planilha|Agenda|Mensagens|Ainda não tenho uma rotina'],
+['Você aceita remuneração inicial 100% por comissão, sem salário fixo?',yes],['Qual comissão espera por assinatura paga, em reais ou percentual?'],['Quantas horas por semana pode dedicar à Rayus?','Menos de 10|10 a 19|20 a 29|30 a 39|40 ou mais'],['Quando poderia começar?','Imediatamente|Em até 7 dias|Em até 15 dias|Em 30 dias ou mais'],['Como conquistaria 30 assinaturas pagas? Estime prazo, abordagens, reuniões e conversões. Explique suas premissas.',true],
+['Depois de várias recusas, como descobriria o que precisa mudar? Dê um exemplo concreto.',true],['Já ajudou a estruturar um processo comercial?','Sim, do início|Sim, melhorei um processo existente|Ainda não'],['Qual indicador você acompanha mais de perto?','Contatos realizados|Reuniões agendadas|Taxa de conversão|Receita fechada|Outro|Ainda não acompanho'],['Já liderou ou treinou vendedores?','Já liderei equipes|Já treinei colegas|Já fiz ambos|Ainda não'],['Gostaria de assumir uma liderança comercial no futuro?',yes]];
+const add=(parent,tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;parent.append(e);return e};
+const button=(p,t,fn)=>{let b=add(p,'button',t);b.type='button';b.className='secondary';b.onclick=fn;return b};
+function form(){
+add(app,'h1','Closer e SDR');add(app,'p','Na Rayus, você vai buscar empresas, demonstrar a plataforma e fechar assinaturas. A remuneração inicial é 100% por comissão.\n\n30 perguntas em 6 etapas. Não inclua dados de clientes. Se não tiver experiência, escreva “sem histórico”.');
+let f=add(app,'form',''),step=0,id=crypto.randomUUID(),fields=[],pages=titles.map((title,k)=>{
+let s=add(f,'section','');add(s,'small','Etapa '+(k+1)+' de 6');let bar=add(s,'progress','');bar.max=6;bar.value=k+1;add(s,'h2',title);
+questions.slice(k*5,k*5+5).forEach(([q,o],i)=>{
+let n=k*5+i,l=add(s,'label',(n+1)+'. '+q),el=add(s,o===true?'textarea':o?'select':'input','');el.id=l.htmlFor='q'+n;fields.push(el);el.required=true;
+if(typeof o==='string'){add(el,'option','Selecione').value='';o.split('|').forEach(v=>add(el,'option',v))}
+else{el.maxLength=n<2?150:o?1000:230;el.oninput=()=>el.setCustomValidity(el.value.trim()?'':'Preencha este campo.')}
+});return s});
+let label=add(pages[5],'label',' Autorizo a Rayus a usar minhas respostas e meu contato para avaliar esta candidatura e falar comigo sobre a vaga.');let consent=document.createElement('input');consent.type='checkbox';consent.required=true;label.prepend(consent);
+let nav=add(f,'nav',''),back=button(nav,'Voltar',()=>show(step-1)),next=add(nav,'button','Continuar');
+function show(k){step=k;pages.forEach((p,i)=>{p.hidden=i!==k;p.querySelectorAll('input,textarea,select').forEach(x=>x.disabled=p.hidden)});back.hidden=!k;next.textContent=k===5?'Enviar candidatura':'Continuar';msg.textContent='';if(k||scrollY)pages[k].scrollIntoView()}
+show(0);f.onsubmit=async e=>{e.preventDefault();if(step<5)return show(step+1);
+next.disabled=back.disabled=true;next.textContent='Enviando…';msg.textContent='';
+try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({answers:fields.map(x=>x.value.trim()),id,consent:consent.checked})});
+if(r.status===429){msg.textContent='Limite de envios atingido. Tente mais tarde.';return}
+if(!r.ok||!(await r.json()).ok)throw Error();
+app.replaceChildren();add(app,'h1','Candidatura recebida');add(app,'p','Suas 30 respostas foram salvas. Obrigado pelo interesse em fazer parte da Rayus.');scrollTo(0,0)
+}catch{msg.textContent='Não foi possível confirmar o envio. Mantenha a página aberta e tente novamente.'}finally{back.disabled=next.disabled=false;next.textContent='Enviar candidatura'}}}
+async function panel(offset=0){
+app.replaceChildren();add(app,'h1','Candidaturas');msg.textContent='';let nav=add(app,'nav','');button(nav,'Atualizar',()=>panel());add(nav,'a','Abrir formulário').href='/selecao.html';
+try{let r=await fetch(url+'?offset='+offset,{cache:'no-store'});if(r.status===403){add(app,'p','Acesso exclusivo da conta proprietária. Entre na Rayus neste navegador e volte para atualizar o painel.');let a=add(app,'a','Entrar na Rayus');a.href='/';a.target='_blank';return}
+if(!r.ok)throw Error();let rows=await r.json();if(!rows.length)add(app,'p',offset?'Fim da lista.':'Nenhuma candidatura recebida até agora.');
+rows.forEach(({created_at,answers})=>{let a=add(app,'article',''),d=add(a,'details',''),s=add(d,'summary',answers[0]);add(s,'small',new Date(created_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' · '+answers[2]);
+button(d,'Imprimir / Salvar PDF',()=>{a.classList.add('printing');window.print();a.classList.remove('printing')});
+answers.forEach((v,i)=>{if(i%5===0)add(d,'h2',titles[i/5]);add(d,'strong',(i+1)+'. '+questions[i][0]);add(d,'p',v)})});
+let n=add(app,'nav','');if(offset)button(n,'Anteriores',()=>panel(offset-10));if(rows.length===10)button(n,'Próximas',()=>panel(offset+10))
+}catch{msg.textContent='Não foi possível carregar. Tente atualizar.'}}
+if(location.search==='?painel'){panel();onpagehide=()=>app.replaceChildren();onpageshow=e=>{if(e.persisted)panel()};window.addEventListener('storage',e=>{if(!e.key||e.key===window.RayusBrowser?.key)location.reload()})}else form()
+</script></html>
