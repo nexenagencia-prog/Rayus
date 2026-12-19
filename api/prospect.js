@@ -232,6 +232,7 @@ async function geographicCities(){
  return geoCities;
 }
 module.exports=async(req,res)=>{
+ if(req.query.demo)return require('../lib/rayus-demo')(req,res,searchPage,securityProtect);
  if(req.query.worker==='1')return prospectJobs.worker(req,res,searchPage,securityProtect);
  const securityUser=await require('../lib/rayus-auth').requireUser(req,res);if(!securityUser)return;
  if(req.query.job)return prospectJobs.handleJob(req,res,securityUser);
