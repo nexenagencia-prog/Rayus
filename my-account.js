@@ -109,7 +109,7 @@
  const goalWrites=new Map();
  function mountGoals(root,accountId){
   const card=el('article','ra-my-card rg');
-  root.querySelector('.ra-my-data').before(card);
+  root.querySelector('.ra-my-data').after(card);
   const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   const num=n=>n.toLocaleString('pt-BR');
   const line=(...nodes)=>{const div=el('div','rg-line');div.append(...nodes);return div};
@@ -131,19 +131,19 @@
     const d=await r.json();
     if(!active())return;
     if(!r.ok||d.accountId!==accountId)throw Error();
-    data=d;drawGoals();
+    data=d;data.settings.goal??=100000000;drawGoals();
    }catch{
     if(active())card.replaceChildren(line(small(op==='read'?'Não foi possível consultar suas metas.':'Alteração não confirmada. Confira o total antes de repetir.'),makeButton('Recarregar','',()=>run())));
    }finally{busy=false}
   }
   function edit(){
    const form=el('form'),grid=el('div','rg-grid'),preview=el('div','rg-preview');
-   const fields=[['team','Vendedores',1000],['daily','Vendas por dia por vendedor',100],['days','Dias úteis no mês',31],['price','Parcela em R$',10000000],['parts','Parcelas por venda',60],['months','Meses de projeção',24]];
+   const fields=[['goal','Meta mensal em R$',999999999999],['team','Vendedores',1000],['daily','Vendas por dia por vendedor',100],['days','Dias úteis no mês',31],['price','Parcela em R$',10000000],['parts','Parcelas por venda',60],['months','Meses de projeção',24]];
    for(const [key,title,max] of fields){
     const label=el('label','rg-muted',title),input=el('input');
     input.name=key;input.required=true;
-    if(key==='price'){
-     input.inputMode='decimal';input.pattern='[0-9]+([,.][0-9]{1,2})?';input.value=(data.settings.price/100).toFixed(2).replace('.',',');
+    if(key==='price'||key==='goal'){
+     input.inputMode='decimal';input.value=(data.settings[key]/100).toLocaleString('pt-BR',{minimumFractionDigits:2});
     }else{input.type='number';input.min=1;input.max=max;input.step=1;input.value=data.settings[key]}
     label.append(input);grid.append(label);
    }
@@ -151,44 +151,93 @@
     const s={};
     for(const [key,,max] of fields){
      const input=form.elements[key];
-     const value=key==='price'?Math.round(Number(input.value.replace(',','.'))*100):Number(input.value);
+     const raw=input.value.trim().replace(/^R\$\s*/,'');
+     const decimal=/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw)?raw.replaceAll('.','').replace(',','.'):
+      /^\d+\.\d{1,2}$/.test(raw)?raw:'';
+     const value=key==='price'||key==='goal'?Math.round(Number(decimal)*100):Number(input.value);
      if(!input.validity.valid||!Number.isSafeInteger(value)||value<1||value>max){
-      preview.textContent='Confira os campos. A parcela deve ficar entre R$ 0,01 e R$ 100.000,00.';return;
+      preview.textContent='Confira o campo '+fields.find(f=>f[0]===key)[1]+'.';return;
      }
      s[key]=value;
     }
-    const count=s.team*s.daily*s.days,total=count*s.price*s.parts;
-    preview.textContent=num(count)+' vendas/mês · '+money(total)+' por mês · '+money(total*s.months)+' em '+s.months+(s.months===1?' mês':' meses');
+    preview.replaceChildren(panel(s,true));
     return s;
    }
    const save=el('button','ra-my-primary','Salvar metas');save.type='submit';
-   form.append(grid,preview,line(makeButton('Cancelar','',drawGoals),save));
+   form.append(grid,line(makeButton('Cancelar','',drawGoals),save),preview);
    form.oninput=simulate;form.onsubmit=e=>{e.preventDefault();const s=simulate();if(s)run('save',s)};
    card.replaceChildren(el('h2','','Simulador de metas'),form);simulate();
   }
-  function drawGoals(){
-   const {settings:s,count,today,total,date,last}=data;
-   const daily=s.team*s.daily,target=daily*s.days,ticket=s.price*s.parts;
+  function panel(s,editing=false){
+   const {count,today,total,date,last}=data;
+   const ticket=s.price*s.parts,daily=s.team*s.daily,volume=daily*s.days;
+   const gap=Math.max(0,s.goal-total),left=Math.ceil(gap/ticket);
+   const needed=Math.ceil(s.goal/ticket),slots=s.team*s.days;
+   const rate=needed/slots,base=Math.floor(rate),extra=needed%slots;
+   const compact=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
    const month=new Date(date+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+   const wrap=el('div','rg-panel');
+   const metric=(label,value,caption)=>{
+    const block=el('div','rg-stat');block.append(small(label),el('strong','',value),small(caption));return block;
+   };
+   const hero=el('div','rg-hero');
+   const headline=el('div');
+   headline.append(small('Meta mensal · '+month),el('div','rg-goal',money(s.goal)));
+   const pct=100*total/s.goal;
    const progress=el('div','rg-track'),bar=el('div');
-   bar.style.width=Math.min(100,100*count/target)+'%';progress.append(bar);
-   const info=el('details'),summary=el('summary','', 'Projeções e cenários');
-   info.append(summary,small(s.team+' vendedores · '+s.days+' dias úteis · '+s.parts+' × '+money(s.price)+' por venda'));
-   for(const n of [...new Set([1,2,3,4,5,s.daily])].sort((a,b)=>a-b)){
-    const label=({1:'Mínima',3:'Ideal',5:'Alta performance'})[n];
-    const row=line(small(n+' por dia por vendedor'+(label?' · '+label:'')),el('span','',money(n*s.team*s.days*ticket)));
-    if(n===s.daily)row.classList.add('rg-selected');
-    info.append(row);
-   }
-   info.append(line(small(num(target*s.months)+' contratos em '+s.months+(s.months===1?' mês':' meses')),el('strong','',money(target*s.months*ticket))),small('R$ 1 milhão em '+num(Math.ceil(100000000/(daily*ticket)))+' dias úteis nesse ritmo. Valores brutos contratados, antes de taxas, comissões e despesas.'));
-   const actions=line(makeButton('Registrar venda','plus',()=>run('add'),'ra-my-primary'));
-   if(count)actions.append(makeButton('Desfazer última','',()=>{
-    actions.replaceChildren(small('Desfazer a venda de '+money(last[1])+' do dia '+last[0]+'?'),makeButton('Cancelar','',drawGoals),makeButton('Desfazer','',()=>run('undo')));
-   }));
-   const status=line(el('span','',num(count)+' de '+num(target)+' vendas'),small('Hoje · '+num(today)+' de '+num(daily)));
+   bar.style.width=Math.min(100,pct)+'%';progress.append(bar);
+   const status=line(el('span','rg-total',money(total)+' contratados'),small(compact(pct)+'% da meta'));
    status.setAttribute('aria-live','polite');
-   card.replaceChildren(line(el('h2','','Simulador de metas'),makeButton('Editar metas','edit',edit)),
-    small('Contratado em '+month),line(el('strong','rg-total',money(total)),small('Meta mensal de '+money(target*ticket))),progress,status,actions,info);
+   headline.append(status,progress,line(small(num(count)+' vendas no mês'),small(gap?'Faltam '+money(gap):'Meta atingida')));
+   hero.append(headline,metric('Vendas que faltam',num(left),gap?'com o preço atual':'Meta atingida'));
+   wrap.append(hero);
+   if(!editing){
+    const actions=line(makeButton('Registrar venda','plus',()=>run('add'),'ra-my-primary'),small('Hoje · '+num(today)+' de '+num(daily)+' no ritmo escolhido'));
+    if(count)actions.append(makeButton('Desfazer última','',()=>{
+     actions.replaceChildren(small('Desfazer a venda de '+money(last[1])+' do dia '+last[0]+'?'),makeButton('Cancelar','',drawGoals),makeButton('Desfazer','',()=>run('undo')));
+    }));
+    wrap.append(actions);
+   }
+   const pace=el('div','rg-pace');
+   pace.append(metric('Vendas por vendedor/dia',compact(rate),'Média para atingir a meta'),
+    metric('Vendas da equipe/dia',compact(needed/s.days),'Média em '+s.days+' dias úteis'),
+    metric('Valor por venda',money(ticket),s.parts+' × '+money(s.price)));
+   wrap.append(pace);
+   const plan=el('div','rg-plan');
+   plan.textContent='Para fechar '+num(needed)+' vendas em '+s.days+' dias úteis, '+
+    (extra?'distribua '+num(base*slots)+' vendas entre '+s.team+' vendedores ('+num(base)+' por dia para cada um) e mais '+num(extra)+' ao longo do mês.':
+    'cada vendedor precisa de '+num(base)+' por dia.') ;
+   if(base===0)plan.textContent='Divida '+num(needed)+' vendas entre '+s.team+' vendedores ao longo de '+s.days+' dias úteis.';
+   if(extra&&extra%s.team===0&&base>0)plan.textContent='Para atingir a meta, cada vendedor precisa fechar '+num(needed/s.team)+' vendas no mês. São '+base+' por dia, mais '+num(extra/s.team)+' extras por vendedor ao longo do mês.';
+   plan.textContent='Meta de '+num(needed)+' vendas ao preço atual. '+plan.textContent;
+   wrap.append(plan);
+   const table=el('table','rg-table');
+   const head=table.createTHead().insertRow();
+   for(const label of ['Por vendedor/dia','Equipe/dia','Vendas/mês','Contratado/mês'])head.append(el('th','',label));
+   const body=table.createTBody();
+   for(const n of [...new Set([1,2,3,4,5,...(rate>5?[6]:[]),s.daily,Math.ceil(rate)])].sort((a,b)=>a-b)){
+    const row=body.insertRow(),sum=n*slots*ticket;
+    const label=({1:'Mínima',3:'Ideal',5:'Alta performance'})[n];
+    const cell=row.insertCell();
+    cell.append(el('strong','',num(n)));
+    if(label)cell.append(small(label));
+    if(n===s.daily)row.className='rg-selected';
+    row.insertCell().textContent=num(n*s.team);
+    row.insertCell().textContent=num(n*slots);
+    const amount=row.insertCell();amount.append(el('span','',money(sum)));
+    if(n===Math.ceil(rate))amount.append(small('Atinge a meta'));
+   }
+   const title=line(el('strong','','Cenários de vendas'),small(s.team+' vendedores · '+s.days+' dias úteis'));
+   wrap.append(title,table);
+   const forecast=el('div','rg-forecast');
+   const duration=s.months+(s.months===1?' mês':' meses');
+   forecast.append(metric('Projeção em '+duration,money(volume*ticket*s.months),num(volume*s.months)+' contratos'),
+    metric('Prazo para atingir a meta',num(Math.ceil(s.goal/(daily*ticket)))+' dias úteis',num(s.daily)+' vendas por vendedor/dia'));
+   wrap.append(forecast,small('O cenário destacado mostra o ritmo escolhido. Valores brutos contratados, antes de taxas, comissões e despesas.'));
+   return wrap;
+  }
+  function drawGoals(){
+   card.replaceChildren(line(el('h2','','Simulador de metas'),makeButton('Editar metas','edit',edit)),panel(data.settings));
   }
   run();
  }
@@ -198,16 +247,39 @@
  .rg-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
  .rg>.rg-line:first-child{margin-bottom:10px}
  .rg-muted{color:var(--muted,#aaa);font-size:12px}
- .rg-total{font-size:clamp(22px,3vw,29px);letter-spacing:-.04em;font-weight:500}
- .rg-track{height:4px;border-radius:4px;background:var(--line,#333);margin:9px 0;overflow:hidden}
- .rg-track div{background:currentColor;height:100%;min-width:0}
- .rg [aria-live]+div{margin-top:14px;justify-content:flex-start}
- .rg details{margin-top:14px;border-top:1px solid var(--line,#333)}
- .rg summary{cursor:pointer;padding-top:12px;font-size:13px}
- .rg details[open] summary{margin-bottom:10px}
- .rg details .rg-line{padding:8px 0;border-bottom:1px solid var(--line,#333)}
- .rg details>span:last-child{display:block;margin-top:10px}
- .rg-selected,.rg-selected span{color:inherit;font-weight:600}
+ .rg-panel{container-type:inline-size}
+ .rg-hero,.rg-pace,.rg-forecast{display:grid;gap:16px;align-items:center;margin:18px 0}
+ .rg-hero{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+ .rg-goal{font-size:clamp(31px,6cqw,54px);font-weight:550;letter-spacing:-.055em;line-height:1.2;margin:4px 0 12px}
+ .rg-track{height:5px;border-radius:6px;background:var(--line,#333);margin:8px 0;overflow:hidden}
+ .rg-track div{background:currentColor;height:100%}
+ .rg-stat{display:grid;gap:4px;min-width:0}
+ .rg-stat strong{font-size:clamp(19px,3cqw,27px);font-weight:520;letter-spacing:-.035em;line-height:1.2}
+ .rg-hero .rg-stat{border-left:1px solid var(--line,#333);padding-left:24px}
+ .rg-hero .rg-stat strong{font-size:clamp(32px,5cqw,46px)}
+ .rg-hero+.rg-line{justify-content:flex-start;gap:14px}
+ .rg-pace{grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line,#333);padding-top:18px}
+ .rg-plan{margin-bottom:24px;color:var(--muted,#bbb)}
+ .rg-forecast{grid-template-columns:1fr 1fr;background:#ffffff07;padding:16px;border-radius:12px;border:1px solid var(--line,#333)}
+ .ra-my .rg-table{display:table;color:var(--text,#eee);width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;margin-top:12px;font-size:13px}
+ .ra-my .rg-table :is(th,td){font:inherit;text-align:right;border:0;border-bottom:1px solid var(--line,#333);padding:10px 6px;white-space:normal;overflow-wrap:anywhere;background:transparent;color:inherit}
+ .ra-my .rg-table th{font-size:12px;color:var(--muted,#aaa)}
+ .ra-my .rg-table :is(th,td):first-child{text-align:left;width:30%}
+ .ra-my .rg-table :is(th,td):last-child{width:32%}
+ .rg-table td:first-child span{margin-left:9px}
+ .rg-table td:last-child .rg-muted{display:block}
+ .ra-my .rg-table .rg-selected td{background:#ffffff14;font-weight:600}
+ @container(max-width:590px){
+ .rg-hero,.rg-forecast{grid-template-columns:1fr}
+ .rg-hero .rg-stat,.rg-pace .rg-stat{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border:0;padding:0}
+ .rg-hero .rg-stat strong,.rg-pace .rg-stat strong{font-size:18px;margin-left:auto}
+ .rg-pace{grid-template-columns:1fr;gap:10px}
+ .rg-pace .rg-stat span:last-child{width:100%}
+ .ra-my .rg-table :is(th,td){padding:10px 3px;font-size:12px}
+ .ra-my .rg-table :is(th,td):nth-child(2){display:none}
+ .ra-my .rg-table :is(th,td):last-child{width:43%}
+ .rg-table td:first-child span{display:block;margin:0;font-size:11px}
+ }
  .rg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:14px 0}
  .rg-grid label{display:flex;flex-direction:column;justify-content:flex-end;gap:5px}
  .ra-my .rg input{width:100%;min-width:0;padding:9px 10px;font:inherit;font-size:16px;border-radius:8px;background:transparent;color:var(--text,#eee);border:1px solid var(--line,#444)}
