@@ -48,7 +48,10 @@ module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const action=String(req.query.action||'session'),signup=false;
  try{
-  if(req.method==='GET'&&action==='session'){const u=await getUser(req,{strict:true});return res.status(200).json({user:u?info(u):null,signup});}
+  if(req.method==='GET'&&action==='session'){const u=await getUser(req,{strict:true});// The owner's entitlement is the same server-side rule as billing/status.
+   // Only emit it after the strict, browser-bound session check succeeds.
+   const startupAccess=u&&process.env.RAYUS_OWNER_ID===u.id?{accountId:u.id,available:true,active:true,owner:true,plan:'business'}:null;
+   return res.status(200).json({user:u?info(u):null,signup,startupAccess});}
   if(req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
   const securityAction=['login','signup','recover','confirm'].includes(action)?action:action==='resend'?'recover':action==='complete-link'?'confirm':['account-password','account-email','password','reset'].includes(action)?'account':null;
