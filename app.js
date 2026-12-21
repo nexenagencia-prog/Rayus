@@ -1721,7 +1721,7 @@ const rwDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()
 function rwData(){return Array.isArray(state.taskBoards)?state.taskBoards:[]}
 function rwBoard(){return rwData().find(b=>b.id===rwSelected)||rwData()[0]}
 function rwNewBoard(name){return {id:uid(),name,rwDefaultsApplied:true,columns:[{id:uid(),name:'Novas tarefas',inbox:true},{id:uid(),name:'A fazer'},{id:uid(),name:'Em análise'},{id:uid(),name:'Esperando resposta'},{id:uid(),name:'Concluído',done:true},{id:uid(),name:'Reavaliar'}],tasks:[]}}
-function rwChange(fn,redraw=true){const old=state.taskBoards;const next=JSON.parse(JSON.stringify(rwData()));fn(next);state.taskBoards=next;if(!save()){state.taskBoards=old;return false}if(redraw)render();return true}
+function rwChange(fn,redraw=true){const old=state.taskBoards;const next=JSON.parse(JSON.stringify(rwData()));fn(next);state.taskBoards=next;if(!save()){state.taskBoards=old;return false}rwDeckSync();if(redraw)render();return true}
 function rwUpdate(id,fn,redraw=true){return rwChange(bs=>{const b=bs.find(x=>x.id===id);if(b)fn(b)},redraw)}
 function rwDone(b,t){return !!b.columns.find(c=>c.id===t.column)?.done}
 function rwDue(b,t){return t.due&&!rwDone(b,t)&&t.due<=rwDate()}
@@ -2131,14 +2131,98 @@ function rwReminders(){
  }
  return items;
 }
+let rwDeckSync=()=>{};
 function rwWelcomeReminder(){
- if(document.hidden){document.addEventListener('visibilitychange',rwWelcomeReminder,{once:true});return}
- const pending=rwReminders().filter(a=>!a.read);
- if(!pending.length||!$('#crmAlertPanel')?.hidden)return;
- const extra=pending.length-1;
- notify(pending[0].message+(extra?' Mais '+extra+(extra===1?' tarefa no sino.':' tarefas no sino.') :''),8500);
+ if($('#rwDeck'))return;
+ const style=document.createElement('style');
+ style.textContent=`
+ #rwDeck{position:fixed;z-index:69;bottom:calc(22px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(394px,calc(100vw - 24px));max-height:75dvh;overflow:auto;box-sizing:border-box;background:linear-gradient(125deg,#203331,#151b1e 55%);color:#f6faf9;border:1px solid #ffffff26;border-radius:20px;padding:12px 16px 16px;box-shadow:0 12px 42px #0006;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;touch-action:pan-y}
+ #rwDeck[hidden],#rwDeck [hidden],body:has(dialog[open],.shell[hidden],.shell[inert],#toast.show,#crmAlertPanel:not([hidden])) #rwDeck{display:none!important}
+ #rwDeck header,#rwDeck footer{display:flex;align-items:center;gap:4px;background:none;padding:0;position:static;border:0;margin:0;height:auto}
+ #rwDeck header{color:#a3efdb;font-size:12px;font-weight:600}
+ #rwDeck button{display:inline-grid;place-items:center;min-width:36px;width:auto;height:38px;min-height:0;background:transparent;border:0;padding:0 7px;border-radius:11px;box-shadow:none;color:#d4dedc;font-weight:500;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;font-size:13px;cursor:pointer}
+ #rwDeck button:hover,#rwDeck button:focus-visible{background:#ffffff15}
+ #rwDeck svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+ #rwDeck .rd-count{margin-left:auto;color:#bfccc9;font-variant-numeric:tabular-nums}
+ #rwDeck .rd-copy{margin:6px 0 14px;overflow-wrap:anywhere}
+ #rwDeck .rd-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:19px;line-height:1.25;font-weight:600;letter-spacing:-.35px;margin:4px 0 7px}
+ #rwDeck .rd-meta,#rwDeck .rd-intro{font-size:13px;color:#bbc9c7}
+ #rwDeck .rd-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #rwDeck button.rd-open{background:#a3efdb;color:#102421;padding:0 14px;font-weight:600}
+ #rwDeck button.rd-next,#rwDeck button.rd-prev{border:1px solid #ffffff25}
+ #rwDeck .rd-prev{margin-left:auto}
+ @media(max-width:680px){#rwDeck{bottom:calc(75px + env(safe-area-inset-bottom,0px));padding:9px 13px 13px}#rwDeck button{height:40px}}
+ @media(max-width:360px){#rwDeck footer{gap:2px}#rwDeck button.rd-open{padding:0 9px}}
+ `;
+ document.head.append(style);
+ const deck=document.createElement('aside');
+ deck.id='rwDeck';deck.hidden=true;deck.setAttribute('aria-label','Tarefas a fazer');
+ const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
+ const btn=(key,label,path)=>'<button type="button" class="rd-'+key+'" aria-label="'+label+'" title="'+label+'">'+(path?icon(path):label)+'</button>';
+ deck.innerHTML='<header>'+icon('M4 12l5 5L20 6')+' A fazer<span class="rd-count"></span>'+btn('pause','Pausar troca automática','M8 5v14M16 5v14')+btn('close','Fechar lembretes','M6 6l12 12M18 6L6 18')+'</header><div class="rd-copy"><div class="rd-intro"></div><div class="rd-title"></div><div class="rd-meta"></div></div><footer>'+btn('open','Abrir tarefa')+btn('skip','Dispensar')+btn('prev','Tarefa anterior','M15 5l-7 7 7 7')+btn('next','Próxima tarefa','M9 5l7 7-7 7')+'</footer>';
+ document.body.append(deck);
+ const el=k=>deck.querySelector('.rd-'+k);
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let paused=reduced,index=0,id='',timer,signature='',touch=null,hover=false;
+ function schedule(){
+  clearTimeout(timer);
+  if(!paused&&!deck.hidden&&!el('next').hidden)timer=setTimeout(()=>{
+   if(document.hidden||!deck.getClientRects().length||hover||touch||deck.matches(':has(:focus-visible)'))schedule();
+   else sync(1);
+  },8000);
+ }
+ function sync(step=0){
+  const list=rwReminders().filter(a=>!a.read),n=list.length;
+  if(!n){deck.hidden=true;signature=id='';index=0;clearTimeout(timer);return}
+  const pos=list.findIndex(a=>a.id===id);
+  index=((pos<0?Math.min(index,n-1):pos)+step+n)%n;
+  const {task,board,id:key}=list[index];
+  const name=$('#rayusProfileGreeting')?.title?.trim().split(/\s+/)[0];
+  const sig=JSON.stringify([key,index,n,task.title,board.name,task.due,task.priority,name]);
+  if(signature===sig)return;
+  signature=sig;id=key;deck.hidden=false;
+  for(const k of ['pause','prev','next','count'])el(k).hidden=n===1;
+  el('count').textContent=(index+1)+' / '+n;
+  el('intro').textContent=name?name+', não procrastine!':'Não procrastine!';
+  el('title').textContent=task.title;el('title').title=task.title;
+  const due=task.due?(task.due===rwDate()?'Hoje':(task.due<rwDate()?'Em atraso · ':'Prazo ')+task.due.split('-').reverse().join('/')):'';
+  el('meta').textContent=[due,task.priority==='Urgente'?'Urgente':task.priority==='Alta'?'Prioridade alta':'',board.name].filter(Boolean).join(' · ');
+  if(!reduced)el('copy').animate([{opacity:0,transform:'translateX('+(step<0?-26:26)+'px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
+  schedule();
+ }
+ function pause(value){
+  paused=value;
+  const label=value?'Retomar troca automática':'Pausar troca automática';
+  el('pause').title=label;el('pause').setAttribute('aria-label',label);
+  el('pause').innerHTML=icon(value?'M7 4l12 8-12 8z':'M8 5v14M16 5v14');
+  schedule();
+ }
+ el('close').onclick=()=>{clearTimeout(timer);rwDeckSync=()=>{};deck.remove()};
+ el('pause').onclick=()=>pause(!paused);
+ el('prev').onclick=()=>sync(-1);
+ el('next').onclick=()=>sync(1);
+ function act(open){
+  const item=rwReminders().find(a=>a.id===id&&!a.read);
+  if(!item)return sync();
+  rwReminderRead.add(id);updateCrmAlerts();
+  if(open)rwEditTask(item.board,item.task.column,item.task);
+ }
+ el('open').onclick=()=>act(true);
+ el('skip').onclick=()=>act(false);
+ deck.onpointerenter=e=>{hover=e.pointerType==='mouse'};
+ deck.onpointerleave=()=>{hover=false};
+ deck.addEventListener("touchstart",e=>{touch=e.touches[0]},{passive:true});
+ deck.addEventListener("touchcancel",()=>{touch=null});
+ deck.addEventListener("touchend",e=>{
+  if(!touch)return;
+  const end=e.changedTouches[0],x=end.clientX-touch.clientX,y=end.clientY-touch.clientY;touch=null;
+  if(Math.abs(x)>40&&Math.abs(x)>Math.abs(y)){if(e.cancelable)e.preventDefault();sync(x<0?1:-1)}
+ },{passive:false});
+ deck.onkeydown=e=>{if(e.key==='ArrowLeft')sync(-1);if(e.key==='ArrowRight')sync(1);if(e.key==='Escape')el('close').click()};
+ rwDeckSync=()=>sync();pause(paused);sync();
 }
 function updateCrmAlerts(){
+ rwDeckSync();
  const root=$('#crmNotifications');if(!root)return;updateCrmCountdown();
  const alerts=[...rwReminders(),...crmAlerts()],unreadAlerts=alerts.filter(a=>!a.read),unread=unreadAlerts.length;
  const bell=root.querySelector('.crm-bell');
