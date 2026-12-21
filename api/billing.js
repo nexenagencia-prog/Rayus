@@ -12,7 +12,7 @@ const introPixPlan=id=>id==='start'||id==='z01'||id==='r0';
 const entitlement=id=>['z01','r0'].includes(id)?'start':id;
 const env=process.env,base='https://rayus.space',notification=base+'/api/billing?action=webhook';
 const ready=()=>env.RAYUS_BILLING_ACTIVE==='1'&&!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL&&env.MP_ACCESS_TOKEN.startsWith('APP_USR-');
-const annualAllowed=id=>id==='start'||(id==='pro'&&env.RAYUS_R2_ANNUAL_ACTIVE==='1'&&env.RAYUS_R2_ANNUAL_CENTS===String(PLANS.pro.annual));
+const annualAllowed=id=>id==='business'||id==='start'||(id==='pro'&&env.RAYUS_R2_ANNUAL_ACTIVE==='1'&&env.RAYUS_R2_ANNUAL_CENTS===String(PLANS.pro.annual));
 // Annual vouchers are explicit server-side amounts, in cents, and never increase the published price.
 function annualVoucher(plan,code){if(plan?.id!=='start'||typeof code!=='string')return null;const normalized=code.trim().toUpperCase();if(!/^[A-Z0-9_-]{1,32}$/.test(normalized))return null;if(normalized==='R10')return {valid:true,amountCents:plan.annual,installmentEstimate:plan.annualInstallmentEstimate};let rules;try{rules=JSON.parse(env.RAYUS_ANNUAL_VOUCHERS||'{}')}catch{return null}if(!rules||typeof rules!=='object'||!Object.hasOwn(rules,normalized))return null;const amountCents=rules[normalized];if(!Number.isInteger(amountCents)||amountCents<100||amountCents>=plan.annual)return null;return {valid:true,amountCents,installmentEstimate:Math.round(plan.annualInstallmentEstimate*amountCents/plan.annual)}}
 function monthlyVoucher(plan,code){return plan?.id==='pro'&&typeof code==='string'&&code.trim().toUpperCase()==='R10'?{valid:true,amountCents:39900}:null;}
@@ -77,7 +77,7 @@ async function expiredLegacyStart(o){
  return Array.isArray(payments.results)&&payments.results.length===0&&Number(payments.paging?.total)===0;
 }
 async function retryableGuestStart(o){
- if(!o||!(introPixPlan(orderPlan(o).id)||(o.plan==='pro'&&['intro','annual'].includes(o.kind)))||!(['intro','annual'].includes(o.kind)||(o.plan==='r0'&&o.kind==='monthly'))||o.approved_at||o.state==='approved'||o.state==='refunded')return false;
+ if(!o||!(introPixPlan(orderPlan(o).id)||(['pro','business'].includes(o.plan)&&['intro','annual'].includes(o.kind)))||!(['intro','annual'].includes(o.kind)||(o.plan==='r0'&&o.kind==='monthly'))||o.approved_at||o.state==='approved'||o.state==='refunded')return false;
  if(await expiredLegacyStart(o))return true;
  if(!o.payment_id||(!pixIntro(o)&&!directCard(o)))return false;
  const p=await mp('/v1/payments/'+o.payment_id);
@@ -115,7 +115,7 @@ module.exports=async(req,res)=>{
    if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});
    const plan=getPlan(req.query.plan===undefined?'start':req.query.plan);
    const kind=req.query.period==='annual'?'annual':plan?.id==='r0'?'monthly':'intro';
-   if(!plan||(plan.id==='z01'&&!courtesyAllowed(req))||(kind==='annual'&&!['start','pro'].includes(plan.id)))return res.status(400).json({error:'Plano inválido.'});
+   if(!plan||(plan.id==='z01'&&!courtesyAllowed(req))||(kind==='annual'&&!['start','pro','business'].includes(plan.id)))return res.status(400).json({error:'Plano inválido.'});
    const scoped=cookie(req,planCookie(plan.id,kind));
    if(plan.id==='start'&&req.query.entry==='1'){
     const legacy=kind==='intro'?cookie(req,guestCookie):null;
@@ -155,7 +155,7 @@ module.exports=async(req,res)=>{
    }
    if(o){if(o.guest_email!==email)return res.status(409).json({error:'Já existe uma contratação em andamento neste navegador. Para contratar com outro e-mail, abra o link em uma janela privativa.'});return res.status(200).json(await guestView(o));}
    if(!validToken(token))return res.status(409).json({error:'Atualize esta página antes de iniciar o pagamento.'});
-   const card=wantsCard?await validateCard(data.card,annual?12:1):null;if(wantsCard&&!card)return res.status(400).json({error:'Confira os dados do cartão e tente novamente.'});
+   const card=wantsCard?await validateCard(data.card,chosen.id==='business'?10:annual?12:1):null;if(wantsCard&&!card)return res.status(400).json({error:'Confira os dados do cartão e tente novamente.'});
    await sellerId();if(chosen.id==='z01'){const methods=await mp('/v1/payment_methods');const method=Array.isArray(methods)?methods.find(m=>m.id==='pix'):null;if(!method||method.status!=='active'||(Number.isFinite(Number(method.min_allowed_amount))&&Number(method.min_allowed_amount)>0.01))return res.status(409).json({error:'O Mercado Pago não disponibilizou Pix de R$ 0,01 para esta conta. Nenhuma cobrança foi criada.'});}const hash=hashToken(token);
    try{o=(await db('','POST',{kind,plan:chosen.id,amount_cents:payable,terms_version:wantsCard?cardVersion:'monthly-2026-12-v1',guest_email:email,guest_full_name:purchaseBuyer?[purchaseBuyer.first_name,purchaseBuyer.last_name].join(' ').slice(0,120):null,guest_claim_hash:hash}))[0];}catch(e){if(e.status===409){o=(await db('?guest_claim_hash=eq.'+hash+'&plan=eq.'+chosen.id+'&kind=eq.'+kind+'&user_id=is.null&limit=1'))[0];if(o&&o.guest_email===email)return res.status(200).json(await guestView(o));return res.status(409).json({error:'Já existe um pedido em processamento. Verifique novamente.'});}throw e;}
    if(!o||!uuid(o.id))throw Error('Pedido inválido.');
@@ -168,7 +168,7 @@ module.exports=async(req,res)=>{
    const adminRole=await require('../lib/rayus-admin').role(user.id).catch(()=>null);if(adminRole==='support')return res.status(200).json({available:true,active:true,owner:false,plan:'support',activeUntil:null});
    const grant=complimentaryPlan(user);if(grant)return res.status(200).json({available:true,active:true,activeUntil:null,plan:grant,complimentary:true,annualAmountCents:null,next:null,canRenew:false,current:null,owner:false});
    if(!ready())return res.status(200).json({available:false,active:false});
-   const existing=await orders(user.id);if(!existing.some(active)){const prior=existing.some(o=>o.kind==='intro'&&o.approved_at),candidates=[];for(const plan of Object.keys(PLANS)){if(prior&&plan==='start')continue;const guest=await guestOrder(req,plan,plan==='r0'?'monthly':'intro');if(guest&&guest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(guest);if(active(r.o))candidates.push(r.o);}}for(const plan of ['start','pro']){const annualGuest=await guestOrder(req,plan,'annual');if(annualGuest&&annualGuest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(annualGuest);if(active(r.o))candidates.push(r.o);}}if(candidates.length===1)await update(candidates[0].id,{user_id:user.id,guest_claim_hash:null,...(prior&&candidates[0].kind==='intro'?{kind:'monthly'}:{})},'&user_id=is.null');}
+   const existing=await orders(user.id);if(!existing.some(active)){const prior=existing.some(o=>o.kind==='intro'&&o.approved_at),candidates=[];for(const plan of Object.keys(PLANS)){if(prior&&plan==='start')continue;const guest=await guestOrder(req,plan,plan==='r0'?'monthly':'intro');if(guest&&guest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(guest);if(active(r.o))candidates.push(r.o);}}for(const plan of ['start','pro','business']){const annualGuest=await guestOrder(req,plan,'annual');if(annualGuest&&annualGuest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(annualGuest);if(active(r.o))candidates.push(r.o);}}if(candidates.length===1)await update(candidates[0].id,{user_id:user.id,guest_claim_hash:null,...(prior&&candidates[0].kind==='intro'?{kind:'monthly'}:{})},'&user_id=is.null');}
    let rows=await orders(user.id);const pending=rows.find(o=>['creating','pending'].includes(o.state));let current=null;if(pending){const r=await refreshOrder(pending);current=await view(r.o,r.p);rows=rows.map(o=>o.id===r.o.id?r.o:o);}
    const paid=rows.filter(active).sort((a,b)=>Date.parse(b.active_until)-Date.parse(a.active_until))[0],intro=rows.find(o=>o.kind==='intro'&&o.approved_at),last=rows.filter(o=>o.state==='approved'&&o.approved_at).sort((a,b)=>Date.parse(b.approved_at)-Date.parse(a.approved_at))[0],plan=entitlement(orderPlan(paid||last||intro).id);
    return res.status(200).json({available:true,active:!!paid,activeUntil:paid?.active_until||null,plan,annualAmountCents:plan==='start'?(intro&&intro.plan!=='z01'?annualPrice(intro):PLANS.start.annual):null,next:current?.kind||(plan!=='start'?'monthly':intro?'annual':'intro'),canRenew:plan==='start'&&!!intro&&!paid&&intro.state==='approved',current,owner:env.RAYUS_OWNER_ID===user.id});

@@ -3,8 +3,8 @@ const {protect:securityProtect}=require('../lib/rayus-security');
 const {cookie,cookieName,refreshName,request,getUser,setSession,clearSession,originOK,binding,proof}=require('../lib/rayus-auth');
 const {createHash}=require('node:crypto');
 async function approvedCheckout(req,email,plan){
- if(!['start','pro','business','start-annual','pro-annual','z01','r0'].includes(plan))return null;
- const annual=plan==='start-annual'||plan==='pro-annual',dbPlan=annual?plan.slice(0,-7):plan;
+ if(!['start','pro','business','start-annual','pro-annual','business-annual','z01','r0'].includes(plan))return null;
+ const annual=plan==='start-annual'||plan==='pro-annual'||plan==='business-annual',dbPlan=annual?plan.slice(0,-7):plan;
  const key=process.env.RAYUS_DB_SERVICE_ROLE_KEY;if(!key)return null;
  for(const token of (annual?[cookie(req,'__Host-rayus-purchase-'+dbPlan+'-annual')]:['z01','r0'].includes(plan)?[cookie(req,'__Host-rayus-purchase-'+plan)]:[cookie(req,'__Host-rayus-purchase-'+plan),cookie(req,'__Host-rayus-purchase')])){
  if(!/^[a-f0-9]{64}$/.test(token))continue;
