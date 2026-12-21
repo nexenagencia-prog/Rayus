@@ -2136,71 +2136,64 @@ function rwWelcomeReminder(){
  if($('#rwDeck'))return;
  const style=document.createElement('style');
  style.textContent=`
- #rwDeck{position:fixed;z-index:69;top:calc(76px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(394px,calc(100vw - 24px));max-height:min(75dvh,calc(100dvh - 92px - env(safe-area-inset-top,0px)));overflow:auto;box-sizing:border-box;background:linear-gradient(125deg,#203331,#151b1e 55%);color:#f6faf9;border:1px solid #ffffff26;border-radius:20px;padding:12px 16px 16px;box-shadow:0 12px 42px #0006;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;touch-action:pan-y}
- #rwDeck[hidden],#rwDeck [hidden],body:has(dialog[open],.shell[hidden],.shell[inert],#toast.show,#crmAlertPanel:not([hidden])) #rwDeck{display:none!important}
- #rwDeck header,#rwDeck footer{display:flex;align-items:center;gap:4px;background:none;padding:0;position:static;border:0;margin:0;height:auto}
- #rwDeck header{color:#a3efdb;font-size:12px;font-weight:600}
- #rwDeck button{display:inline-grid;place-items:center;min-width:36px;width:auto;height:38px;min-height:0;background:transparent;border:0;padding:0 7px;border-radius:11px;box-shadow:none;color:#d4dedc;font-weight:500;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;font-size:13px;cursor:pointer}
- #rwDeck button:hover,#rwDeck button:focus-visible{background:#ffffff15}
- #rwDeck svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
- #rwDeck .rd-count{margin-left:auto;color:#bfccc9;font-variant-numeric:tabular-nums}
- #rwDeck .rd-copy{margin:6px 0 14px;overflow-wrap:anywhere}
- #rwDeck .rd-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:19px;line-height:1.25;font-weight:600;letter-spacing:-.35px;margin:4px 0 7px}
- #rwDeck .rd-meta,#rwDeck .rd-intro{font-size:13px;color:#bbc9c7}
- #rwDeck .rd-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- #rwDeck button.rd-open{background:#a3efdb;color:#102421;padding:0 14px;font-weight:600}
- #rwDeck button.rd-next,#rwDeck button.rd-prev{border:1px solid #ffffff25}
- #rwDeck .rd-prev{margin-left:auto}
- @media(max-width:680px){#rwDeck{padding:9px 13px 13px}#rwDeck button{height:40px}}
- @media(max-width:360px){#rwDeck footer{gap:2px}#rwDeck button.rd-open{padding:0 9px}}
+ #rwDeck{position:fixed;z-index:69;width:min(280px,calc(100vw - 24px));box-sizing:border-box;padding:9px 13px 10px;border-radius:17px;border:1px solid #ffffff38;background:rgba(27,29,33,.88);color:#fff;box-shadow:0 8px 26px #0002;font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;overflow:auto}
+ @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#rwDeck{background:rgba(25,27,31,.68);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}}
+  #rwDeck[hidden],#rwDeck [hidden],body:has(dialog[open],.shell[hidden],.shell[inert],#toast.show,#crmAlertPanel:not([hidden])) #rwDeck{display:none!important}
+ #rwDeck .rd-intro,#rwDeck .rd-meta{font-size:12px;color:#ffffffe0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #rwDeck .rd-title{font-size:15px;font-weight:600;letter-spacing:-.2px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:3px 0}
+ #rwDeck button{font:inherit;cursor:pointer;min-height:0;min-width:0;width:auto;height:32px;padding:0 9px;border:0;background:transparent;box-shadow:none;border-radius:10px;color:inherit}
+ #rwDeck button:hover,#rwDeck button:focus-visible{background:#ffffff24}
+ #rwDeck button.rd-close{float:right;margin:-5px -7px 0 4px;width:32px;font-size:18px}
+ #rwDeck button.rd-open{background:#ffffff1f;margin:7px 3px 0 -2px;font-weight:500}
  `;
  document.head.append(style);
  const deck=document.createElement('aside');
  deck.id='rwDeck';deck.hidden=true;deck.setAttribute('aria-label','Tarefas a fazer');
- const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
- const btn=(key,label,path)=>'<button type="button" class="rd-'+key+'" aria-label="'+label+'" title="'+label+'">'+(path?icon(path):label)+'</button>';
- deck.innerHTML='<header>'+icon('M4 12l5 5L20 6')+' A fazer<span class="rd-count"></span>'+btn('pause','Pausar troca automática','M8 5v14M16 5v14')+btn('close','Fechar lembretes','M6 6l12 12M18 6L6 18')+'</header><div class="rd-copy"><div class="rd-intro"></div><div class="rd-title"></div><div class="rd-meta"></div></div><footer>'+btn('open','Abrir tarefa')+btn('skip','Dispensar')+btn('prev','Tarefa anterior','M15 5l-7 7 7 7')+btn('next','Próxima tarefa','M9 5l7 7-7 7')+'</footer>';
+ deck.innerHTML='<button type="button" class="rd-close" aria-label="Fechar lembretes">×</button><div class="rd-copy"><div class="rd-intro"></div><div class="rd-title"></div><div class="rd-meta"></div></div><button type="button" class="rd-open">Abrir tarefa</button><button type="button" class="rd-skip">Dispensar</button>';
  document.body.append(deck);
  const el=k=>deck.querySelector('.rd-'+k);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let paused=reduced,index=0,id='',timer,signature='',touch=null,hover=false;
- function schedule(){
-  clearTimeout(timer);
-  if(!paused&&!deck.hidden&&!el('next').hidden)timer=setTimeout(()=>{
-   if(document.hidden||!deck.getClientRects().length||hover||touch||deck.matches(':has(:focus-visible)'))schedule();
-   else sync(1);
-  },8000);
+ const shown=new Set();
+ let id='',timer;
+ const observer=new ResizeObserver(position);
+ function stop(){observer.disconnect();window.removeEventListener("scroll",position,true);window.removeEventListener("resize",position)}
+ function position(){
+  if(deck.hidden)return;
+  const bell=$('#crmNotifications .crm-bell')?.getBoundingClientRect();
+  const top=bell?.bottom+8,w=document.documentElement.clientWidth;
+  const visible=bell?.width&&bell.bottom>0&&top<innerHeight-60;
+  deck.style.visibility=visible?'visible':'hidden';
+  if(visible){
+   deck.style.top=top+'px';
+   deck.style.left=Math.max(12,Math.min(w-12,bell.right)-deck.offsetWidth)+'px';
+   deck.style.maxHeight=(innerHeight-top-8)+'px';
+  }
+
  }
- function sync(step=0){
-  const list=rwReminders().filter(a=>!a.read),n=list.length;
-  if(!n){deck.hidden=true;signature=id='';index=0;clearTimeout(timer);return}
-  const pos=list.findIndex(a=>a.id===id);
-  index=((pos<0?Math.min(index,n-1):pos)+step+n)%n;
-  const {task,board,id:key}=list[index];
+ function sync(){
+  const list=rwReminders().filter(a=>!a.read&&!shown.has(a.id));
+  const item=list.find(a=>a.id===id)||list[0];
+  if(!item){clearTimeout(timer);stop();deck.hidden=true;id='';return}
+  const {task,board,id:key}=item;
+  const changed=key!==id;
+  id=key;
   const name=$('#rayusProfileGreeting')?.title?.trim().split(/\s+/)[0];
-  const sig=JSON.stringify([key,index,n,task.title,board.name,task.due,task.priority,name]);
-  if(signature===sig)return;
-  signature=sig;id=key;deck.hidden=false;
-  for(const k of ['pause','prev','next','count'])el(k).hidden=n===1;
-  el('count').textContent=(index+1)+' / '+n;
   el('intro').textContent=name?name+', não procrastine!':'Não procrastine!';
   el('title').textContent=task.title;el('title').title=task.title;
   const due=task.due?(task.due===rwDate()?'Hoje':(task.due<rwDate()?'Em atraso · ':'Prazo ')+task.due.split('-').reverse().join('/')):'';
   el('meta').textContent=[due,task.priority==='Urgente'?'Urgente':task.priority==='Alta'?'Prioridade alta':'',board.name].filter(Boolean).join(' · ');
-  if(!reduced)el('copy').animate([{opacity:0,transform:'translateX('+(step<0?-26:26)+'px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
-  schedule();
+  if(!changed)return;
+  if(deck.hidden){deck.hidden=false;observer.observe(document.documentElement);observer.observe(deck);
+   const bell=$('#crmNotifications .crm-bell');if(bell)observer.observe(bell);
+   window.addEventListener("scroll",position,true);window.addEventListener("resize",position);position()}
+  if(!reduced)el('copy').animate([{opacity:0,transform:'translateX(6px)'},{opacity:1,transform:'none'}],{duration:160,easing:'ease-out'});
+  clearTimeout(timer);
+  timer=setTimeout(function advance(){
+   if(document.hidden||!deck.getClientRects().length||deck.style.visibility==='hidden'){timer=setTimeout(advance,3000);return}
+   shown.add(key);sync();
+  },3000);
  }
- function pause(value){
-  paused=value;
-  const label=value?'Retomar troca automática':'Pausar troca automática';
-  el('pause').title=label;el('pause').setAttribute('aria-label',label);
-  el('pause').innerHTML=icon(value?'M7 4l12 8-12 8z':'M8 5v14M16 5v14');
-  schedule();
- }
- el('close').onclick=()=>{clearTimeout(timer);rwDeckSync=()=>{};deck.remove()};
- el('pause').onclick=()=>pause(!paused);
- el('prev').onclick=()=>sync(-1);
- el('next').onclick=()=>sync(1);
+ el('close').onclick=()=>{clearTimeout(timer);stop();rwDeckSync=()=>{};deck.remove();style.remove()};
  function act(open){
   const item=rwReminders().find(a=>a.id===id&&!a.read);
   if(!item)return sync();
@@ -2209,17 +2202,8 @@ function rwWelcomeReminder(){
  }
  el('open').onclick=()=>act(true);
  el('skip').onclick=()=>act(false);
- deck.onpointerenter=e=>{hover=e.pointerType==='mouse'};
- deck.onpointerleave=()=>{hover=false};
- deck.addEventListener("touchstart",e=>{touch=e.touches[0]},{passive:true});
- deck.addEventListener("touchcancel",()=>{touch=null});
- deck.addEventListener("touchend",e=>{
-  if(!touch)return;
-  const end=e.changedTouches[0],x=end.clientX-touch.clientX,y=end.clientY-touch.clientY;touch=null;
-  if(Math.abs(x)>40&&Math.abs(x)>Math.abs(y)){if(e.cancelable)e.preventDefault();sync(x<0?1:-1)}
- },{passive:false});
- deck.onkeydown=e=>{if(e.key==='ArrowLeft')sync(-1);if(e.key==='ArrowRight')sync(1);if(e.key==='Escape')el('close').click()};
- rwDeckSync=()=>sync();pause(paused);sync();
+ deck.onkeydown=e=>{if(e.key==='Escape')el('close').click()};
+ rwDeckSync=sync;sync();
 }
 function updateCrmAlerts(){
  rwDeckSync();
