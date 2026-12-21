@@ -125,7 +125,7 @@ function queueCloud(){clearTimeout(cloudTimer);if(cloud.status==='conflict'||clo
 async function flushCloud(){if(cloudBusy||!cloud.dirty||cloud.status==='conflict'||cloud.status==='offline')return;cloudBusy=true;const gen=cloudGeneration;cloud.status='saving';cloudBadge();try{const r=await fetch('/api/workspace',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({accountId:window.RAYUS_USER.id,revision:cloud.revision,data:state}),signal:AbortSignal.timeout(12000)});if(r.status===409){cloud.status='conflict';notify('Outra sessão alterou seus dados. Sua cópia local foi preservada.');return;}if(!r.ok)throw Error();const d=await r.json();if(!Number.isSafeInteger(d.revision))throw Error();cloud.revision=d.revision;cloud.dirty=gen!==cloudGeneration;cloud.status=cloud.dirty?'pending':'synced';localStorage.setItem(key+'.sync',JSON.stringify({revision:cloud.revision,dirty:cloud.dirty}));}catch{cloud.status='offline';notify('Dados salvos neste navegador; sincronização indisponível. Atualize para tentar novamente.');}finally{cloudBusy=false;cloudBadge();if(cloud.dirty&&cloud.status==='pending')queueCloud();}}
 function save(){try{localStorage.setItem(key,JSON.stringify(state));cloudGeneration++;cloud.dirty=true;if(!['conflict','offline'].includes(cloud.status)){cloud.status='pending';localStorage.setItem(key+'.sync',JSON.stringify({revision:cloud.revision,dirty:true}));queueCloud();}else{let m={};try{m=JSON.parse(localStorage.getItem(key+'.sync')||'{}')||{};}catch{}localStorage.setItem(key+'.sync',JSON.stringify({revision:m.revision||0,dirty:true}));}cloudBadge();return true}catch{notify('Não foi possível salvar no navegador.');return false}}
 
-let timer;function notify(msg){$('#toast').textContent=msg;$('#toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('show'),3000)}
+let timer;function notify(msg,duration=3000){$('#toast').textContent=msg;$('#toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('show'),duration)}
 const labels={overview:'Início',search:'Buscar clientes',leads:'Meus contatos',crm:'CRM de vendas',campaigns:'Minhas campanhas',agent:'Meu vendedor',settings:'Conectar ferramentas',whatsapp:'WhatsApp Live'};
 const head=(tag,title,desc,action='')=>'<div class="page-head"><div><div class="eyebrow">'+tag+'</div><h1>'+title+'</h1><p>'+desc+'</p></div>'+action+'</div>';
 const field=(name,label,value='',type='text',extra='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
@@ -2115,9 +2115,32 @@ function updateCrmCountdown(){
  const label='Próximo retorno: '+info.next.l.name+' · '+crmReturn(info.next.l);
  el.title=label;el.setAttribute('aria-label',label);
 }
+// Task reminders are read only for this visit.
+const rwReminderRead=new Set();
+function rwReminders(){
+ const items=[];
+ const first=$('#rayusProfileGreeting')?.title?.trim().split(/\s+/)[0];
+ for(const board of rwData()){
+  const pending=new Set((board.columns||[]).filter(c=>!c.done&&/^a\s+fazer$/i.test(String(c.name).trim())).map(c=>c.id));
+  for(const task of board.tasks||[]){
+   if(!pending.has(task.column)||!task.title)continue;
+   const id='task:'+JSON.stringify([board.id,task.id]);
+   const message=(first?first+', você':'Você')+' tem uma tarefa a fazer: '+String(task.title).trim().replace(/[.!?]?$/,s=>s||'.')+' Não procrastine!';
+   items.push({id,board,task,message,read:rwReminderRead.has(id)});
+  }
+ }
+ return items;
+}
+function rwWelcomeReminder(){
+ if(document.hidden){document.addEventListener('visibilitychange',rwWelcomeReminder,{once:true});return}
+ const pending=rwReminders().filter(a=>!a.read);
+ if(!pending.length||!$('#crmAlertPanel')?.hidden)return;
+ const extra=pending.length-1;
+ notify(pending[0].message+(extra?' Mais '+extra+(extra===1?' tarefa no sino.':' tarefas no sino.') :''),8500);
+}
 function updateCrmAlerts(){
  const root=$('#crmNotifications');if(!root)return;updateCrmCountdown();
- const alerts=crmAlerts(),unreadAlerts=alerts.filter(a=>!a.read),unread=unreadAlerts.length;
+ const alerts=[...rwReminders(),...crmAlerts()],unreadAlerts=alerts.filter(a=>!a.read),unread=unreadAlerts.length;
  const bell=root.querySelector('.crm-bell');
  const fresh=unreadAlerts.some(a=>!crmKnownUnread.has(a.id));
  crmKnownUnread=new Set(unreadAlerts.map(a=>a.id));
@@ -2127,7 +2150,7 @@ function updateCrmAlerts(){
  const count=root.querySelector('.crm-alert-count');count.textContent=unread>99?'99+':String(unread);count.hidden=!unread;
  root.querySelector('.crm-bell').setAttribute('aria-label','Notificações'+(unread?', '+unread+' não lidas':''));
  const panel=$('#crmAlertPanel');if(panel.hidden)return;
- const body=panel.querySelector('.crm-alert-list');const markup=alerts.length?alerts.map(a=>'<button type="button" class="crm-alert-item'+(a.read?'':' unread')+'" data-crm-alert="'+esc(a.id)+'"><strong>'+esc(a.goal?'Minha meta comercial':a.l.name)+'</strong><span>'+esc(a.label)+(a.goal?'':' · '+esc(crmReturn(a.l)))+'</span><small>'+esc(a.goal?a.advice:'Abrir contato →')+'</small></button>').join(''):'<p>Nenhum lembrete no momento.</p>';
+ const body=panel.querySelector('.crm-alert-list');const markup=alerts.length?alerts.map(a=>'<button type="button" class="crm-alert-item'+(a.read?'':' unread')+'" data-crm-alert="'+esc(a.id)+'"><strong>'+esc(a.task?a.message:a.goal?'Minha meta comercial':a.l.name)+'</strong><span>'+(a.task?esc(a.board.name)+' · A fazer':esc(a.label)+(a.goal?'':' · '+esc(crmReturn(a.l))))+'</span><small>'+esc(a.task?'Abrir tarefa →':a.goal?a.advice:'Abrir contato →')+'</small></button>').join(''):'<p>Nenhum lembrete no momento.</p>';
  if(body.innerHTML!==markup)body.innerHTML=markup;
  panel.querySelector('[data-crm-read-all]').hidden=!unread;
 }
@@ -2146,10 +2169,17 @@ function initCrmAlerts(){
   const copy=e.target.closest('[data-crm-copy]');if(copy){const field=$('#crmDraft');if(!field)return;const fallback=()=>{field.focus();field.select();notify('Mensagem selecionada. Copie pelo dispositivo.');};if(navigator.clipboard?.writeText)navigator.clipboard.writeText(field.value).then(()=>notify('Mensagem copiada')).catch(fallback);else fallback();return}
   if(!root.contains(e.target)){toggle(false);return}
   const item=e.target.closest('[data-crm-alert]'),all=e.target.closest('[data-crm-read-all]');if(!item&&!all)return;
-  const alerts=crmAlerts(),chosen=item?alerts.find(a=>a.id===item.dataset.crmAlert):null;
+  const alerts=[...rwReminders(),...crmAlerts()],chosen=item?alerts.find(a=>a.id===item.dataset.crmAlert):null;
   if(item&&!chosen)return;
-  state.crmAlertRead={...(state.crmAlertRead||{})};for(const a of all?alerts:[chosen])state.crmAlertRead[a.id]=true;save();
-  if(chosen){toggle(false);if(chosen.goal)rayusOpenGoal();else openCrmContact(chosen.l.id,'crm')}updateCrmAlerts();
+  const selected=all?alerts:[chosen];
+  for(const a of selected)if(a.task)rwReminderRead.add(a.id);
+  const persistent=selected.filter(a=>!a.task);
+  if(persistent.length){
+   state.crmAlertRead={...(state.crmAlertRead||{})};
+   for(const a of persistent)state.crmAlertRead[a.id]=true;
+   save();
+  }
+  if(chosen){toggle(false);if(chosen.task)rwEditTask(chosen.board,chosen.task.column,chosen.task);else if(chosen.goal)rayusOpenGoal();else openCrmContact(chosen.l.id,'crm')}updateCrmAlerts();
  });
  document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
  const resumeAlerts=()=>{if(!document.hidden)scheduleRayusNavAlerts()};
@@ -2179,7 +2209,7 @@ $('#menu').addEventListener('click',()=>$('.sidebar').classList.toggle('open'));
  if(['#crm','#leads'].includes(hash))crmSelected=null;
  if(location.hash!==hash){history.pushState(null,'',hash);render();campaignTop();}
  else if(['#crm','#leads'].includes(hash))render();
-});initCrmAlerts();render();void rayAdminStart();checkSource();if(cloud.dirty)queueCloud();if('serviceWorker' in navigator){serverProspectNoticeRegistration=navigator.serviceWorker.register('/rayus-notifications.js');serverProspectNoticeRegistration.catch(()=>{});}void restoreServerProspects();window.addEventListener('online',wakeProspectPoll);
+});initCrmAlerts();render();setTimeout(rwWelcomeReminder,1100);void rayAdminStart();checkSource();if(cloud.dirty)queueCloud();if('serviceWorker' in navigator){serverProspectNoticeRegistration=navigator.serviceWorker.register('/rayus-notifications.js');serverProspectNoticeRegistration.catch(()=>{});}void restoreServerProspects();window.addEventListener('online',wakeProspectPoll);
 void rayusFlowSync();
 /* Date and time use each signed-in user's local browser timezone. */
 const rayusDateFormat=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
