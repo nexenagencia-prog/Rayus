@@ -1,0 +1,3 @@
+const src=require('fs').readFileSync('api/auth.js','utf8')
+const {igCard,igThumbnail}=eval('(()=>{'+src.slice(src.indexOf('function igPublicProfile'),src.indexOf('async function workspaceAvatar'))+';return {igCard,igThumbnail}})()')
+;(async()=>{for(const embed of [false,true]){const card=await igCard('rayusapp',embed);const image=await igThumbnail(card.url); console.log('IG_META',embed?'embed':'profile',card.title,!!card.description,image.slice(0,21),image.length);}})()
