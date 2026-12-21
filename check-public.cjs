@@ -1,0 +1,2 @@
+(async()=>{for(const path of ['rayusapp/','rayusapp/embed/'])try{
+let r=await fetch('https://www.instagram.com/'+path,{redirect:'manual',signal:AbortSignal.timeout(5000),headers:{Accept:'text/html'}});let s=await r.text();console.log('IG_META',path,r.status,s.length,['og:image','og:url','profile_pic_url','profilePicUrl','profile picture','rayusapp','<img ','<title>','canonical'].map(k=>k+'='+s.indexOf(k)).join(','));}catch(e){console.log('IG_META',e.name)}})()
