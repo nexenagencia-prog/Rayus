@@ -39,6 +39,13 @@
  }
  const identity=()=>window.RAYUS_USER?.id;
  const queue=[];
+ const recent=new Map();
+ function remember(key,data){
+  recent.delete(key);
+  if(!data.image||data.readOnly)return;
+  if(recent.size>=24)recent.delete(recent.keys().next().value);
+  recent.set(key,{data,until:Date.now()+120000});
+ }
  let running=0;
  function schedule(){
   while(running<4&&queue.length){
@@ -54,7 +61,7 @@
   img.close();return canvas.toDataURL('image/jpeg',.78);
  }
  function avatar(item,handle){
-  const id=identity();
+  const id=identity(),key=JSON.stringify([id,handle.toLowerCase()]);
   const photo=document.createElement('button'),remove=document.createElement('button');
   const message=document.createElement('small');
   photo.type=remove.type='button';photo.className='rnl-photo';
@@ -66,10 +73,10 @@
    remove.hidden=!custom;
    photo.title=(image?'Trocar foto':'Adicionar foto')+' de @'+handle;
    photo.setAttribute('aria-label',photo.title);
-   photo.textContent='+';
+   photo.textContent='+';photo.style.padding='0';
    if(image){
     const img=new Image();img.alt='Foto de @'+handle;img.referrerPolicy='no-referrer';
-    img.onerror=()=>{if(img.parentNode===photo)show('',custom)};
+    img.onerror=()=>{if(img.parentNode===photo){recent.delete(key);show('',custom)}};
     img.src=image;photo.replaceChildren(img);
    }
   }
@@ -81,7 +88,12 @@
     const d=await response.json();
     if(!active())return;
     if(!response.ok||d.accountId!==id)throw Error(d.error||'Reabra a tarefa para tentar novamente.');
-    revision=d.revision;loaded=true;show(d.image,d.custom);
+    remember(key,d);
+    revision=d.revision;loaded=!d.readOnly;show(d.image,d.custom);
+    if(!d.image&&!d.custom){
+     message.textContent=d.readOnly?'Foto indisponível. Abra o perfil pelo link.':'Foto pública indisponível. Toque em + para adicionar.';
+     message.hidden=false;
+    }
    }catch(e){
     if(active()){message.textContent=op==='save'?'Foto não salva. Reabra a tarefa.':'Toque em + para tentar carregar a foto.';message.hidden=false}
    }finally{photo.disabled=remove.disabled=false}
@@ -97,14 +109,24 @@
    input.click();
   };
   remove.onclick=()=>{if(confirm('Remover a foto personalizada de @'+handle+' desta conta?'))request('save','')};
-  show('',false);photo.disabled=true;
-  setTimeout(()=>{if(active()){queue.push(()=>request('read'));schedule()}},300);
+  const hit=recent.get(key);
+  if(hit&&hit.until>Date.now()){
+   revision=hit.data.revision;loaded=true;show(hit.data.image,hit.data.custom);
+   return;
+  }
+  show('',false);photo.disabled=true;photo.textContent='…';
+  setTimeout(()=>{if(active()){queue.push(()=>request('read'));schedule()}},100);
  }
  function row({href,profile,label}){
   const item=document.createElement('div'),a=document.createElement('a');
   item.className='rnl-row';
   a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';
-  a.textContent=label+' ↗';a.title=href;item.append(a);
+  if(profile){
+   const title=document.createElement('strong'),domain=document.createElement('span');
+   title.textContent=label+' ↗';domain.textContent='Instagram';
+   domain.style.cssText='display:block;font-size:11px;opacity:.72';
+   a.style.textDecoration='none';a.append(title,domain);
+  }else a.textContent=label+' ↗';a.title=href;item.append(a);
   if(profile){
    avatar(item,profile);
    const toggle=document.createElement('button');

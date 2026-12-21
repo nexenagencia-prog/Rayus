@@ -91,13 +91,33 @@ async function instagramPreview(handle){
    if(html.includes('</head>')||html.length>350000)break;
   }
   const tags=html.match(/<meta\s[^>]{1,5000}>/gi)||[];
-  function meta(key){
-   return tags.find(t=>t.includes('property="og:'+key+'"'))?.match(/\bcontent="([^"]+)"/i)?.[1].replaceAll('&amp;','&')||'';
+  function attr(tag,key){
+   const match=tag.match(new RegExp('\\s'+key+'\\s*=\\s*(["\'])(.*?)\\1','i'));
+   return (match?.[2]||'').trim().replace(/&(?:amp|#38|#x26);/gi,'&');
   }
-  const canonical=new URL(meta('url'));
-  if(canonical.hostname!=='www.instagram.com'||canonical.pathname.toLowerCase()!=='/'+handle+'/')return '';
-  const image=new URL(meta('image'));
-  if(image.protocol==='https:'&&!image.port&&!image.username&&!image.password&&/\.(cdninstagram\.com|fbcdn\.net)$/.test(image.hostname)&&!image.pathname.includes('/rsrc.php'))return image.href;
+  function meta(key){
+   const tag=tags.find(t=>[attr(t,'property'),attr(t,'name')].some(v=>v.toLowerCase()===key));
+   return tag?attr(tag,'content'):'';
+  }
+  const link=html.match(/<link\s[^>]{1,5000}>/gi)?.find(t=>attr(t,'rel').toLowerCase()==='canonical');
+  const canonical=new URL(meta('og:url')||attr(link||'','href'));
+  if(!['www.instagram.com','instagram.com'].includes(canonical.hostname)||canonical.pathname.toLowerCase().replace(/\/$/,'')!=='/'+handle)return '';
+  const image=new URL(meta('og:image:secure_url')||meta('og:image')||meta('twitter:image'));
+  if(image.protocol!=='https:'||image.port||image.username||image.password||!/\.(cdninstagram\.com|fbcdn\.net)$/.test(image.hostname)||image.pathname.includes('/rsrc.php'))return '';
+  // Return a bounded inline thumbnail when the CDN disallows cross-origin embedding.
+  try{
+   const photo=await fetch(image.href,{redirect:'error',signal:AbortSignal.timeout(3200),headers:{Accept:'image/jpeg,image/png,image/webp'}});
+   const mime=photo.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+   if(!photo.ok||!['image/jpeg','image/png','image/webp'].includes(mime))return image.href;
+   const chunks=[];let size=0;
+   for await(const chunk of photo.body){
+    size+=chunk.length;
+    if(size>350000)return image.href;
+    chunks.push(chunk);
+   }
+   if(size)return 'data:'+mime+';base64,'+Buffer.concat(chunks).toString('base64');
+  }catch{}
+  return image.href;
  }catch{}
  return '';
 }
@@ -110,7 +130,10 @@ async function workspaceAvatar(res,u,token,b){
  const accountId=u.id;
  if(b.op==='read'){
   const r=await fetch(url+filter+'&select=image,revision',options);
-  if(!r.ok)throw Error('Avatar read failed');
+  if(!r.ok){
+   if(r.status===404)return res.status(200).json({accountId,custom:false,readOnly:true,image:await instagramPreview(handle)});
+   throw Error('Avatar read failed');
+  }
   const [row]=await r.json();
   return res.status(200).json({accountId,revision:row?.revision||0,custom:!!row?.image,image:row?.image||await instagramPreview(handle)});
  }
