@@ -2136,7 +2136,7 @@ function rwWelcomeReminder(){
  if($('#rwDeck'))return;
  const style=document.createElement('style');
  style.textContent=`
- #rwDeck{position:fixed;z-index:69;bottom:calc(22px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(394px,calc(100vw - 24px));max-height:75dvh;overflow:auto;box-sizing:border-box;background:linear-gradient(125deg,#203331,#151b1e 55%);color:#f6faf9;border:1px solid #ffffff26;border-radius:20px;padding:12px 16px 16px;box-shadow:0 12px 42px #0006;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;touch-action:pan-y}
+ #rwDeck{position:fixed;z-index:69;top:calc(76px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(394px,calc(100vw - 24px));max-height:min(75dvh,calc(100dvh - 92px - env(safe-area-inset-top,0px)));overflow:auto;box-sizing:border-box;background:linear-gradient(125deg,#203331,#151b1e 55%);color:#f6faf9;border:1px solid #ffffff26;border-radius:20px;padding:12px 16px 16px;box-shadow:0 12px 42px #0006;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;touch-action:pan-y}
  #rwDeck[hidden],#rwDeck [hidden],body:has(dialog[open],.shell[hidden],.shell[inert],#toast.show,#crmAlertPanel:not([hidden])) #rwDeck{display:none!important}
  #rwDeck header,#rwDeck footer{display:flex;align-items:center;gap:4px;background:none;padding:0;position:static;border:0;margin:0;height:auto}
  #rwDeck header{color:#a3efdb;font-size:12px;font-weight:600}
@@ -2151,7 +2151,7 @@ function rwWelcomeReminder(){
  #rwDeck button.rd-open{background:#a3efdb;color:#102421;padding:0 14px;font-weight:600}
  #rwDeck button.rd-next,#rwDeck button.rd-prev{border:1px solid #ffffff25}
  #rwDeck .rd-prev{margin-left:auto}
- @media(max-width:680px){#rwDeck{bottom:calc(75px + env(safe-area-inset-bottom,0px));padding:9px 13px 13px}#rwDeck button{height:40px}}
+ @media(max-width:680px){#rwDeck{padding:9px 13px 13px}#rwDeck button{height:40px}}
  @media(max-width:360px){#rwDeck footer{gap:2px}#rwDeck button.rd-open{padding:0 9px}}
  `;
  document.head.append(style);
