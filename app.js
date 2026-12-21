@@ -1906,6 +1906,10 @@ document.addEventListener('keydown',e=>{const header=e.target.closest?.('#rw .rw
 
 labels['my-account']='Minha conta';
 const pages={'my-account':()=>window.RayusMyAccount.render({contacts:state.leads.length,campaigns:(state.emailCampaigns||[]).length+(state.campaigns||[]).length,tasks:rwData().reduce((n,b)=>n+(b.tasks||[]).length,0),gmail:gmailStatus().connected}),workspace:rwPage,admin:rayAdminPage,overview,search,leads,crm,campaigns,settings,tenders,flow:rayusFlowPage,'commercial-pro':commercialPro,'commercial-business':commercialBusiness};
+if(window.RAYUS_PLAN?.owner && !window.RayusDemo && window.installRayusExpert){
+ try{window.installRayusExpert(pages,labels)}catch(err){console.warn('Agente Expert indisponível',err)}
+}
+
 /* Rayus: short, opt-out motion; no animation on routine redraws. */
 function rayusMotion(el,frames,duration=160){
  if(!el||typeof el.animate!=='function'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
