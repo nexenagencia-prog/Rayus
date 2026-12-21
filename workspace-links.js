@@ -20,6 +20,9 @@
  .rw-note-links .rnl-row.rnl-ig{padding:8px;gap:5px 8px;background:#ffffff08}
  .rw-note-links .rnl-ig button.rnl-photo{flex:0 0 48px;width:48px;height:48px;padding:0;border:0;border-radius:8px}
  .rw-note-links .rnl-row.rnl-ig>a{flex:1 1 70px!important;overflow:hidden}
+ .rnl-ig{position:relative;isolation:isolate}
+ .rnl-ig>a::after{content:"";position:absolute;inset:0;z-index:1}
+ .rnl-ig>button:not(.rnl-photo),.rnl-ig>.rnl-preview{position:relative;z-index:2}
  .rnl-ig strong,.rnl-ig a span{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
  .rnl-ig .rnl-description{font-size:11px;opacity:.78}
  .rw-note-links .rnl-row.rnl-ig>button:not(.rnl-photo){min-height:24px;padding:2px 5px;font-size:11px}
@@ -79,13 +82,15 @@
   const photo=document.createElement('button'),remove=document.createElement('button');
   const message=document.createElement('small');
   photo.type=remove.type='button';photo.className='rnl-photo';
+  const change=document.createElement('button');
+  change.type='button';change.textContent='Trocar foto';change.hidden=true;
   remove.textContent='Remover foto';remove.hidden=true;message.hidden=true;
-  item.prepend(photo);item.append(remove,message);
+  item.prepend(photo);item.append(change,remove,message);
   const active=()=>item.isConnected&&identity()===id;
   let revision=0,loaded=false,manual=false;
   function show(image,custom){
-   manual=!!custom;remove.hidden=!custom;
-   photo.title=(custom?'Trocar foto de @':'Abrir @')+handle;
+   manual=!!custom;change.hidden=remove.hidden=!custom;
+   photo.title='Abrir @'+handle;
    photo.setAttribute('aria-label',photo.title);
    photo.textContent='';photo.hidden=!image;
    if(image){
@@ -96,7 +101,7 @@
   }
   async function request(op,image){
    if(!id||!active())return;
-   photo.disabled=remove.disabled=true;message.hidden=true;
+   change.disabled=photo.disabled=remove.disabled=true;message.hidden=true;
    try{
     const response=await fetch('/api/auth?action=workspace-avatar',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({accountId:id,handle,op,revision,image}),signal:AbortSignal.timeout(21000)});
     const d=await response.json();
@@ -108,10 +113,11 @@
    }catch(e){
     if(active()&&op==='save'){message.textContent='Alteração não salva. Reabra a tarefa.';message.hidden=false}
     else if(active())show('',false);
-   }finally{photo.disabled=remove.disabled=false}
+   }finally{change.disabled=photo.disabled=remove.disabled=false}
   }
-  photo.onclick=()=>{
-   if(!manual){link.click();return}
+  photo.onclick=()=>link.click();
+  change.onclick=()=>{
+   if(!manual)return;
    if(!loaded){request('read');return}
    const input=document.createElement('input');input.type='file';input.accept='image/*';
    input.onchange=async()=>{
@@ -130,7 +136,7 @@
   show('',false);photo.disabled=true;photo.textContent='…';
   setTimeout(()=>{if(active()){queue.push(()=>request('read'));schedule()}},100);
  }
- function row({href,profile,label}){
+ function row({href,profile,label},unlink){
   const item=document.createElement('div'),a=document.createElement('a');
   item.className='rnl-row';
   a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';
@@ -143,11 +149,11 @@
   if(profile){
    item.classList.add('rnl-ig');avatar(item,profile,a);
    const toggle=document.createElement('button');
-   toggle.type='button';toggle.textContent='Ver perfil';toggle.setAttribute('aria-expanded','false');
+   toggle.type='button';toggle.textContent='Prévia';toggle.setAttribute('aria-expanded','false');
    toggle.addEventListener('click',()=>{
     const old=item.querySelector('.rnl-preview');
     toggle.setAttribute('aria-expanded',String(!old));
-    toggle.textContent=old?'Ver perfil':'Fechar prévia';
+    toggle.textContent=old?'Prévia':'Fechar prévia';
     if(old){old.remove();return}
     const preview=document.createElement('div'),frame=document.createElement('iframe');
     preview.className='rnl-preview';
@@ -157,7 +163,11 @@
     frame.src=href+'embed/';
     preview.append(frame);item.append(preview);
    });
-   item.append(toggle);
+   const dismiss=document.createElement('button');
+   dismiss.type='button';dismiss.textContent='×';
+   dismiss.title='Remover link de @'+profile;dismiss.setAttribute('aria-label',dismiss.title);
+   dismiss.onclick=()=>unlink(href);
+   item.append(toggle,dismiss);
   }
   return item;
  }
@@ -176,47 +186,105 @@
    const editor=field.cloneNode(false);
    editor.removeAttribute('name');editor.removeAttribute('id');
    editor.setAttribute('aria-label','Anotações');editor.classList.add('rnl-editor');
+   const focused=document.activeElement===field,pos=field.selectionStart;
    field.after(editor);state.editor=editor;
-   editor.addEventListener('input',()=>{
-    const start=editor.selectionStart,end=editor.selectionEnd;
-    const original=expand(editor.value,state.tokens);
-    if(original.length>2000){editor.value=state.short;editor.setCustomValidity('Limite de 2.000 caracteres, incluindo links.');editor.reportValidity();editor.setCustomValidity('');return}
-    const before=expand(editor.value.slice(0,start),state.tokens);
-    const through=expand(editor.value.slice(0,end),state.tokens);
-    field.value=original;
-    field.dispatchEvent(new Event('input',{bubbles:true}));
-    editor.setSelectionRange(shorten(before).length,shorten(through).length);
-   });
-  }
-  if(state.editor){
-   const focused=document.activeElement===field;
-   const pos=focused?shorten(field.value.slice(0,field.selectionStart)).length:0;
    field.hidden=true;field.style.setProperty('display','none','important');
-   state.tokens=matches;state.short=shorten(field.value,matches);
-   if(state.editor.value!==state.short)state.editor.value=state.short;
-   if(focused){state.editor.focus({preventScroll:true});state.editor.setSelectionRange(pos,pos)}
+   state.urls=new Map();
+   addProfiles(state,matches);
+   editor.value=stripProfiles(field.value,matches);
+   if(focused){
+    editor.focus({preventScroll:true});
+    const at=stripProfiles(field.value.slice(0,pos),matches.filter(m=>m.index+m.text.length<=pos)).length;
+    editor.setSelectionRange(at,at);
+   }
+   editor.addEventListener('input',e=>{
+    if(e.isComposing)return;
+    const complete=e.inputType!=='insertText'||!e.data?.trim()||e.data.length>1;
+    commit(field,state,editor.value,complete);
+   });
+   editor.addEventListener('blur',()=>{
+    const pending=[];parse(editor.value,pending);
+    if(pending.length)commit(field,state,editor.value,true);
+   });
+   editor.addEventListener('paste',e=>paste(e,field,state));
+  }
+  function unlink(href){
+   if(!state.urls.has(href))return;
+   const prior=state.urls;state.urls=new Map(prior);state.urls.delete(href);
+   commit(field,state,state.editor.value,false);
+   if(!state.editor.validity.valid)state.urls=prior;
+   state.editor.focus({preventScroll:true});
   }
   for(const [href,node] of previous)if(!links.has(href))node.remove();
   let i=0;
   for(const [href,info] of links){
-   const node=previous.get(href)||row(info);
+   const node=previous.get(href)||row(info,unlink);
    if(list.children[i]!==node)list.insertBefore(node,list.children[i]||null);
    i++;
   }
  }
- function shorten(value,matches){
-  if(!matches){matches=[];parse(value,matches)}
-  for(const {index,text,profile} of [...matches].reverse())value=value.slice(0,index)+'@'+profile+value.slice(index+text.length);
-  return value;
+ function stripProfiles(value,matches){
+  if(!matches.length)return value;
+  // Drop lines occupied only by profile links, retaining ordinary notes and blank lines.
+  let marker='\u0000';while(value.includes(marker))marker+='\u0000';
+  for(const {index,text} of [...matches].reverse())value=value.slice(0,index)+marker+value.slice(index+text.length);
+  return value.split('\n').filter(line=>!line.includes(marker)||line.replaceAll(marker,'').trim()).map(line=>line.replaceAll(marker,'')).join('\n');
  }
- function expand(value,tokens){
-  const pool=tokens.slice();
-  return value.replace(/(^|[\s(<\[{"'“])@([a-z0-9._]{1,30})(?![a-z0-9._])/gi,(whole,prefix,name)=>{
-   const suffix=name.endsWith('.')?'.':'';
-   const i=pool.findIndex(t=>t.profile===(suffix?name.slice(0,-1):name));
-   return i<0?whole:prefix+pool.splice(i,1)[0].text+suffix;
-  });
+ function addProfiles(state,matches){
+  for(const {profile,text} of matches){
+   const href='https://www.instagram.com/'+profile+'/';
+   if(!state.urls.has(href))state.urls.set(href,text);
+  }
  }
+ function commit(field,state,value,complete,extra=[]){
+  const {editor}=state, matches=[];
+  if(complete)parse(value,matches);
+  const before=editor.selectionStart;
+  const notes=stripProfiles(value,matches);
+  const next={urls:new Map(state.urls)};
+  addProfiles(next,[...matches,...extra]);
+  // Keep the original form contract: only the hidden field is submitted.
+  const raw=[notes,...next.urls.values()].filter(Boolean).join('\n');
+  editor.setCustomValidity('');
+  if(raw.length>2000){
+   editor.setCustomValidity('Limite de 2.000 caracteres, incluindo links.');
+   editor.reportValidity();
+   return;
+  }
+  state.urls=next.urls;
+  if(editor.value!==notes){
+   editor.value=notes;
+   const at=stripProfiles(value.slice(0,before),matches.filter(m=>m.index+m.text.length<=before)).length;
+   editor.setSelectionRange(at,at);
+  }
+  if(field.value===raw)return;
+  field.value=raw;
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+ }
+ function paste(e,field,state){
+  const value=e.clipboardData?.getData('text/plain')?.replace(/\r\n?/g,'\n');
+  if(!value)return;
+  const matches=[];parse(value,matches);
+  if(!matches.length)return;
+  e.preventDefault();
+  const editor=state?.editor||field;
+  const rest=stripProfiles(value,matches);
+  const at=editor.selectionStart;
+  const notes=rest?editor.value.slice(0,at)+rest+editor.value.slice(editor.selectionEnd):editor.value;
+  if(state?.editor){
+   commit(field,state,notes,false,matches);
+  }else{
+   const raw=[notes,...matches.map(m=>m.text)].filter(Boolean).join('\n');
+   if(raw.length>2000){field.setCustomValidity('Limite de 2.000 caracteres, incluindo links.');field.reportValidity();field.setCustomValidity('');return}
+   field.value=raw;
+   field.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  const shown=attached.get(field)?.editor;
+  if(shown){shown.focus({preventScroll:true});shown.setSelectionRange(at+rest.length,at+rest.length)}
+ }
+ document.addEventListener('paste',e=>{
+  if(e.target.matches?.(selector))paste(e,e.target,attached.get(e.target));
+ },true);
  function scan(node){
   if(node.nodeType!==1||!node.isConnected||node.closest('.rw-note-links'))return;
   if(node.matches(selector))update(node);
