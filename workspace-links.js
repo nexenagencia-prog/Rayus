@@ -17,6 +17,12 @@
  .rw-note-links .rnl-row button{color:var(--text,#eee);font:inherit;font-size:12px;line-height:1.4;background:transparent;box-shadow:none;min-height:34px;width:auto;padding:6px 8px;border:1px solid var(--line,#454545);border-radius:7px;cursor:pointer}
  .rw-note-links .rnl-preview{flex-basis:100%;min-width:0;color:var(--muted,#aaa);font-size:12px;line-height:1.45}
  .rw-note-links .rnl-preview iframe{width:100%;display:block;height:310px;border:0;border-radius:8px;margin-top:8px;background:#fff}
+ .rw-note-links .rnl-row.rnl-ig{padding:8px;gap:5px 8px;background:#ffffff08}
+ .rw-note-links .rnl-ig button.rnl-photo{flex:0 0 48px;width:48px;height:48px;padding:0;border:0;border-radius:8px}
+ .rw-note-links .rnl-row.rnl-ig>a{flex:1 1 70px!important;overflow:hidden}
+ .rnl-ig strong,.rnl-ig a span{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+ .rnl-ig .rnl-description{font-size:11px;opacity:.78}
+ .rw-note-links .rnl-row.rnl-ig>button:not(.rnl-photo){min-height:24px;padding:2px 5px;font-size:11px}
  `;
  document.head.append(css);
  function parse(value,matches=[]){
@@ -48,7 +54,7 @@
  }
  let running=0;
  function schedule(){
-  while(running<4&&queue.length){
+  while(running<3&&queue.length){
    const job=queue.shift();running++;job().finally(()=>{running--;schedule()});
   }
  }
@@ -60,7 +66,15 @@
   canvas.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,112,112);
   img.close();return canvas.toDataURL('image/jpeg',.78);
  }
- function avatar(item,handle){
+ function avatar(item,handle,link){
+  const title=link.querySelector('strong'),domain=link.querySelector('span');
+  const description=document.createElement('span');
+  description.className='rnl-description';link.append(description);
+  function details(data){
+   title.textContent=data.title||'@'+handle;
+   domain.textContent=data.title?'@'+handle+' · Instagram':'Instagram';link.title=[data.title,'@'+handle,data.description].filter(Boolean).join(' · ');
+   description.textContent=data.description||'';
+  }
   const id=identity(),key=JSON.stringify([id,handle.toLowerCase()]);
   const photo=document.createElement('button'),remove=document.createElement('button');
   const message=document.createElement('small');
@@ -68,12 +82,12 @@
   remove.textContent='Remover foto';remove.hidden=true;message.hidden=true;
   item.prepend(photo);item.append(remove,message);
   const active=()=>item.isConnected&&identity()===id;
-  let revision=0,loaded=false;
+  let revision=0,loaded=false,manual=false;
   function show(image,custom){
-   remove.hidden=!custom;
-   photo.title=(image?'Trocar foto':'Adicionar foto')+' de @'+handle;
+   manual=!!custom;remove.hidden=!custom;
+   photo.title=(custom?'Trocar foto de @':'Abrir @')+handle;
    photo.setAttribute('aria-label',photo.title);
-   photo.textContent='+';photo.style.padding='0';
+   photo.textContent='';photo.hidden=!image;
    if(image){
     const img=new Image();img.alt='Foto de @'+handle;img.referrerPolicy='no-referrer';
     img.onerror=()=>{if(img.parentNode===photo){recent.delete(key);show('',custom)}};
@@ -84,21 +98,20 @@
    if(!id||!active())return;
    photo.disabled=remove.disabled=true;message.hidden=true;
    try{
-    const response=await fetch('/api/auth?action=workspace-avatar',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({accountId:id,handle,op,revision,image}),signal:AbortSignal.timeout(14000)});
+    const response=await fetch('/api/auth?action=workspace-avatar',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({accountId:id,handle,op,revision,image}),signal:AbortSignal.timeout(21000)});
     const d=await response.json();
     if(!active())return;
     if(!response.ok||d.accountId!==id)throw Error(d.error||'Reabra a tarefa para tentar novamente.');
-    remember(key,d);
+    remember(key,d);details(d);
     revision=d.revision;loaded=!d.readOnly;show(d.image,d.custom);
-    if(!d.image&&!d.custom){
-     message.textContent=d.readOnly?'Foto indisponível. Abra o perfil pelo link.':'Foto pública indisponível. Toque em + para adicionar.';
-     message.hidden=false;
-    }
+    if(op==='save'&&!d.image){await request('read')}
    }catch(e){
-    if(active()){message.textContent=op==='save'?'Foto não salva. Reabra a tarefa.':'Toque em + para tentar carregar a foto.';message.hidden=false}
+    if(active()&&op==='save'){message.textContent='Alteração não salva. Reabra a tarefa.';message.hidden=false}
+    else if(active())show('',false);
    }finally{photo.disabled=remove.disabled=false}
   }
   photo.onclick=()=>{
+   if(!manual){link.click();return}
    if(!loaded){request('read');return}
    const input=document.createElement('input');input.type='file';input.accept='image/*';
    input.onchange=async()=>{
@@ -111,7 +124,7 @@
   remove.onclick=()=>{if(confirm('Remover a foto personalizada de @'+handle+' desta conta?'))request('save','')};
   const hit=recent.get(key);
   if(hit&&hit.until>Date.now()){
-   revision=hit.data.revision;loaded=true;show(hit.data.image,hit.data.custom);
+   details(hit.data);revision=hit.data.revision;loaded=true;show(hit.data.image,hit.data.custom);
    return;
   }
   show('',false);photo.disabled=true;photo.textContent='…';
@@ -128,7 +141,7 @@
    a.style.textDecoration='none';a.append(title,domain);
   }else a.textContent=label+' ↗';a.title=href;item.append(a);
   if(profile){
-   avatar(item,profile);
+   item.classList.add('rnl-ig');avatar(item,profile,a);
    const toggle=document.createElement('button');
    toggle.type='button';toggle.textContent='Ver perfil';toggle.setAttribute('aria-expanded','false');
    toggle.addEventListener('click',()=>{
