@@ -145,7 +145,7 @@ async function igCard(handle,embed=false){
    const canonical=new URL(href);
    if(!['www.instagram.com','instagram.com'].includes(canonical.hostname)||canonical.pathname.toLowerCase().replace(/\/$/,'')!=='/'+handle)return {};
    const url=meta('og:image:secure_url')||meta('og:image')||meta('twitter:image');
-   if(url)return {url,title:igText(meta('og:title')).split('(@')[0].trim().slice(0,90),description:igText(meta('og:description')).split(' - ')[0].slice(0,120)};
+   if(url)return {url,title:igText(meta('og:title')).split('(@')[0].trim().slice(0,90),bio:igText(meta('og:description')).split(/(?:on Instagram|no Instagram)\s*:\s*/i).slice(1).join(' ').replace(/^"|"$/g,'').slice(0,280),description:igText(meta('og:description')).split(' - ')[0].slice(0,120)};
   }
   return igPublicProfile(html,handle)||{};
  }catch{return {}}
@@ -261,10 +261,14 @@ module.exports=async(req,res)=>{
    const r=await request('user','PUT',{password:b.password},b.access_token);if(!r.ok)return res.status(400).json({error:'Não foi possível atualizar a senha. Escolha uma senha diferente ou solicite outro link.'});
    return res.status(200).json({ok:true,email:u.data.email});
   }
-  if(['share-data-read','share-data-save','sales-goals','workspace-avatar'].includes(action)){
+  if(['share-data-read','share-data-save','sales-goals','workspace-avatar','expert-profile'].includes(action)){
    const u=await getUser(req),token=cookie(req,cookieName);
    if(!u)return res.status(401).json({error:'Entre novamente.'});
    if(b.accountId!==u.id)return res.status(409).json({error:'A conta ativa mudou. Atualize a página.'});
+   if(action==='expert-profile'){
+    if(!process.env.RAYUS_OWNER_ID||u.id!==process.env.RAYUS_OWNER_ID)return res.status(403).json({error:'Acesso restrito.'});
+    return res.status(200).json(await expertProfile(b));
+   }
    if(action==='workspace-avatar')return await workspaceAvatar(res,u,token,b);
    if(action==='sales-goals')return await salesGoals(res,u,token,b);
    if(action==='share-data-read')return res.status(200).json({accountId:u.id,items:await shareDataRequest(u,token)});
@@ -300,3 +304,29 @@ module.exports=async(req,res)=>{
   return res.status(404).json({error:'Operação não encontrada.'});
  }catch{return res.status(503).json({error:'A conexão da RAYUS está temporariamente indisponível. Tente novamente.'});}
 };
+async function expertProfile(b){
+ let handle=String(b.handle||'').toLowerCase();
+ if(!handle&&b.website){
+  // Only read the public HTTPS homepage. Pin a public IPv4 address, without redirects or cookies.
+  try{
+   const u=new URL(b.website);
+   if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.port||!/^[a-z0-9.-]+\.[a-z]{2,24}$/.test(u.hostname))return {};
+   const {address}=await require('node:dns').promises.lookup(u.hostname,{family:4});
+   const [a,c]=address.split('.').map(Number);
+   if([0,10,127].includes(a)||a>=224||a===100&&c>=64&&c<=127||a===169&&c===254||a===172&&c>=16&&c<=31||a===192&&[0,88,168].includes(c)||a===198&&[18,19,51].includes(c)||a===203&&c===0)return {};
+   const html=await new Promise((resolve,reject)=>{
+    const req=require('node:https').get({hostname:u.hostname,path:'/',family:4,agent:false,lookup:(_,opts,cb)=>cb(null,address,4),signal:AbortSignal.timeout(4200),headers:{Accept:'text/html'}},r=>{
+     if(r.statusCode!==200||!r.headers['content-type']?.includes('text/html')){resolve('');r.destroy();return}
+     let s='';r.setEncoding('utf8');r.on('error',reject);r.on('end',()=>resolve(s));
+     r.on('data',part=>{s+=part;if(s.length>650000){resolve(s);r.destroy()}});
+    });req.on('error',reject);
+   });
+   for(const m of html.matchAll(/\bhref\s*=\s*["'](?:https?:)?\/\/(?:www\.|m\.)?instagram\.com\/([a-z0-9_.]{1,30})\/?(?=["'?#])/gi)){
+    if(!/^(p|reels?|stories|direct|accounts|explore|tv|share|about)$/i.test(m[1])){handle=m[1].toLowerCase();break}
+   }
+  }catch{return {}}
+ }
+ if(!/^[a-z0-9_][a-z0-9._]{0,29}$/.test(handle)||handle.includes('..')||handle.endsWith('.'))return {};
+ const card=await igCard(handle);
+ return {handle,title:card.title||'',bio:card.bio||''};
+}

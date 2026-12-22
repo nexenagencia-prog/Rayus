@@ -23,11 +23,179 @@ window.installRayusExpert=function(pages,labels){
  const optionsFor=(k,values)=>values.map(([v,t])=>'<option value="'+esc(v)+'" '+(String(d[k])===String(v)?'selected':'')+'>'+esc(t)+'</option>').join('');
  const field=(key,title,example,max=100)=>`<label>${title}<input data-field="${key}" maxlength="${max}" placeholder="${example}" value="${esc(d[key])}"></label>`;
  const pick=(key,title,items)=>`<label>${title}<select data-field="${key}">${optionsFor(key,items)}</select></label>`;
+ const socialKey=storage+':ig';
+ let ig={command:'',rows:[],offer:'uma matéria na Revista Players'},running=false,note='',stop=false,mode='ig',offset=0;
+ try{Object.assign(ig,JSON.parse(sessionStorage.getItem(socialKey)||'{}'))}catch{}
+ function keep(){try{sessionStorage.setItem(socialKey,JSON.stringify(ig))}catch{note='Sem espaço nesta aba. Copie seus rascunhos antes de sair.'}}
+ const tabs=()=>`<div class="bar" style="margin:0 0 22px"><button data-ig="social" class="${mode==='ig'?'main':''}">Instagram</button><button data-ig="mail" class="${mode==='mail'?'main':''}">E-mail</button></div>`;
+ const handleOf=v=>{
+  const url=crmInstagramUrl(v),h=url?.split('/')[3]?.toLowerCase();
+  return h&&/^[a-z0-9_][a-z0-9_.]{0,29}$/.test(h)&&!h.includes('..')&&!h.endsWith('.')&&!/^(p|reels?|direct|stories|accounts|explore|tv|share|about)$/.test(h)?h:'';
+ };
+ const profile=h=>'https://www.instagram.com/'+h+'/';
+ const leadFor=r=>state.leads.find(l=>l.id===r.lead||handleOf(l.instagram)===r.h);
+ const unavailable=r=>state.leads.some(l=>(l.id===r.lead||handleOf(l.instagram)===r.h)&&blocked(l));
+ function message(r){
+  const who=r.name||'@'+r.h;
+  const bio=(r.fact||r.bio||'').trim();
+  const topic=bio.match(/(?:especialista em|especializad[oa]s? em|cursos? de|referência em)\s+([^|•,;!\n]{3,55})/i)?.[1]?.trim();
+  const angle=topic||r.niche||'';
+  const detail=bio?'Vi no perfil de vocês “'+bio.slice(0,110)+(bio.length>110?'…':'')+'”. ':r.city?'Vi que vocês atuam em '+r.city+'. ':'';
+  const sender=(d.sender||'Sandro').trim();
+  if(/players/i.test(ig.offer)&&/mat.ri|reportagem|pauta/i.test(ig.offer)){
+   return 'Olá, '+who+'! Sou '+sender+', da Revista Players. Escrevemos sobre negócios, estratégia e liderança.\n\n'+detail+'Pensei em contar como '+who+' conquistou espaço'+(angle?' em '+angle:' no mercado')+' e o que faz um cliente escolher vocês quando compara opções.\n\nPosso te apresentar a pauta de uma matéria patrocinada e as condições de publicação?';
+  }
+  return 'Olá, '+who+'! Sou '+sender+'. '+detail+'Queria conversar sobre '+ig.offer+(angle?', pensando na atuação de vocês em '+angle:'')+'. Posso te mandar uma ideia por aqui?';
+ }
+ function cards(){
+  const ready=ig.rows.filter(r=>r.h&&!r.stage&&!unavailable(r)&&r.body.trim());
+  const approved=ready.filter(r=>r.ok).length;
+  return `<output role="status" id="igNote">${esc(note)}</output>
+   ${ig.rows.length?`<div class="bar"><h2>${ig.rows.filter(r=>r.h).length} perfis · ${approved} aprovados</h2><button data-ig="approve" ${running||!ready.length?'disabled':''}>Aprovar lote (${ready.length})</button><button data-ig="clear" ${running?'disabled':''}>Limpar lista</button></div>
+   <p>A aprovação libera os rascunhos. Você envia cada mensagem no Instagram.</p>`:''}
+   ${ig.rows.slice(offset,offset+10).map((r,k)=>`<article data-idx="${offset+k}">
+    <h2>${esc(r.name||'@'+r.h)}</h2><small>${esc([r.niche,r.city].filter(Boolean).join(' · '))}</small>
+    ${!r.h?`<p>Sem perfil vinculado. Confira a empresa antes de adicionar o @.</p><div class="bar"><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=${encodeURIComponent('site:instagram.com '+r.name+' '+r.city)}">Localizar perfil</a><input aria-label="Perfil" placeholder="@perfil ou link" data-link><button data-ig="link">Vincular perfil</button></div>`:unavailable(r)?'<p>Contato indisponível para prospecção.</p>':`
+    <a target="_blank" rel="noopener noreferrer" href="${profile(r.h)}">@${esc(r.h)} ↗</a>
+    <p>${esc(r.bio||'Bio pública indisponível. Você pode incluir um detalhe do perfil abaixo.')}</p>
+    <details><summary>Personalizar com bio ou publicação</summary><input maxlength="280" data-social="fact" placeholder="Cole um trecho do perfil" value="${esc(r.fact||'')}"><button data-ig="rewrite">Recriar mensagem</button></details>
+    <textarea rows="6" aria-label="Mensagem para @${esc(r.h)}" maxlength="1600" data-social="body">${esc(r.body)}</textarea>
+    <div class="bar">${r.stage?`<span class="tag">${esc(r.stage)}</span>`:`<button data-ig="one">${r.ok?'Desaprovar':'Aprovar'}</button><button class="main" data-ig="open" ${r.ok?'':'disabled'}>Copiar e abrir Direct ↗</button>`}
+    <button data-ig="crm">${leadFor(r)?'Ver CRM':'Salvar no CRM'}</button>
+    ${r.ok||r.stage?`<select aria-label="Situação no Instagram" data-stage><option value="">Rascunho</option>${['Enviado','Respondeu','Em negociação','Encerrado'].map(s=>'<option '+(s===r.stage?'selected':'')+'>'+s+'</option>').join('')}</select>`:''}</div>`}</article>`).join('')}
+   ${ig.rows.length>10?`<div class="bar"><button data-ig="back" ${offset?'':'disabled'}>Anterior</button>${1+offset/10} / ${Math.ceil(ig.rows.length/10)}<button data-ig="more" ${offset+10>=ig.rows.length?'disabled':''}>Próxima</button></div>`:''}`;
+ }
+ function socialView(){
+  return `<div id="igPanel"><h1>Quem você quer alcançar?</h1>
+  <p>Busque empresas por cidade ou cole perfis do Instagram para preparar mensagens de Direct.</p>
+  <div class="box"><textarea aria-label="Prospecção no Instagram" data-social="command" rows="3" maxlength="8000" placeholder="Encontre 20 clínicas em Canoas para oferecer uma matéria na Revista Players">${esc(ig.command)}</textarea>
+  <div class="bar"><button class="main" data-ig="${running?'stop':'find'}">${running?'Parar':'Buscar perfis'}</button><button data-ig="contacts" ${running?'disabled':''}>Usar CRM</button><button data-ig="example">Ver exemplo</button></div>
+  <details><summary>Oferta e apresentação</summary><label>Oferta<input data-social="offer" maxlength="250" value="${esc(ig.offer)}"></label><label>Seu nome<input data-social="sender" maxlength="80" value="${esc(d.sender)}"></label></details></div>
+  <div id="igCards">${cards()}</div></div>`;
+ }
+ function repaint(msg){
+  note=msg;keep();const el=$('#igPanel');if(el&&allowed())el.outerHTML=socialView();
+ }
+ async function lookup(r){
+  if((!r.h&&!r.site)||unavailable(r))return;
+  try{
+   const response=await fetch('/api/auth?action=expert-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accountId:owner,handle:r.h,website:r.site}),signal:AbortSignal.timeout(9500)});
+   if(!response.ok)return;
+   const info=await response.json();
+   if(!handleOf(info.handle)||r.h&&r.h!==handleOf(info.handle))return;
+   r.h=handleOf(info.handle);r.bio=info.bio||'';if(!r.name)r.name=info.title||'';
+  }catch{}
+ }
+ async function discover(crm){
+  const cmd=ig.command.trim();
+  let items=[],niche='',limit=200;
+  const handles=[...new Set([...cmd.matchAll(/(?:^|[\s,;])(?:@|(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/)([a-z0-9._]{1,30})(?=[\s,;/?#]|$)/gi)].map(m=>handleOf(m[1])).filter(Boolean))];
+  if(ig.rows.length&&!confirm('Substituir os rascunhos e o acompanhamento desta aba? Os contatos do CRM serão mantidos.'))return;
+  if(crm)items=state.leads.filter(l=>handleOf(l.instagram)&&!blocked(l));
+  else if(handles.length)items=handles.map(h=>({instagram:h}));
+  else{
+   const clean=cmd.replace(/\s+(?:no|pelo|do)\s+instagram\b/ig,'').replace(/,?\s+(?:analise|avalie)\s+(?:os |seus )?perfis/ig,'').replace(/[.!?]+$/,'');
+   const parts=clean.split(/,?\s+(?:para oferecer|para vender|oferecendo|para apresentar|e ofereça|ofereça)\s+/i);
+   const m=parts[0].match(/^(?:(?:encontre|busque|procure|buscar|prospectar|prospecte|ache)\s+)?(\d+)?\s*(?:perfis de )?(.+?)\s+em\s+(.+)$/i);
+   if(!m)throw Error('Digite “20 clínicas em Canoas” ou cole uma lista de @perfis.');
+   limit=Number(m[1]||20);niche=m[2].trim();
+   if(limit<1||limit>200)throw Error('Escolha de 1 a 200 empresas.');
+   if(parts[1])ig.offer=parts[1].replace(/\s+por R\$.*$/i,'').slice(0,250);
+   if(pendingSearch||searchBlockedUntil>Date.now())throw Error('Aguarde a busca atual terminar.');
+   const q={id:uid(),niche,city:m[3].trim(),radius:'20',limit:String(limit),status:'pending'};
+   state.searches.unshift(q);if(!save()){state.searches.shift();throw Error('Não foi possível salvar a busca.')}
+   selectedSearch=q.id;ig.job=q.id;repaint('Buscando '+niche+' em '+q.city+'…');
+   await runProspect(q);
+   const result=liveResults.get(q.id);items=result?.results||[];
+   if(!items.length&&!stop)throw Error(result?.error||result?.warning||'Nenhuma empresa encontrada. Tente outro segmento ou cidade.');
+  }
+  if(stop||!allowed())return;
+  if(!items.length)throw Error('Nenhum perfil disponível no CRM.');
+  const batch=[];
+  for(const x of items){
+   const l=crm?x:x.name?savedProspect(x):null;
+   if(blocked(l))continue;
+   const h=handleOf(l?.instagram)||handleOf(x.instagram)||[x.website,x.sourceUrl].filter(v=>/instagram\.com\//i.test(v)).map(handleOf).find(Boolean)||'';
+   const row={h,name:x.name||x.legalName||'',city:x.city||'',niche:niche||x.niche||x.activity||'',site:prospectWebsiteUrl(x.website),lead:l?.id,key:x.name?prospectKey(x):'',job:ig.job};
+   if(!unavailable(row))batch.push(row);
+  }
+  batch.sort((a,b)=>(!!b.h*2+!!b.site)-(!!a.h*2+!!a.site));batch.splice(limit);
+  let count=0;
+  async function worker(){
+   while(batch.length&&!stop&&allowed()){
+    const r=batch.shift();await lookup(r);
+    if(!allowed()||stop)return;
+    if(!unavailable(r)&&(!r.h||!ig.rows.some(v=>v.h===r.h))){
+     r.body=message(r);ig.rows.push(r);
+    }
+    note=++count+' empresas verificadas · '+ig.rows.filter(v=>v.h).length+' perfis vinculados';keep();
+    if($('#igNote'))$('#igNote').textContent=note;
+   }
+  }
+  ig.rows=[];offset=0;repaint('Consultando perfis públicos…');
+  await Promise.all([worker(),worker(),worker()]);
+  ig.rows.sort((a,b)=>Number(!!b.h)-Number(!!a.h));
+  return count+' verificadas · '+ig.rows.filter(r=>!r.h).length+' sem perfil vinculado. Confira os dados antes de aprovar.';
+ }
+ document.addEventListener('input',e=>{
+  const el=e.target,k=el.dataset.social;if(!allowed()||!k||!el.closest('#igPanel'))return;
+  const card=el.closest('[data-idx]');
+  if(card){
+   const r=ig.rows[card.dataset.idx];r[k]=el.value;
+   if(k==='body'){r.ok=false;const b=card.querySelector('[data-ig=open]');if(b){b.disabled=true;card.querySelector('[data-ig=one]').textContent='Aprovar'}}
+  }else if(k==='sender'){d.sender=el.value;persist()}else ig[k]=el.value;
+  keep();
+ });
+ document.addEventListener('change',e=>{
+  if(!allowed()||!e.target.matches('#igPanel [data-stage]'))return;
+  const r=ig.rows[e.target.closest('[data-idx]').dataset.idx];r.stage=e.target.value;r.ok=!!r.stage;repaint('Situação registrada nesta aba.');
+ });
+ document.addEventListener('click',async e=>{
+  const btn=e.target.closest('#expert [data-ig]');if(!btn||!allowed()||busy)return;
+  const a=btn.dataset.ig,r=ig.rows[btn.closest('[data-idx]')?.dataset.idx];
+  if(a==='stop'){stop=true;if(pendingSearch&&activeProspectId===ig.job)cancelProspect();return}
+  if(running)return;
+  if(a==='mail'||a==='social'){mode=a==='mail'?'mail':'ig';render();return}
+  try{
+   if(a==='example'){ig.command='Encontre 20 clínicas em Canoas para oferecer uma matéria na Revista Players';return repaint('')}
+   if(a==='find'||a==='contacts'){
+    running=true;stop=false;ig.job='';
+    let result;
+    try{result=await discover(a==='contacts')}finally{running=false}
+    return repaint(stop?'Busca interrompida.':result||'');
+   }
+   if(a==='clear'&&confirm('Limpar a lista desta aba?')){ig.rows=[];offset=0}
+   if(a==='more'||a==='back')offset+=a==='more'?10:-10;
+   if(a==='approve')for(const x of ig.rows){if(x.h&&!x.stage&&!unavailable(x)&&x.body.trim())x.ok=true}
+   if(r&&unavailable(r))return repaint('Contato indisponível.');
+   if(a==='link'){
+    const h=handleOf(btn.closest('article').querySelector('[data-link]').value);
+    if(!h||ig.rows.some(v=>v.h===h)||unavailable({...r,h}))throw Error('Perfil inválido, repetido ou indisponível.');
+    r.h=h;r.body=message(r);running=true;try{await lookup(r);r.body=message(r)}finally{running=false}
+   }
+   if(a==='rewrite'){r.body=message(r);r.ok=false}
+   if(a==='one'&&r.body.trim())r.ok=!r.ok;
+   if(a==='open'&&r.ok&&r.body.trim()){
+    const copy=navigator.clipboard.writeText(r.body);
+    window.open('https://ig.me/m/'+r.h,'_blank','noopener,noreferrer');
+    try{await copy;notify('Mensagem copiada. Cole e envie no Instagram.')}catch{notify('Copie o texto manualmente.')}
+    return;
+   }
+   if(a==='crm'){
+    const x=liveResults.get(r.job)?.results?.find(v=>prospectKey(v)===r.key);
+    const l=leadFor(r)||bulkEnsureCrmLead({...x,id:x?.id||'ig:'+r.h,name:r.name||'@'+r.h,activity:r.niche,city:r.city,instagram:profile(r.h)});
+    if(!l)throw Error('Não foi possível salvar no CRM.');
+    if(!l.instagram){l.instagram=profile(r.h);if(!save()){l.instagram='';throw Error('Falha ao salvar perfil.')}}
+    r.lead=l.id;keep();return openCrmContact(l.id,'crm');
+   }
+   repaint('');if(a==='back'||a==='more')$('#igCards').scrollIntoView();
+  }catch(err){repaint(err.message||'Confira os dados e tente novamente.')}
+ });
  function view(){
   if(!allowed())return '';
   const sources=[['new','Nova busca'],['crm','Meus contatos do CRM'],...state.searches.map(q=>[q.id,q.niche+' · '+q.city+' ('+(liveResults.get(q.id)?.results?.length||0)+')'])];
   if(!sources.some(([k])=>k===d.source))d.source='new';
-  return `<section id="expert">
+  const header=`<section id="expert">
   <style>
   #expert{max-width:1000px;margin:0 auto;padding:12px 0 60px;line-height:1.5;color:#f1f3f2;overflow-wrap:anywhere}
   #expert h1{font-size:clamp(26px,4vw,36px);font-weight:550;letter-spacing:-.045em;margin:0}
@@ -44,8 +212,9 @@ window.installRayusExpert=function(pages,labels){
   #expert .tag,#expert output{color:#ace5d0;font-size:13px}
   #expert details{margin-top:14px}#expert summary{cursor:pointer;color:#ccd3d2}
   #expert .wide{grid-column:1/-1}#expert output{display:block;margin:10px 0}
-  </style>
-  <h1>Agente Expert</h1><p>Escolha o público e a oferta. Revise cada abordagem antes de ativar a campanha.</p>
+   #expert *,#expert{box-sizing:border-box} #expert{width:100%;height:auto!important;max-height:none!important;overflow:visible!important} #expert .box,#expert article{height:auto!important;max-height:none!important;overflow:visible!important} #igPanel textarea{margin-top:10px} #igPanel .bar>*{max-width:100%} #igPanel article{scroll-margin-top:90px} #igPanel [data-stage]{width:auto} #igPanel .box{margin-bottom:20px} </style>${tabs()}`;
+  if(mode==="ig")return header+socialView()+"</section>";
+  return header+`<h1>Agente Expert</h1><p>Escolha o público e a oferta. Revise cada abordagem antes de ativar a campanha.</p>
   <div class="box"><label>Descreva sua prospecção
   <textarea rows="2" data-field="command" maxlength="550" placeholder="Encontre 20 clínicas em Canoas para oferecer uma matéria na Revista Players por R$ 1.000">${esc(d.command)}</textarea></label>
   <div class="bar"><button data-ex="parse">Preencher campos</button></div><p>Ou preencha os campos abaixo.</p><div class="grid">
@@ -70,7 +239,7 @@ window.installRayusExpert=function(pages,labels){
  }
  function update(msg,full=false){
   feedback=msg;persist();
-  if(!$('#expert'))return;
+  if(mode==='ig'||!$('#expert'))return;
   if(full)render();
   else $('#exRows').innerHTML=list();
   $('#exNote').textContent=msg+(volatile?' Espaço insuficiente para guardar as alterações nesta aba.':'');
@@ -241,7 +410,7 @@ window.installRayusExpert=function(pages,labels){
   finally{busy=false;box.inert=false;if(a==='send')update(feedback)}
  });
  setInterval(()=>{
-  if(!allowed()||!$('#expert')||busy)return;
+  if(mode==='ig'||!allowed()||!$('#expert')||busy)return;
   progress();
   const g=gmailStatus(),stamp=[g.email,g.send,g.metadata,g.replies,g.remaining,state.leads.length].join('|');
   if(last!==stamp&&!$('#expert').contains(document.activeElement)){last=stamp;replies();$('#exRows').innerHTML=list()}
