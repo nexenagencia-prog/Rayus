@@ -27,7 +27,7 @@ window.installRayusExpert=function(pages,labels){
  let ig={command:'',rows:[],offer:'uma matéria na Revista Players'},running=false,note='',stop=false,mode='ig',offset=0;
  try{Object.assign(ig,JSON.parse(sessionStorage.getItem(socialKey)||'{}'))}catch{}
  function keep(){try{sessionStorage.setItem(socialKey,JSON.stringify(ig))}catch{note='Sem espaço nesta aba. Copie seus rascunhos antes de sair.'}}
- const tabs=()=>`<div class="bar" style="margin:0 0 22px"><button data-ig="social" class="${mode==='ig'?'main':''}">Instagram</button><button data-ig="mail" class="${mode==='mail'?'main':''}">E-mail</button></div>`;
+ const tabs=()=>`<div class="expert-actions" style="margin:0 0 22px"><button data-ig="social" class="${mode==='ig'?'main':''}">Instagram</button><button data-ig="mail" class="${mode==='mail'?'main':''}">E-mail</button></div>`;
  const handleOf=v=>{
   const url=crmInstagramUrl(v),h=url?.split('/')[3]?.toLowerCase();
   return h&&/^[a-z0-9_][a-z0-9_.]{0,29}$/.test(h)&&!h.includes('..')&&!h.endsWith('.')&&!/^(p|reels?|direct|stories|accounts|explore|tv|share|about)$/.test(h)?h:'';
@@ -51,25 +51,25 @@ window.installRayusExpert=function(pages,labels){
   const ready=ig.rows.filter(r=>r.h&&!r.stage&&!unavailable(r)&&r.body.trim());
   const approved=ready.filter(r=>r.ok).length;
   return `<output role="status" id="igNote">${esc(note)}</output>
-   ${ig.rows.length?`<div class="bar"><h2>${ig.rows.filter(r=>r.h).length} perfis · ${approved} aprovados</h2><button data-ig="approve" ${running||!ready.length?'disabled':''}>Aprovar lote (${ready.length})</button><button data-ig="clear" ${running?'disabled':''}>Limpar lista</button></div>
+   ${ig.rows.length?`<div class="expert-actions"><h2>${ig.rows.filter(r=>r.h).length} perfis · <span id="igApproved">${approved}</span> aprovados</h2><button data-ig="approve" ${running||!ready.length?'disabled':''}>Aprovar lote (${ready.length})</button><button data-ig="clear" ${running?'disabled':''}>Limpar lista</button></div>
    <p>A aprovação libera os rascunhos. Você envia cada mensagem no Instagram.</p>`:''}
    ${ig.rows.slice(offset,offset+10).map((r,k)=>`<article data-idx="${offset+k}">
     <h2>${esc(r.name||'@'+r.h)}</h2><small>${esc([r.niche,r.city].filter(Boolean).join(' · '))}</small>
-    ${!r.h?`<p>Sem perfil vinculado. Confira a empresa antes de adicionar o @.</p><div class="bar"><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=${encodeURIComponent('site:instagram.com '+r.name+' '+r.city)}">Localizar perfil</a><input aria-label="Perfil" placeholder="@perfil ou link" data-link><button data-ig="link">Vincular perfil</button></div>`:unavailable(r)?'<p>Contato indisponível para prospecção.</p>':`
+    ${!r.h?`<p>Sem perfil vinculado. Confira a empresa antes de adicionar o @.</p><div class="expert-actions"><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=${encodeURIComponent('site:instagram.com '+r.name+' '+r.city)}">Localizar perfil</a><input aria-label="Perfil" placeholder="@perfil ou link" data-link><button data-ig="link">Vincular perfil</button></div>`:unavailable(r)?'<p>Contato indisponível para prospecção.</p>':`
     <a target="_blank" rel="noopener noreferrer" href="${profile(r.h)}">@${esc(r.h)} ↗</a>
     <p>${esc(r.bio||'Bio pública indisponível. Você pode incluir um detalhe do perfil abaixo.')}</p>
     <details><summary>Personalizar com bio ou publicação</summary><input maxlength="280" data-social="fact" placeholder="Cole um trecho do perfil" value="${esc(r.fact||'')}"><button data-ig="rewrite">Recriar mensagem</button></details>
     <textarea rows="6" aria-label="Mensagem para @${esc(r.h)}" maxlength="1600" data-social="body">${esc(r.body)}</textarea>
-    <div class="bar">${r.stage?`<span class="tag">${esc(r.stage)}</span>`:`<button data-ig="one">${r.ok?'Desaprovar':'Aprovar'}</button><button class="main" data-ig="open" ${r.ok?'':'disabled'}>Copiar e abrir Direct ↗</button>`}
+    <div class="expert-actions">${r.stage?`<span class="tag">${esc(r.stage)}</span>`:`<button data-ig="one">${r.ok?'Desaprovar':'Aprovar'}</button><button class="main" data-ig="open" ${r.ok?'':'disabled'}>Copiar e abrir Direct ↗</button>`}
     <button data-ig="crm">${leadFor(r)?'Ver CRM':'Salvar no CRM'}</button>
     ${r.ok||r.stage?`<select aria-label="Situação no Instagram" data-stage><option value="">Rascunho</option>${['Enviado','Respondeu','Em negociação','Encerrado'].map(s=>'<option '+(s===r.stage?'selected':'')+'>'+s+'</option>').join('')}</select>`:''}</div>`}</article>`).join('')}
-   ${ig.rows.length>10?`<div class="bar"><button data-ig="back" ${offset?'':'disabled'}>Anterior</button>${1+offset/10} / ${Math.ceil(ig.rows.length/10)}<button data-ig="more" ${offset+10>=ig.rows.length?'disabled':''}>Próxima</button></div>`:''}`;
+   ${ig.rows.length>10?`<div class="expert-actions"><button data-ig="back" ${offset?'':'disabled'}>Anterior</button>${1+offset/10} / ${Math.ceil(ig.rows.length/10)}<button data-ig="more" ${offset+10>=ig.rows.length?'disabled':''}>Próxima</button></div>`:''}`;
  }
  function socialView(){
   return `<div id="igPanel"><h1>Quem você quer alcançar?</h1>
   <p>Busque empresas por cidade ou cole perfis do Instagram para preparar mensagens de Direct.</p>
   <div class="box"><textarea aria-label="Prospecção no Instagram" data-social="command" rows="3" maxlength="8000" placeholder="Encontre 20 clínicas em Canoas para oferecer uma matéria na Revista Players">${esc(ig.command)}</textarea>
-  <div class="bar"><button class="main" data-ig="${running?'stop':'find'}">${running?'Parar':'Buscar perfis'}</button><button data-ig="contacts" ${running?'disabled':''}>Usar CRM</button><button data-ig="example">Ver exemplo</button></div>
+  <div class="expert-actions"><button class="main" data-ig="${running?'stop':'find'}">${running?'Parar':'Buscar perfis'}</button><button data-ig="contacts" ${running?'disabled':''}>Usar CRM</button><button data-ig="example">Ver exemplo</button></div>
   <details><summary>Oferta e apresentação</summary><label>Oferta<input data-social="offer" maxlength="250" value="${esc(ig.offer)}"></label><label>Seu nome<input data-social="sender" maxlength="80" value="${esc(d.sender)}"></label></details></div>
   <div id="igCards">${cards()}</div></div>`;
  }
@@ -142,7 +142,7 @@ window.installRayusExpert=function(pages,labels){
   const card=el.closest('[data-idx]');
   if(card){
    const r=ig.rows[card.dataset.idx];r[k]=el.value;
-   if(k==='body'){r.ok=false;const b=card.querySelector('[data-ig=open]');if(b){b.disabled=true;card.querySelector('[data-ig=one]').textContent='Aprovar'}}
+   if(k==='body'){r.ok=false;const tally=$('#igApproved');if(tally)tally.textContent=ig.rows.filter(x=>x.ok&&!x.stage&&x.h&&x.body.trim()&&!unavailable(x)).length;const approve=$('#igPanel [data-ig=approve]');if(approve){const n=ig.rows.filter(x=>x.h&&!x.stage&&x.body.trim()&&!unavailable(x)).length;approve.textContent='Aprovar lote ('+n+')';approve.disabled=running||!n}const b=card.querySelector('[data-ig=open]');if(b){b.disabled=true;card.querySelector('[data-ig=one]').textContent='Aprovar'}}
   }else if(k==='sender'){d.sender=el.value;persist()}else ig[k]=el.value;
   keep();
  });
@@ -206,25 +206,27 @@ window.installRayusExpert=function(pages,labels){
   #expert label{display:grid;gap:6px;font-size:13px;font-weight:450;min-width:0;color:#c2c9c8}
   #expert :is(input,textarea,select){border-radius:11px;border:1px solid #ffffff20;background:#131516;color:#f4f6f5;width:100%;min-width:0;height:auto;font:inherit;font-size:14px;line-height:1.5;padding:11px;resize:vertical}
   #expert :focus-visible{outline:2px solid #a2e7ce}
-  #expert .bar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  #expert .expert-actions{display:flex;height:auto;min-height:44px;overflow:visible;min-width:0;max-width:100%;gap:9px;flex-wrap:wrap;align-items:center;margin-top:12px}
   #expert :is(button,a){display:inline-flex;align-items:center;justify-content:center;border-radius:24px;background:#ffffff09;border:1px solid #ffffff24;color:#f8faf9;font-size:13px;font-weight:500;padding:10px 16px;min-height:40px;cursor:pointer;white-space:normal}
   #expert button.main{background:#d1f8e8;color:#11241e}#expert button:disabled{opacity:.45;cursor:default}
   #expert .tag,#expert output{color:#ace5d0;font-size:13px}
   #expert details{margin-top:14px}#expert summary{cursor:pointer;color:#ccd3d2}
   #expert .wide{grid-column:1/-1}#expert output{display:block;margin:10px 0}
-   #expert *,#expert{box-sizing:border-box} #expert{width:100%;height:auto!important;max-height:none!important;overflow:visible!important} #expert .box,#expert article{height:auto!important;max-height:none!important;overflow:visible!important} #igPanel textarea{margin-top:10px} #igPanel .bar>*{max-width:100%} #igPanel article{scroll-margin-top:90px} #igPanel [data-stage]{width:auto} #igPanel .box{margin-bottom:20px} </style>${tabs()}`;
+   #expert *,#expert{box-sizing:border-box} #expert{width:100%;height:auto!important;max-height:none!important;overflow:visible!important} #expert .box,#expert article{height:auto!important;max-height:none!important;overflow:visible!important} #igPanel textarea{margin-top:10px} #expert .expert-actions>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  #expert .expert-actions :is(button,a){min-height:44px;line-height:1.35;text-align:center}
+  @media(max-width:599px){#expert .expert-actions{gap:8px}#expert .expert-actions :is(button,a){padding:10px 12px;flex:1 1 auto}#expert :is(textarea,input,select){font-size:16px}} #igPanel article{scroll-margin-top:90px} #igPanel [data-stage]{width:auto} #igPanel .box{margin-bottom:20px} </style>${tabs()}`;
   if(mode==="ig")return header+socialView()+"</section>";
   return header+`<h1>Agente Expert</h1><p>Escolha o público e a oferta. Revise cada abordagem antes de ativar a campanha.</p>
   <div class="box"><label>Descreva sua prospecção
   <textarea rows="2" data-field="command" maxlength="550" placeholder="Encontre 20 clínicas em Canoas para oferecer uma matéria na Revista Players por R$ 1.000">${esc(d.command)}</textarea></label>
-  <div class="bar"><button data-ex="parse">Preencher campos</button></div><p>Ou preencha os campos abaixo.</p><div class="grid">
+  <div class="expert-actions"><button data-ex="parse">Preencher campos</button></div><p>Ou preencha os campos abaixo.</p><div class="grid">
   ${pick('source','Origem',sources)}${pick('limit','Empresas por lote',[...new Set([10,20,50,100,200,Number(d.limit)])].sort((a,b)=>a-b).map(n=>[n,n]))}
   </div>
   ${d.source==='new'?`<div class="grid">${field('niche','Segmento','Clínicas de estética')}${field('city','Localização','Canoas, RS')}${pick('radius','Raio',[5,10,20,50,100,200,400,500].map(n=>[n,n+' km']))}</div>`:''}
   <div class="grid"><div class="wide">${field('offer','O que você quer oferecer?','Uma matéria na Revista Players sobre a história da empresa',350)}</div>
   ${field('sender','Como você se apresenta?','Sandro, da Revista Players')}${field('price','Valor para negociação (opcional)','R$ 1.000',60)}</div>
   <small>O valor fica fora da abertura. Evite incluir o preço no campo da oferta.</small>
-  <div class="bar"><button class="main" data-ex="start">${d.source==='new'?'Prospectar':'Preparar abordagens'}</button><a href="#search">Ver buscas</a></div>
+  <div class="expert-actions"><button class="main" data-ex="start">${d.source==='new'?'Prospectar':'Preparar abordagens'}</button><a href="#search">Ver buscas</a></div>
   <div id="exProgress"></div></div>
   <output role="status" id="exNote">${esc(feedback)}</output>
   <div id="exRows">${list()}</div></section>`;
@@ -298,19 +300,19 @@ window.installRayusExpert=function(pages,labels){
   return `<div class="box"><h2>${esc(d.active.offer)}</h2>
   <p>${total} abordagens · ${n} com e-mail autorizado · ${sent} enviados pelo Gmail · ${replied} respostas</p>
   ${field('subject','Assunto do e-mail','Assunto',150)}
-  <div class="bar">${g.send?`<button data-ex="send" class="main" ${!n||!g.remaining?'disabled':''}>Aprovar e enviar ${Math.min(g.remaining,n)} por Gmail</button>`:'<a href="#settings">Conectar Gmail</a>'}
+  <div class="expert-actions">${g.send?`<button data-ex="send" class="main" ${!n||!g.remaining?'disabled':''}>Aprovar e enviar ${Math.min(g.remaining,n)} por Gmail</button>`:'<a href="#settings">Conectar Gmail</a>'}
   ${g.metadata?'<button data-ex="check">Verificar respostas</button>':'<a href="#settings">Autorizar leitura de metadados</a>'}</div>
   <small>O envio inclui todas as páginas do lote, até o limite da sessão. Só entram e-mails autorizados no CRM. O Gmail informa se houve resposta nesta sessão. Cole o texto para analisar o conteúdo.</small>
   <small>Rascunhos nesta aba · Instagram com envio manual · Personalização por regras${window.LanguageModel?' e opção de IA local':''}</small>
-  <div class="bar"><button data-ex="prev" ${!page?'disabled':''}>Anterior</button> ${page+1} de ${count} <button data-ex="next" ${page+1>=count?'disabled':''}>Próxima</button></div></div>
+  <div class="expert-actions"><button data-ex="prev" ${!page?'disabled':''}>Anterior</button> ${page+1} de ${count} <button data-ex="next" ${page+1>=count?'disabled':''}>Próxima</button></div></div>
   ${rows.slice(page*10,page*10+10).map((r,j)=>{
    const l=customer(r),off=blocked(l)||r.stop;
    return `<article data-row="${page*10+j}"><span class="tag">${off?'Contato encerrado':r.kind||(r.responded?'Resposta recebida':r.pending?'Confira os enviados no Gmail':r.sent?'E-mail enviado':eligible(r)?'E-mail autorizado':'Revisão manual')}</span>
    <h2>${esc(r.name)}</h2><p>${esc([r.activity,r.city,r.email].filter(Boolean).join(' · '))}</p>
    ${off?'':`<label>Abordagem<textarea rows="5" maxlength="5800" data-edit="body" ${r.sent||r.pending?'readonly':''}>${esc(r.body)}</textarea></label>
-   <div class="bar"><button data-ex="copy">Copiar mensagem</button>${r.instagram?'<a target="_blank" rel="noopener noreferrer" href="'+esc(r.instagram)+'">Abrir Instagram</a>':''}
+   <div class="expert-actions"><button data-ex="copy">Copiar mensagem</button>${r.instagram?'<a target="_blank" rel="noopener noreferrer" href="'+esc(r.instagram)+'">Abrir Instagram</a>':''}
    ${window.LanguageModel&&!r.sent&&!r.pending?'<button data-ex="ai">Refinar com IA local</button>':''}</div>`}
-   <div class="bar"><button data-ex="crm">${l?'Abrir CRM':'Salvar no CRM'}</button></div>
+   <div class="expert-actions"><button data-ex="crm">${l?'Abrir CRM':'Salvar no CRM'}</button></div>
    ${off?'':`<details ${r.reply?'open':''}><summary>Analisar resposta</summary><label>Resposta recebida<textarea rows="3" data-edit="reply" maxlength="2000">${esc(r.reply)}</textarea></label>
    <button data-ex="analyze">Analisar</button>${r.advice?'<p>'+esc(r.advice)+'</p>':''}</details>`}</article>`
   }).join('')}`;
