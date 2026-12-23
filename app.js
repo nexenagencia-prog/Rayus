@@ -1181,15 +1181,13 @@ function crm(){
  const selected=state.leads.find(l=>l.id===crmSelected);if(selected)return crmDetail(selected);
  if(!commercialAllowed(1))return head('','CRM','Organize seus clientes e acompanhe cada conversa.','<button type="button" data-action="lead">+ Novo contato</button>')+rayusCalendarButton()+rayusGoalButton()+'<section class="card stack"><h2>Meus contatos</h2><p>Abra um contato para registrar uma conversa, atualizar a situação do cliente ou agendar um retorno.</p><a class="button" href="#crm/contatos">Ver meus contatos</a></section>';
  const all=state.leads,tot=pipelineTotals(all),due=all.filter(pipelineDue),today=crmDeskToday();
- const match=(l,demo=false)=>pipelineFilter==='all'||(pipelineFilter==='transferred'?!demo&&!!l.crmTransferredFrom:pipelineFilter==='due'?!demo&&pipelineDue(l):(demo&&crmStages.includes(crmDeskPrefs[l.id]?.stage)?crmDeskPrefs[l.id].stage:crmStage(l))===pipelineFilter);
+ const underway=l=>['Em contato','Em negociação','Proposta enviada'].includes(crmStage(l));
+ const match=(l,demo=false)=>pipelineFilter==='ongoing'?underway(l):pipelineFilter==='all'||(pipelineFilter==='transferred'?!demo&&!!l.crmTransferredFrom:pipelineFilter==='due'?!demo&&pipelineDue(l):(demo&&crmStages.includes(crmDeskPrefs[l.id]?.stage)?crmDeskPrefs[l.id].stage:crmStage(l))===pipelineFilter);
  const visible=all.filter(l=>match(l)).sort((a,b)=>Number(!!pipelineDue(b))-Number(!!pipelineDue(a))||crmStages.indexOf(crmStage(a))-crmStages.indexOf(crmStage(b)));
  const samples=crmDeskExamples.filter(l=>!crmDeskRemoved.has(l.id)&&match(l,true));
  const button=(icon,title,attr,id)=>'<button type="button" class="cd-round" title="'+esc(title)+'" aria-label="'+esc(title)+'" '+attr+' data-id="'+esc(id)+'">'+crmDeskIcon(icon)+'</button>';
- const metric=[['Contatos',all.length,'all'],['Em negociação',tot.stages['Em negociação'].count,'Em negociação'],['Retornos pendentes',due.length,'due'],['Vendas concluídas',tot.stages['Venda concluída'].count,'Venda concluída']].map(([l,n,id])=>'<button type="button" class="cd-metric" data-action="pipeline-filter" data-id="'+esc(id)+'" aria-pressed="'+(pipelineFilter===id)+'"><strong>'+n+'</strong><span>'+l+'</span></button>').join('');
- const filter=[['all','Todos'],...crmStages.map(s=>[s,s]),['due','Pendentes']].map(([id,l])=>'<button type="button" class="cd-chip" data-action="pipeline-filter" data-id="'+esc(id)+'" aria-pressed="'+(pipelineFilter===id)+'">'+esc(l)+'</button>').join('');
  const avatar=(l,demo=false)=>{const person=demo?crmDeskExamplePerson(l):l;const photo=demo?crmDeskPrefs[person.id]?.photo||'':l.profilePhoto||'';return '<div class="cd-avatar">'+crmAvatar({...l,profilePhoto:photo})+'<button type="button" class="cd-photo-pencil" data-crm-photo data-id="'+esc(l.id)+'" aria-label="Alterar foto de '+esc(l.name||'contato')+'" title="Alterar foto">'+crmDeskIcon('pencil')+'</button></div>'};
  const heatDots=(l,demo)=>'<button type="button" class="cd-heat-button" data-crm-heat-edit data-id="'+esc(l.id)+'" title="Alterar nível de interesse">'+esc(crmDeskHeat(l,demo))+'</button>';
- const heatFilters=[...crmActiveStages.map(v=>[v,v]),['Perdido','Leads perdidos'],['transferred','Leads transferidos'],['all','Todos os contatos']].map(([id,label])=>'<button type="button" class="cd-chip cd-interest-filter" data-crm-heat-filter="'+esc(id)+'" aria-pressed="'+(pipelineFilter===id)+'">'+esc(label)+(id==='all'?' ('+all.length+')':tot.stages[id]?' ('+tot.stages[id].count+')':'')+'</button>').join('');
  const stageMark=l=>'<span class="crm-stage-mark" style="--crm-stage-color:'+pipelineColors[crmStages.indexOf(crmStage(l))]+'">'+esc(crmStage(l))+'</span>';
  const leadTab=(l,tab,label,icon)=>'<button type="button" class="cd-progress-tab" data-crm-lead-tab="'+tab+'" aria-pressed="'+(tab==='stages')+'">'+icon+'<span>'+label+'</span></button>';
  const tabIcons={stages:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>',contact:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>',interest:'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="m12 12 8-8"/></svg>'};
@@ -1218,7 +1216,6 @@ function crm(){
  };
  const pageCount=Math.max(1,Math.ceil(visible.length/PIPELINE_PAGE_SIZE));pipelinePage=Math.min(Math.max(0,pipelinePage),pageCount-1);
  const archived=pipelineFilter==='transferred'&&Array.isArray(state.crmTransferredOut)?state.crmTransferredOut:[];
- const board=visible.slice(pipelinePage*PIPELINE_PAGE_SIZE,(pipelinePage+1)*PIPELINE_PAGE_SIZE).map(l=>card(l)).join('');
  const archiveCards=archived.map(x=>'<article class="cd-card cd-contact cd-progress-card"><div class="cd-card-top">'+crmAvatar(x)+'<div class="cd-contact-name"><h3>'+esc(x.name||'Contato')+'</h3><p>Transferido para '+esc(x.toName||'Membro da equipe')+'</p></div></div><div class="cd-progress-panel"><small>TRANSFERÊNCIA REALIZADA</small><p>'+esc(crmDate(x.at))+'</p><small>Etapa anterior: '+esc(x.stage||'Novo')+'</small>'+(x.lossReason?'<p>'+esc(x.lossReason)+'</p>':'')+'</div></article>').join('');
  const pagination=pageCount>1?'<div class="row spread"><small>Página '+(pipelinePage+1)+' de '+pageCount+'</small><div class="row"><button type="button" class="ghost" data-pipeline-page="-1" '+(pipelinePage===0?'disabled':'')+'>Anterior</button><button type="button" class="ghost" data-pipeline-page="1" '+(pipelinePage+1>=pageCount?'disabled':'')+'>Próxima</button></div></div>':'';
  const taskFilters=[['all','Todos'],['today','Hoje'],['overdue','Atrasadas'],['future','Futuras']].map(([id,l])=>'<button type="button" class="cd-chip" data-crm-task-filter="'+id+'" aria-pressed="'+(crmDeskTaskFilter===id)+'">'+l+'</button>').join('');
@@ -1226,7 +1223,85 @@ function crm(){
  const grid=(cards,id='')=>'<div class="cd-grid"'+(id?' id="'+id+'"':'')+'>'+cards+'</div>';
  const exampleHeading=t=>'<div class="cd-example-head">'+t+' <small>Dados fictícios · exclua quando quiser.</small></div>';
  const empty=t=>'<div class="cd-empty">'+t+'</div>';
- return '<section class="crm-desk"><header class="cd-header"><div class="cd-heading"><h1>Workspace <span>CRM</span></h1><div class="cd-header-actions"><button class="cd-primary" type="button" data-action="lead">'+crmDeskIcon('plus')+' Novo contato</button><button class="cd-chip" type="button" data-crm-new-task>'+crmDeskIcon('plus')+' Nova tarefa</button><a class="cd-chip" href="#crm/contatos">Meus contatos</a>'+rayusCalendarButton()+rayusGoalButton()+'<button type="button" class="cd-chip" data-bulk-tab aria-pressed="'+bulkTab+'">Leads importados</button><button type="button" class="cd-chip" data-crm-team>Minha equipe</button></div></div><div class="cd-metrics">'+metric+'</div></header>'+'<section class="cd-section"><div class="cd-section-top"><h2>'+esc(pipelineFilter==='all'?'Todos os contatos':pipelineFilter==='transferred'?'Leads transferidos':pipelineFilter==='due'?'Retornos pendentes':pipelineFilter)+' <span>'+(visible.length+archived.length)+'</span></h2></div><div class="cd-filters cd-interest-bar">'+heatFilters+'</div>'+'<div class="cd-adaptive-board"'+(board?' id="pipelineBoard"':'')+'>'+(board?grid(board):'')+(samples.length?'<div class="cd-adaptive-heading">'+exampleHeading('Contatos de exemplo')+'</div>'+grid(samples.map(l=>card(l,true)).join('')):'')+(archiveCards?'<h3 class="cd-adaptive-heading">Enviados para a equipe</h3>'+grid(archiveCards):'')+'</div>'+pagination+(!board&&!samples.length&&!archiveCards?empty('Nenhum contato neste filtro.'):'')+'</section><section class="cd-section"><div class="cd-section-top"><h2>'+(crmDeskTaskFilter==='future'?'Próximas tarefas':crmDeskTaskFilter==='today'?'Tarefas do dia':'Retornos e tarefas')+' <span>'+(realTasks.length+taskSamples.length)+'</span></h2></div><div class="crm-filter-label">Quando atender</div><div class="cd-filters">'+taskFilters+'</div>'+'<div class="cd-adaptive-board">'+(realTasks.length?grid(realTasks.map((l,i)=>task(l,false,i===0)).join('')):'')+(taskSamples.length?grid(taskSamples.map((t,i)=>task(t,true,i===0)).join('')):'')+'</div>'+(!realTasks.length&&!taskSamples.length?empty('Nenhuma tarefa neste filtro. Agende um retorno em Nova tarefa.'):'')+'</section></section>';
+ const options=[['all','Todos os contatos',all.length],['ongoing','Em andamento',all.filter(underway).length],...crmStages.map(s=>[s,s,tot.stages[s].count]),['due','Pendentes',due.length],['transferred','Transferidos',visible.length&&pipelineFilter==='transferred'?visible.length+archived.length:all.filter(l=>l.crmTransferredFrom).length+(state.crmTransferredOut?.length||0)]];
+ const title=options.find(([key])=>key===pipelineFilter)?.[1]||'Contatos';
+ const count=visible.length+archived.length;
+ const steps=options.map(([key,label,n])=>'<button type="button" data-crm-heat-filter="'+esc(key)+'" aria-pressed="'+(key===pipelineFilter)+'">'+esc(label)+'<span>'+n+'</span></button>').join('');
+ const row=(l,demo=false)=>{
+  const person=demo?{...l,...crmDeskPrefs[l.id]?.contact,profilePhoto:crmDeskPrefs[l.id]?.photo}:l;
+  const stage=demo?crmDeskPrefs[l.id]?.stage||crmStage(l):crmStage(l);
+  const note=[person.niche,person.city].filter(Boolean).join(' · ')||person.phone||'Contato cadastrado';
+  return '<details class="rxPerson" '+(crmDeskLossOpen.has(l.id)?'open':'')+'><summary>'+crmAvatar(person)+'<b><span>'+esc(person.name||'Contato')+'</span><small>'+esc(note)+'</small></b><em>'+esc(person.crmFollowupTime||'')+'<i>'+esc(stage)+'</i></em></summary>'+card(l,demo)+'</details>';
+ };
+ const rows=visible.slice(pipelinePage*PIPELINE_PAGE_SIZE,(pipelinePage+1)*PIPELINE_PAGE_SIZE).map(l=>row(l)).join('');
+ const examples=samples.length?'<details class="rxSamples" '+(samples.some(l=>crmDeskLossOpen.has(l.id))?'open':'')+'><summary>Contatos de exemplo · dados fictícios</summary><div class="rxList">'+samples.map(l=>row(l,true)).join('')+'</div></details>':'';
+ return '<section id="rxDesk" class="crm-desk"><style>'+`body #view:has(#rxDesk){background:#080808}
+#view #rxDesk{display:block;max-width:1280px;margin:auto;padding:clamp(8px,2vw,28px);color:#fafafa;background:#080808;font-family:Geist,Inter,sans-serif}
+#rxDesk summary{list-style:none;cursor:pointer}
+#rxDesk summary::-webkit-details-marker{display:none}
+#view #rxDesk .cd-header,#rxDesk .rxBar,#rxDesk .rxBetween{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#view #rxDesk .cd-header{margin-bottom:18px;padding:0;background:none;border:0}
+#rxDesk h1,#rxDesk h2{font-weight:450;letter-spacing:-.045em;margin:0}
+#rxDesk h1{font-size:26px}
+#view #rxDesk h2{font-size:18px;margin:18px 0 10px!important}
+#view #rxDesk .rxChoice h2{margin:0!important;font-size:clamp(17px,2.2vw,30px)}
+#rxDesk .rxMore{position:relative}
+#rxDesk .rxMore summary,#view #rxDesk .rxBar>button{border-radius:12px;background:#202020;color:white;padding:10px 14px;font:500 13px Geist,Arial;border:0}
+#view #rxDesk .rxBar>button{background:white;color:#111}
+#view #rxDesk .rxMore .cd-header-actions{position:absolute;right:0;top:calc(100% + 6px);width:min(255px,80vw);display:grid;grid-template-columns:1fr;padding:10px;gap:5px;background:#232323;border:1px solid #383838;border-radius:15px;z-index:15}
+#view #rxDesk .cd-header-actions>*{width:100%;margin:0;justify-content:flex-start}
+#view #rxDesk .rxLayout:not([hidden]){display:grid;grid-template-columns:minmax(0,1.25fr) minmax(285px,1fr);gap:clamp(14px,2vw,30px);align-items:start}
+#rxDesk .rxLayout>*{min-width:0}
+#rxDesk .rxHero{border-radius:21px;background:linear-gradient(145deg,#202020,#484848);padding:18px 21px}
+#rxDesk .rxHero summary{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14px}
+#rxDesk .rxHero summary:after{content:'+';display:grid;place-items:center;border-radius:50%;background:#ffffff12;width:32px;height:32px;font-size:20px}
+#rxDesk .rxHero[open] summary:after{content:'−'}
+#rxDesk .rxHero[open] summary span{font-size:12px;border:1px solid #ffffff30;border-radius:24px;padding:6px 11px}
+#rxDesk .rxHero strong{display:block;font-size:clamp(29px,3vw,44px);line-height:1.04;font-weight:400;letter-spacing:-.055em;margin:21px 0}
+#rxDesk .rxBetween{border-top:1px solid #ffffff18;padding-top:13px;font-size:13px;color:#ddd}
+#view #rxDesk .rxBetween button{border:0;background:#d4ff17;color:#141414;font-size:12px;border-radius:30px;padding:7px 12px;min-height:30px}
+#rxDesk .rxList{display:grid;gap:6px}
+#rxDesk .rxPerson{background:#1d1d1d;border-radius:14px;min-width:0}
+#rxDesk .rxPerson>summary{display:flex;align-items:center;gap:11px;padding:12px;font-size:14px}
+#rxDesk .rxPerson>summary>span:first-child{border-radius:50%!important;width:38px!important;height:38px!important;flex-basis:38px!important;background:#373737!important;color:#eee!important}
+#rxDesk .rxPerson summary b{min-width:0;flex:1;font-weight:500}
+#rxDesk .rxPerson summary small,#rxDesk .rxPerson summary b span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rxDesk .rxPerson summary small{margin:3px 0 0;color:#b3b3b3;font-size:12px;font-weight:400}
+#rxDesk .rxPerson summary em{font-style:normal;text-align:right;font-size:11px;color:#bbb;max-width:40%}
+#rxDesk .rxPerson summary i{display:block;background:#303030;color:#eee;border-radius:24px;padding:4px 9px;margin-top:3px;font-style:normal}
+#rxDesk .rxPerson[open]{box-shadow:inset 0 0 0 1px #ffffff2b}
+#view #rxDesk .rxPerson .cd-card{margin:0 auto;width:100%;max-width:520px}
+#view #rxDesk .rxChoice{background:linear-gradient(160deg,#caff00,#ecff98 62%,#ffffef);color:#111;border-radius:20px;padding:20px;margin-bottom:10px}
+#rxDesk .rxChoice small{color:#373d16;font-size:13px}
+body #view:has(#rxDesk)>.rm-scene-crm{order:2}
+@media(max-width:599px){body #view:has(#rxDesk){display:flex!important;flex-direction:column}}
+#rxDesk .rxChoice h2{color:#111!important;font-size:30px;margin:12px 0 16px}
+#rxDesk .rxSteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#view #rxDesk .rxSteps button{background:#1e1e1e;color:#eee;border:none;border-radius:13px;display:flex;justify-content:space-between;gap:4px;text-align:left;align-items:center;padding:12px;font:400 13px Geist,Arial;white-space:normal;min-height:52px}
+#view #rxDesk .rxSteps button:hover{background:#303030}
+#view #rxDesk .rxSteps button[aria-pressed=true]{background:white;color:#111;box-shadow:0 4px 18px #cfff0014}
+#rxDesk .rxSteps span{border-radius:20px;background:#8882;padding:3px 7px;font-size:12px}
+#rxDesk .rxSamples{margin-top:14px;color:#ccc;font-size:13px}
+#rxDesk .rxSamples>summary{padding:10px}
+#view #rxDesk .rxTasks{margin-top:22px}
+@media(max-width:720px){
+#view #rxDesk .rxLayout:not([hidden]){grid-template-columns:100%}
+#rxDesk .rxSide{grid-row:1}
+#view #rxDesk .rxChoice{padding:12px 15px;border-radius:15px;display:flex;align-items:center;justify-content:space-between}
+#rxDesk .rxChoice h2{font-size:18px;margin:0}
+#rxDesk .rxSteps{display:flex;overflow:auto;scrollbar-width:none}
+#view #rxDesk .rxSteps button{flex:none;min-height:40px;padding:8px 11px}
+#rxDesk .rxHero{padding:13px}
+#rxDesk .rxHero strong{margin:12px 0}
+#rxDesk .rxHero strong br{display:none}
+#rxDesk .rxPerson>summary{gap:7px;padding:9px}
+}`+'</style>'+
+ '<header class="cd-header"><h1>CRM</h1><div class="rxBar"><button class="cd-primary" type="button" data-action="lead">'+crmDeskIcon('plus')+' Novo contato</button><details class="rxMore"><summary>Mais</summary><div class="cd-header-actions"><button class="cd-chip" type="button" data-crm-new-task>'+crmDeskIcon('plus')+' Nova tarefa</button><a class="cd-chip" href="#crm/contatos">Meus contatos</a>'+rayusCalendarButton()+rayusGoalButton()+'<button type="button" class="cd-chip" data-bulk-tab aria-pressed="'+bulkTab+'">Leads importados</button><button type="button" class="cd-chip" data-crm-team>Minha equipe</button></div></details></div></header>'+
+ '<section class="cd-section rxLayout"><div><details open class="rxHero"><summary><span>'+esc(title)+'</span></summary><strong>'+count+' '+(count===1?'contato':'contatos')+' <br>'+esc(title==='Todos os contatos'?'no CRM':'nesta seleção')+'</strong><div class="rxBetween">'+all.length+' no total<button type="button" data-crm-heat-filter="due">'+due.length+' pendente'+(due.length===1?'':'s')+'</button></div></details>'+
+ '<h2>Contatos</h2><div class="rxList" id="pipelineBoard">'+(rows||(!archiveCards?empty('Nenhum contato neste filtro.') :''))+'</div>'+pagination+
+ (archiveCards?'<h2>Enviados para a equipe</h2>'+grid(archiveCards):'')+examples+'</div>'+
+ '<div class="rxSide"><div class="rxChoice"><small>Funil de vendas</small><h2>'+esc(title)+'</h2></div><div class="rxSteps">'+steps+'</div></div></section>'+
+ '<section class="cd-section rxTasks"><div class="cd-section-top"><h2>'+(crmDeskTaskFilter==='future'?'Próximas tarefas':crmDeskTaskFilter==='today'?'Tarefas do dia':'Retornos e tarefas')+' <span>'+(realTasks.length+taskSamples.length)+'</span></h2></div><div class="crm-filter-label">Quando atender</div><div class="cd-filters">'+taskFilters+'</div>'+'<div class="cd-adaptive-board">'+(realTasks.length?grid(realTasks.map((l,i)=>task(l,false,i===0)).join('')):'')+(taskSamples.length?grid(taskSamples.map((t,i)=>task(t,true,i===0)).join('')):'')+'</div>'+(!realTasks.length&&!taskSamples.length?empty('Nenhuma tarefa neste filtro. Agende um retorno em Nova tarefa.'):'')+'</section></section>';
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-crm-example-delete],[data-crm-task-delete],[data-crm-new-task],[data-crm-task-filter],[data-crm-photo],[data-crm-heat-edit],[data-crm-heat-filter],[data-crm-task-bell],[data-crm-color],[data-crm-lead-tab],[data-crm-lead-stage],[data-crm-inline-edit],[data-crm-loss-edit]');if(!b||crmRoute()?.page!=='crm'||!commercialAllowed(1))return;
@@ -1237,7 +1312,12 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-crm-color')){crmDeskPickColor(b.dataset.id,b.dataset.task==='1');return}
  if(b.hasAttribute('data-crm-photo')){crmDeskPickPhoto(b.dataset.id);return}
  if(b.hasAttribute('data-crm-heat-edit')){crmDeskEditHeat(b.dataset.id);return}
- if(b.hasAttribute('data-crm-heat-filter')){bulkTab=false;pipelineFilter=b.dataset.crmHeatFilter;pipelinePage=0;render();return}
+ if(b.hasAttribute('data-crm-heat-filter')){bulkTab=false;pipelineFilter=b.dataset.crmHeatFilter;pipelinePage=0;render();
+ const strip=document.querySelector('#rxDesk .rxSteps'),active=strip?.querySelector('[aria-pressed=true]');
+ if(active&&strip.scrollWidth>strip.clientWidth){
+  strip.scrollLeft+=active.getBoundingClientRect().left-strip.getBoundingClientRect().left+(active.offsetWidth-strip.clientWidth)/2;
+ }
+ return}
  if(b.hasAttribute('data-crm-new-task')){crmDeskNewTask();return}
  if(['all','today','overdue','future'].includes(b.dataset.crmTaskFilter)){crmDeskTaskFilter=b.dataset.crmTaskFilter;render();return}
  if(b.hasAttribute('data-crm-task-delete')){const l=state.leads.find(x=>x.id===b.dataset.id),d=crmDeskExamples.find(x=>x.id===b.dataset.id);if(!l&&!d)return;if(!confirm('Remover o retorno deste contato?'))return;if(l){if(crmCommit(l,{crmFollowup:'',crmFollowupTime:'',crmTaskKind:'',crmReturnDismissed:true},'Retorno removido'))notify('Agendamento removido.')}else{crmDeskSavePref(d.id,{returnDate:'',returnTime:'',returnDismissed:true});render();notify('Retorno de exemplo removido.')}}
