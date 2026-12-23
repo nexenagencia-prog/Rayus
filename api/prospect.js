@@ -200,9 +200,10 @@ const unifiedSearch=async(req,res)=>{
  const limit=Math.min(50,Math.max(1,Number(req.query.limit)||10));
  let directory=null,failed=false;
  const pilot=[]; // Do not return unverified pilot fixtures as commercial listings.
- if(!cursor)try{directory=await directorySearch(req,limit)}catch{failed=true}
+ const directoryTask=cursor?null:directorySearch(req,limit).catch(()=>{failed=true;return null});
  let local=null;try{local=await openRegistrySearch(req,limit)}catch{failed=true;if(cursor.startsWith('rfb:'))return res.status(502).json({error:'Não foi possível continuar a consulta ao índice de CNPJ.'});}
  if(local){body=local;code=200;if(!body.cursor&&process.env.APIPJ_API_KEY)body={...body,cursor:'apipj:'};}else{const externalCursor=cursor.startsWith('apipj:')?cursor.slice(6):cursor;await companySearch({...req,query:{...req.query,cursor:externalCursor}},capture);if(code===200&&body.cursor)body={...body,cursor:'apipj:'+String(body.cursor)};}
+ directory=await directoryTask;
  if(code!==200&&!directory?.length&&!pilot.length){return res.status(code).json({...body,warning:failed?'Fonte complementar indisponível.':undefined});}
  const first=[...pilot,...(directory||[])],byKey=new Map(),results=[];
  for(const x of [...first,...(body.results||[])]){if(!nicheCatalog.relevant(niche,x)||supplementNiche(niche)&&!supplementEvidence(x)||iceCreamNiche(niche)&&!iceCreamEvidence(x)||salesPerson(niche)&&salesRepresentative(x))continue;const k=key(x);if(!k)continue;if(byKey.has(k)){const a=results[byKey.get(k)];const phones=contactNumbers([a.phone,x.phone,...(a.phones||[]),...(x.phones||[])]);results[byKey.get(k)]={...x,...a,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(a.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:a.email||x.email,website:publicWebsite(a.website)!=='não verificado'?a.website:x.website,status:x.status||a.status};continue}byKey.set(k,results.length);results.push(x);}
@@ -277,7 +278,8 @@ async function searchPage(req,res){
  const radius=national?500:requestedState?200:((!req.query.radius||req.query.radius==='municipio')?5:Number(req.query.radius)),city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim(),rawCursor=String(req.query.cursor||'');
  if(![5,10,20,50,100,150,200,400,500].includes(radius)||!city||!niche||city.length>100||niche.length>100||rawCursor.length>2000)return res.status(400).json({error:'Informe segmento, cidade e raio válidos.'});
  try{
-  const all=await geographicCities();
+  const buyer=eventBuyer(niche);
+  const [all,classification]=await Promise.all([geographicCities(),buyer?{codes:eventCodes,terms:[]}:classifyNiche(niche)]);
   const matches=national?all:requestedState?all.filter(x=>ufCodes[x.codigo_uf]===requestedState):municipalityMatches(all,cityKey==='sao paulo'?'São Paulo, SP':cityKey==='rio de janeiro'?'Rio de Janeiro, RJ':city);
   if(!matches.length||(!requestedState&&!national&&matches.length!==1))return res.status(400).json({error:matches.length?'Há mais de uma cidade com esse nome. Informe cidade e UF.':'Localidade não encontrada. Informe um município, estado ou sigla da UF.',choices:matches.map(x=>x.nome+', '+ufCodes[x.codigo_uf])});
   const origin=(requestedState||national)?(matches.find(x=>Number(x.capital)===1)||matches[0]):matches[0];
@@ -309,11 +311,22 @@ async function searchPage(req,res){
    if(national&&!pos.lanes.every(l=>l&&Number.isInteger(l.tile)&&l.tile>=0&&l.tile<tiles.length&&valid(l.osm,10000)&&valid(l.reviewed,10000)&&valid(l.places,100000)))return res.status(400).json({error:'Cursor nacional inválido. Reinicie a busca.'});
    if(!Number.isInteger(pos.tile)||pos.tile<0||pos.tile>=tiles.length||!valid(pos.osm,10000)||!valid(pos.reviewed,10000)||!valid(pos.places,100000)||!valid(pos.town,nearby.length-1)||typeof pos.provider!=='string'||pos.provider.length>1500)return res.status(400).json({error:'Cursor inválido. Reinicie a busca.'});
   }
-  const buyer=eventBuyer(niche),classification=buyer?{codes:eventCodes,terms:[]}:await classifyNiche(niche);
   const codes=classification.codes,mapTerms=buyer?eventTerms:classification.terms.length?[niche,...classification.terms].join(';'):niche;
   const mapReq={headers:req.headers,method:req.method,rayusWorker:req.rayusWorker===true,query:{...req.query,niche:mapTerms}};
   const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState||national,origin):[],sourceStatus={};
   // National worker uses bounded keyset scans instead of overlapping geographic queries.
+  function rankResults(){
+  const merged=new Map();
+  for(const x of results){
+   const k=key(x);if(!k)continue;
+   const old=merged.get(k);
+   if(!old){merged.set(k,x);continue;}
+   const phones=contactNumbers([old.phone,x.phone,...(old.phones||[]),...(x.phones||[])]);
+   merged.set(k,{...x,...old,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(old.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:old.email||x.email,website:publicWebsite(old.website)!=='não verificado'?old.website:x.website,sourceUrl:old.sourceUrl||x.sourceUrl});
+  }
+  const mobile=x=>contactNumbers([x.phone,...(x.phones||[])]).some(n=>/^55[1-9]\d9\d{8}$/.test(n));
+  return [...merged.values()].filter(x=>nicheCatalog.relevant(niche,x)&&(!supplementNiche(niche)||supplementEvidence(x))&&(!salesPerson(niche)||!salesRepresentative(x))).sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||Number(mobile(b))-Number(mobile(a))||(a.distanceKm??999)-(b.distanceKm??999));
+  }
   const nationalFast=national&&req.rayusWorker===true;
   if(nationalFast){
    if(pos.natMap===undefined)pos.natMap={wa:true,after:'',tries:0};
@@ -434,18 +447,18 @@ async function searchPage(req,res){
   if(national){
    await Promise.all([registry(),...(nationalFast?[nationalMap(),nationalCnpj(),freeNationalRegistry()]:[]),...pos.lanes.flatMap(l=>{l.retries=Object.fromEntries(retryFields.map(f=>[f,Math.min(3,Math.max(0,Math.floor(Number(l.retries?.[f])||0)))]));return [collect('osm',osmIndex.search,l,l.retries),collect('reviewed',osmIndex.reviewedSearch,l,l.retries),...(nationalFast?[]:[collect('places',osmIndex.openPlacesSearch,l,l.retries)])];})]);
    pos.lanes=pos.lanes.flatMap(l=>l.osm===null&&l.reviewed===null&&l.places===null?(l.tile+nationalWidth<tiles.length?[makeLane(l.tile+nationalWidth)]:[]):[l]);
-  }else await Promise.all([collect('osm',osmIndex.search),collect('reviewed',osmIndex.reviewedSearch),collect('places',osmIndex.openPlacesSearch),registry()]);
-  if(requestedState&&pos.osm===null&&pos.reviewed===null&&pos.places===null&&pos.tile+1<tiles.length){pos.tile++;pos.osm=0;pos.reviewed=0;pos.places=0;}
-  const merged=new Map();
-  for(const x of results){
-   const k=key(x);if(!k)continue;
-   const old=merged.get(k);
-   if(!old){merged.set(k,x);continue;}
-   const phones=contactNumbers([old.phone,x.phone,...(old.phones||[]),...(x.phones||[])]);
-   merged.set(k,{...x,...old,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(old.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:old.email||x.email,website:publicWebsite(old.website)!=='não verificado'?old.website:x.website,sourceUrl:old.sourceUrl||x.sourceUrl});
+  }else{
+   const tasks=[collect('osm',osmIndex.search),collect('reviewed',osmIndex.reviewedSearch),collect('places',osmIndex.openPlacesSearch),registry()];
+   let sent=false;
+   await Promise.all(tasks.map(async task=>{
+    await task;
+    if(sent||rawCursor||!req.onFirstResults||!results.length)return;
+    const first=rankResults().slice(0,24);
+    if(first.length){sent=true;req.onFirstResults(first);}
+   }));
   }
-  const mobile=x=>contactNumbers([x.phone,...(x.phones||[])]).some(n=>/^55[1-9]\d9\d{8}$/.test(n));
-  const rows=[...merged.values()].filter(x=>nicheCatalog.relevant(niche,x)&&(!supplementNiche(niche)||supplementEvidence(x))&&(!salesPerson(niche)||!salesRepresentative(x))).sort((a,b)=>Number(!!b.whatsappNumbers?.length)-Number(!!a.whatsappNumbers?.length)||Number(mobile(b))-Number(mobile(a))||(a.distanceKm??999)-(b.distanceKm??999));
+  if(requestedState&&pos.osm===null&&pos.reviewed===null&&pos.places===null&&pos.tile+1<tiles.length){pos.tile++;pos.osm=0;pos.reviewed=0;pos.places=0;}
+  const rows=rankResults();
   pos.retries=retryCounts;pos.failedSources=[...failedSources];
   const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null||(national&&pos.lanes.length)||(nationalFast&&(pos.natMap||pos.natCnpj||pos.freeRegistry))?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
