@@ -197,19 +197,25 @@ function sampleBuilder(sample,meta,onSaved){
  installEditorStyles();
  let current=first;
  const fields=h('div',{class:'rxSampleFields'}),map=h('div',{class:'rxSampleMap canvas',tabindex:0,'aria-label':'Mapa mental da automação'}),graph=h('div',{class:'rxSampleGraph'}),summary=h('small',{class:'rxSampleSummary'}),feedback=h('small',{class:'rxQuickFeedback',role:'status'});
- let expanded=false;
- const expand=button('Expandir tela',()=>setExpanded(!expanded),'secondary rxSampleExpand');expand.setAttribute('aria-expanded','false');expand.setAttribute('aria-label','Expandir mapa mental');
- const mapHeader=h('div',{class:'rxSampleMapHead'},h('div',{},h('h3',{},'Mapa mental'),h('small',{},'Selecione uma etapa para editar')),h('div',{class:'rxSampleMapActions'},summary,expand));
  const nameField=input(sample.name,v=>{sample.name=v;modified()},{maxlength:120,placeholder:'Nome do mapa'});
  const save=button('Salvar mapa',()=>saveQuick('save'),'');
- const publish=button('Publicar link',()=>saveQuick('publish'),'secondary rxQuickPublish');
- const advanced=button('Editor avançado',()=>{if(busy)return;if(!validName())return;const modifiedDraft=quickDirty||!meta.id;setExpanded(false);quickDirty=false;enterFlowEditor();record={...meta};draft=sample;selected=current.id;dirty=modifiedDraft;zoom=1;build();const n=draft.nodes.find(n=>n.id===selected);if(n)focusMapNode(n,40,40)},'secondary');
+ const publish=button('Criar link',()=>shareQuick('general'),'rxQuickPublish');
+ const instagram=button('Instagram',()=>shareQuick('instagram'),'secondary rxQuickShare');
+ const external=button('Link externo',()=>shareQuick('external'),'secondary rxQuickShare');
+ instagram.title='Gerar link de atendimento para a bio e os stories do Instagram';external.title='Gerar link de atendimento para sites e outros canais';
+ const advanced=button('Editor avançado',()=>{if(busy)return;if(!validName())return;const modifiedDraft=quickDirty||!meta.id;quickDirty=false;enterFlowEditor();record={...meta};draft=sample;selected=current.id;dirty=modifiedDraft;zoom=1;build();const n=draft.nodes.find(n=>n.id===selected);if(n)focusMapNode(n,40,40)},'secondary');
+ const mapHeader=h('div',{class:'rxSampleMapHead'},h('div',{class:'rxMapTitle'},h('h3',{},'Mapa mental'),summary),h('div',{class:'rxSampleMapActions'},publish,instagram,external));
  map.append(graph);
  const rail=h('div',{class:'flow-map-rail rxQuickRail','aria-label':'Controles do mapa'},button('+',()=>setQuickZoom(quickZoom+.15)),button('−',()=>setQuickZoom(quickZoom-.15)),button('⌗',fitQuick),button('↔',()=>organizeQuick()));['Aumentar zoom','Diminuir zoom','Enquadrar todos os cards','Organizar cards'].forEach((label,i)=>{const b=rail.children[i];b.title=label;b.setAttribute('aria-label',label)});
- const section=h('section',{class:'rxSample'},h('aside',{class:'rxSampleEditor'},h('h2',{},'Personalize a primeira mensagem'),label('Nome do mapa',nameField),fields,h('div',{class:'rxQuickActions'},save,publish,advanced),feedback),h('section',{class:'rxSampleMapPanel editor flow-premium'},mapHeader,map,rail));
+ const section=h('section',{class:'rxSample rxSampleFull'},h('aside',{class:'rxSampleEditor'},h('h2',{},'Personalize a mensagem'),label('Nome do mapa',nameField),fields,h('div',{class:'rxQuickActions'},save,advanced),feedback),h('section',{class:'rxSampleMapPanel editor flow-premium'},mapHeader,map,rail));
+ function shareQuick(channel){
+  if(busy)return;
+  if(meta.active&&!quickDirty){showClientLink(meta.id,channel);return}
+  void saveQuick('publish',channel);
+ }
  function modified(){quickDirty=true;feedback.textContent='Alterações não salvas.'}
  function validName(){if(!sample.name.trim()){nameField.focus();feedback.textContent='Informe o nome do mapa.';return false}if(!first.title.trim()){chooseStep(first);fields.querySelector('input')?.focus();feedback.textContent='Preencha a primeira mensagem.';return false}return true}
- async function saveQuick(action){
+ async function saveQuick(action,channel='general'){
   if(busy||!validName())return;
   busy=true;feedback.textContent=action==='publish'?'Publicando…':'Salvando…';
   // Block edits while the revision-checked write is in progress.
@@ -218,16 +224,9 @@ function sampleBuilder(sample,meta,onSaved){
    const snapshot=JSON.stringify(sample),result=await api(action,meta.id,{draft:JSON.parse(snapshot),revision:meta.revision});
    if(!section.isConnected)return;
    meta={id:result.id,revision:result.revision,active:result.active};quickDirty=JSON.stringify(sample)!==snapshot;onSaved(meta,sample);feedback.textContent=action==='publish'?'Link publicado.':'Mapa salvo.';
-   if(action==='publish')showClientLink(meta.id);
+   if(action==='publish')showClientLink(meta.id,channel);
   }catch(e){if(section.isConnected)feedback.textContent=e.message||'Não foi possível salvar.'}finally{controls.forEach(el=>el.disabled=false);busy=false}
  }
- function setExpanded(on){
-  if(expanded===on)return;expanded=on;section.classList.toggle('rxSampleFull',on);document.body.classList.toggle('rxQuickWide',on);flowWide(on);
-  expand.textContent=on?'Sair da tela cheia':'Expandir tela';expand.setAttribute('aria-expanded',String(on));expand.setAttribute('aria-label',on?'Sair da tela cheia':'Expandir mapa mental');
-  requestAnimationFrame(()=>{if(on&&map.clientWidth<330)quickZoom=Math.min(quickZoom,Math.max(.4,(map.clientWidth-22)/290));drawQuickEdges();focusQuick(current)});
- }
- const onEscape=e=>{if(e.key==='Escape'&&expanded&&!document.querySelector('dialog[open]')){e.preventDefault();setExpanded(false);expand.focus()}};
- document.addEventListener('keydown',onEscape);
  function chooseStep(n,focus=false){first=sample.nodes.find(v=>v.id===sample.start)||sample.nodes[0];current=n;drawFields();drawMap(focus)}
  function addBranch(source,opt){
   if(sample.nodes.length>=300)return;
@@ -361,8 +360,9 @@ function sampleBuilder(sample,meta,onSaved){
  map.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setQuickZoom(quickZoom*Math.exp(-e.deltaY*.003))}},{passive:false});
  map.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0||e.target.closest('.node'))return;e.preventDefault();map.setPointerCapture(e.pointerId);const x=e.clientX,y=e.clientY,left=map.scrollLeft,top=map.scrollTop;const move=ev=>{map.scrollLeft=left+x-ev.clientX;map.scrollTop=top+y-ev.clientY};const end=()=>{map.removeEventListener('pointermove',move);map.removeEventListener('pointerup',end);map.removeEventListener('pointercancel',end)};map.addEventListener('pointermove',move);map.addEventListener('pointerup',end);map.addEventListener('pointercancel',end)});
  drawFields();drawMap();
+ requestAnimationFrame(()=>{if(!section.isConnected)return;if(map.clientWidth<330){quickZoom=Math.min(quickZoom,Math.max(.25,(map.clientWidth-24)/310));drawQuickEdges()}focusQuick(current)});
  const resize=new ResizeObserver(()=>{if(!busy)drawQuickEdges()});resize.observe(map);
- const removed=new MutationObserver(()=>{if(!section.isConnected){resize.disconnect();cardResize.disconnect();removed.disconnect();document.removeEventListener('keydown',onEscape);if(expanded){document.body.classList.remove('rxQuickWide');if(!root.querySelector('.editor'))flowWide(false)}}});
+ const removed=new MutationObserver(()=>{if(!section.isConnected){resize.disconnect();cardResize.disconnect();removed.disconnect()}});
  removed.observe(root,{childList:true,subtree:true});
  return section;
 }
@@ -373,17 +373,17 @@ async function home(){
  const list=h('div',{class:'rxSavedStrip','aria-label':'Mapas mentais salvos'}),slot=h('div',{class:'rxBuilderSlot'});
  const templates=[['','Usar modelo'],['blank','Fluxo em branco'],['rayus-start','Rayus Start'],['service','Venda de sites'],['offer','Venda de serviços'],['booking','Agendamento']];
  const picker=select('',templates,v=>{if(v)mountQuick(template(v),null,true);picker.value=''});picker.setAttribute('aria-label','Usar modelo');
- const page=h('div',{class:'page flow-compact-home flow-bento-home'},
- h('header',{class:'flow-bento-head'},h('div',{},h('span',{class:'flow-overline'},'RAYUS / FLOW'),h('h1',{},'Automações')),h('div',{class:'row'},h('a',{class:'flow-demo-link',href:'/flow.html?demo=start',target:'_blank',rel:'noopener noreferrer'},'Ver demonstração ↗'),button('Acessos e respostas',()=>showVisits()),picker,button('+ Nova automação',()=>mountQuick(template('blank'),null,true),''))),
- h('div',{class:'flow-section-head rxSavedHead'},h('h2',{},'Meus mapas mentais'),h('small',{},'Selecione um mapa salvo para editar')),list,slot);
- notice=h('p',{class:'notice',role:'status'});page.append(notice);root.replaceChildren(page);
+ const page=h('div',{class:'page flow-compact-home flow-bento-home flow-always-workspace'},
+ h('header',{class:'flow-bento-head'},h('div',{class:'rxHomeTitle'},h('h1',{},'Automações'),button('+ Nova automação',()=>mountQuick(template('blank'),null,true),'rxNewFlow')),h('div',{class:'row rxHomeTools'},picker,button('Acessos e respostas',()=>showVisits()),h('a',{class:'flow-demo-link',href:'/flow.html?demo=start',target:'_blank',rel:'noopener noreferrer'},'Ver demonstração ↗'))),
+ h('div',{class:'flow-section-head rxSavedHead'},h('h2',{},'Mapas salvos')),list,slot);
+ notice=h('p',{class:'notice',role:'status'});page.append(notice);root.replaceChildren(page);flowWide(true);
  const canReplace=()=>!busy&&(!quickDirty||confirm('Descartar as alterações ainda não salvas?'));
  function refreshList(){
   list.replaceChildren();
   if(!saved.length){list.append(h('p',{class:'rxSavedEmpty'},'Seus mapas salvos aparecerão aqui.'));return}
   for(const f of saved){
    const edit=button('',()=>loadSaved(f.id),'rxSavedOpen');edit.setAttribute('aria-label','Editar mapa '+f.name);edit.setAttribute('aria-pressed',String(f.id===activeId));
-   edit.append(h('strong',{},f.name),h('small',{},f.blocks+' etapas'),h('small',{class:'status'+(f.active?' on':'')},f.active?'Publicado':'Rascunho'));
+   edit.append(h('strong',{title:f.name},f.name),h('span',{class:'rxSavedMeta'},h('small',{},f.blocks+' etapas'),h('small',{class:'status'+(f.active?' on':'')},f.active?'Publicado':'Rascunho')));
    const actions=h('div',{class:'rxSavedActions'});
    if(f.active)actions.append(button('Divulgar',()=>showClientLink(f.id)),button('Copiar link',async()=>{if(await copy(publicLink(f.id)))message('Link copiado.')}),h('a',{href:publicLink(f.id),target:'_blank',rel:'noopener noreferrer'},'Ver atendimento'));
    else actions.append(button('Criar link',()=>loadSaved(f.id,true)));
@@ -399,7 +399,7 @@ async function home(){
  function mountQuick(sample,meta=null,isNew=false,confirmed=false){
   if(!confirmed&&!canReplace())return;
   if(!sample?.nodes?.some(n=>n.id===sample.start))return;
-  flowWide(false);quickDirty=isNew;activeId=meta?.id||'';
+  quickDirty=isNew;activeId=meta?.id||'';
   const built=sampleBuilder(sample,meta||{id:'',revision:0,active:false},updated);
   slot.replaceChildren(built);refreshList();return built;
  }
@@ -476,18 +476,21 @@ async function createClientLink(){
  if(!record.active||dirty){markBusy(true);const snapshot=JSON.stringify(draft);try{record=await api('publish',record.id,{draft:JSON.parse(snapshot),revision:record.revision});dirty=JSON.stringify(draft)!==snapshot;renderLink();message('Link de atendimento criado. Divulgue pelo WhatsApp, e-mail, redes sociais ou anúncios.');}catch(err){message(err.message||'Não foi possível criar o link.',true);return}finally{markBusy(false)}}
  showClientLink();
 }
-function showClientLink(id=record.id){
+function showClientLink(id=record.id,channel='general'){
  if(typeof id!=='string')id=record.id;
  if(!id)return;
  let d=$('#flow-share-dialog');if(!d){d=h('dialog',{id:'flow-share-dialog','aria-labelledby':'flow-share-title'});document.body.append(d)}
  const href=publicLink(id),feedback=h('small',{role:'status','aria-live':'polite'}),field=h('input',{readonly:'','aria-label':'Link público do atendimento',value:href,onfocus:()=>field.select()});
  const copyLink=async text=>{if(await copy(href))feedback.textContent=text};
- const copyBtn=button('Copiar link',()=>copyLink('Link copiado. Cole onde deseja divulgar.'),'');
+ const channelCopy=channel==='instagram'?'Link copiado. Adicione-o à bio ou aos stories do Instagram.':channel==='external'?'Link copiado. Cole no seu site, botão, anúncio ou outro canal.':'Link copiado. Cole onde deseja divulgar.';
+ const copyBtn=button(channel==='instagram'?'Copiar link para Instagram':channel==='external'?'Copiar link externo':'Copiar link',()=>copyLink(channelCopy),'');
+ const heading=channel==='instagram'?'Link para Instagram':channel==='external'?'Link externo de automação':'Seu agente está pronto';
+ const description=channel==='instagram'?'Copie o link público e adicione-o à bio ou aos stories do Instagram. O atendimento acontece na Rayus, não no Direct.':channel==='external'?'Use o link público em seu site, botões, anúncios ou outros canais. O visitante seguirá as perguntas e respostas deste mapa.':'Envie este link. Quando o cliente clicar, ele seguirá automaticamente o caminho de perguntas e respostas que você criou, sem precisar instalar nada.';
  const send=h('a',{href:'https://wa.me/?text='+encodeURIComponent('Olá! Acesse nosso atendimento por aqui: '+href),target:'_blank',rel:'noopener noreferrer',class:'cta'},'Enviar pelo WhatsApp');
  const emailLink=h('a',{href:'mailto:?subject='+encodeURIComponent('Conheça nosso atendimento')+'&body='+encodeURIComponent('Olá! Acesse nosso atendimento por aqui: '+href),class:'cta'},'Enviar por e-mail');
  const openLink=h('a',{href,target:'_blank',rel:'noopener noreferrer',class:'cta'},'Testar link como cliente');
  const section=(title,desc,action)=>h('div',{style:'display:grid;gap:7px;padding:12px 0;border-top:1px solid #353941'},h('strong',{},title),h('small',{},desc),action);
- d.replaceChildren(h('div',{class:'stack',style:'padding:16px;gap:12px'},h('div',{class:'row spread'},h('h2',{id:'flow-share-title'},'Seu agente está pronto'),button('Fechar',()=>d.close())),h('p',{},'Envie este link. Quando o cliente clicar, ele seguirá automaticamente o caminho de perguntas e respostas que você criou, sem precisar instalar nada.'),label('Link do atendimento',field),copyBtn,send,h('details',{class:'flow-share-more'},h('summary',{},'Outras formas de divulgar'),h('p',{},'Use o mesmo link como destino de anúncios, na bio ou nos stories.'),emailLink,button('Copiar link para anúncios e redes sociais',()=>copyLink('Link copiado. Cole no destino do anúncio ou nas redes sociais.'))),h('div',{class:'row',style:'flex-wrap:wrap'},openLink,button('Ver acessos e respostas',()=>{d.close();showVisits(id)})),feedback));if(!d.open)d.showModal();
+ d.replaceChildren(h('div',{class:'stack',style:'padding:16px;gap:12px'},h('div',{class:'row spread'},h('h2',{id:'flow-share-title'},heading),button('Fechar',()=>d.close())),h('p',{},description),label('Link do atendimento',field),copyBtn,send,h('details',{class:'flow-share-more'},h('summary',{},'Outras formas de divulgar'),h('p',{},'Use o mesmo link como destino de anúncios, na bio ou nos stories.'),emailLink,button('Copiar link para anúncios e redes sociais',()=>copyLink('Link copiado. Cole no destino do anúncio ou nas redes sociais.'))),h('div',{class:'row',style:'flex-wrap:wrap'},openLink,button('Ver acessos e respostas',()=>{d.close();showVisits(id)})),feedback));if(!d.open)d.showModal();
 }
 
 function renderLink(){
