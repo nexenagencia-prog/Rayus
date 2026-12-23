@@ -1319,4 +1319,22 @@ body #crmNotifications #crmAlertPanel .crm-alert-item,body #rwDeck{background:ra
 body #crmNotifications #crmAlertPanel .crm-alert-item::after{content:"";display:block;height:5px;border-radius:99px;background:var(--rw-gradient);margin-top:8px}
 @media(max-width:760px){body #view .campaign-home .campaign-list-row{grid-template-columns:1fr!important;padding:12px}body #view .campaign-home .campaign-list-metrics{gap:5px}}
 </style>
+<style id="rayus-final-detail-correction">
+body .shell:not([hidden]) .sidebar #nav#nav{background:rgba(43,43,45,.86) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='34' viewBox='0 0 150 34' preserveAspectRatio='none'%3E%3Crect width='150' height='34' rx='7' fill='%2318181a'/%3E%3C/svg%3E") center / var(--slot,110px) 34px no-repeat scroll!important}
+body .sidebar #nav#nav a.active,body .sidebar #nav#nav a:hover{color:#dedee0!important}
+body .sidebar #nav#nav a.rayus-slot-text,body .sidebar #nav#nav #rayusSignOut.rayus-slot-text{background:var(--rw-gradient)!important;background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important;color:#a5a0ff!important}
+body.capture-home #view .history-panel{border-radius:0!important;background:transparent!important;box-shadow:none!important;border:0!important;padding:12px 8px!important}
+body.capture-home #view .history-panel :is(button,a,details,.history-item){border-radius:4px!important;box-shadow:none!important}
+body.capture-home #view .history-panel .history-list{border-radius:0!important}
+body #view #rayAdminMount .ra-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+body #view #rayAdminMount button.ra-metric{border-radius:12px!important;padding:13px!important;min-height:120px!important;background:#19191e!important;box-shadow:none!important;border:1px solid #ffffff14!important;gap:8px!important}
+body #view #rayAdminMount .ra-metric-head{display:flex!important;justify-content:space-between!important;align-items:center!important;width:100%!important}
+body #view #rayAdminMount .ra-metric-icon{width:28px!important;height:28px!important;min-width:28px!important;border-radius:7px!important}
+body #view #rayAdminMount .ra-metric-head svg{width:15px!important;height:15px!important;max-width:15px!important;max-height:15px!important}
+body #view #rayAdminMount .ra-metric-label{font-size:11px!important;line-height:1.4!important}
+body #view #rayAdminMount .ra-metric-value{font-size:clamp(18px,2vw,25px)!important;margin:0!important}
+</style>
+<script>
+(()=>{const nav=document.getElementById('nav');if(!nav)return;let frame=0;function sync(){frame=0;const rect=nav.getBoundingClientRect(),mid=rect.left+rect.width/2;let best=null,dist=Infinity;const tabs=nav.querySelectorAll('a[href],#rayusSignOut');for(const tab of tabs){const r=tab.getBoundingClientRect();if(!r.width)continue;const d=Math.abs(r.left+r.width/2-mid);if(d<dist){best=tab;dist=d}}for(const tab of tabs)tab.classList.toggle('rayus-slot-text',tab===best)}function queue(){if(!frame)frame=requestAnimationFrame(sync)}nav.addEventListener('scroll',queue,{passive:true});nav.addEventListener('click',queue);new ResizeObserver(queue).observe(nav);new MutationObserver(queue).observe(nav,{childList:true,subtree:true});window.addEventListener('hashchange',queue);queue()})();
+</script>
 </body></html>
