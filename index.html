@@ -1291,4 +1291,32 @@ body #view #rxDesk .rxPerson:has(.rxToggle[aria-expanded=false]){background:#171
 body .shell :is(input,textarea,select){border-color:#7771d944!important}
 body .shell :is(input,textarea,select):focus{outline-color:#8985ff!important}
 </style>
+<style id="rayus-reference-refinement">
+body{--rw-gradient:linear-gradient(90deg,#6355f5 0%,#8e8aff 48%,#e8eaff 100%)!important}
+body #view #rw .rw-task[data-rw-task].rw-selected,body #view #rw:not(:has(.rw-selected)) .rw-task[data-rw-task]:has(> form[data-rw-inline]){background:var(--rw-gradient)!important}
+body.capture-home #view #searchForm button.capture[type=submit]{background:var(--rw-gradient)!important;color:#151525!important;border:1px solid #b8b6ff66!important}
+body .shell:not([hidden]) .sidebar #nav#nav{background:linear-gradient(90deg,#6355f5,#8e8aff 48%,#e8eaff) center / var(--slot,110px) 34px no-repeat,#29292d!important}
+body .sidebar #nav#nav a.active{color:#17152b!important}
+body #view .crm-desk .cd-progress-bar{background:none!important;border:0!important;box-shadow:none!important}
+body #view .crm-desk .cd-progress-segment{background:transparent!important;box-shadow:none!important}
+body #view .crm-desk .cd-progress-segment.is-complete::before,body #view .crm-desk .cd-progress-segment.is-current::before{background:var(--rw-gradient)!important;border-color:#a5a0ff!important;box-shadow:0 0 8px #8276ff44!important}
+body #view .crm-desk .cd-progress-dot{font-size:0!important;color:transparent!important}
+body #view .crm-desk .cd-progress-dot svg{display:none!important}
+body #view .crm-desk .cd-progress-row.is-current .cd-progress-dot{background:var(--rw-gradient)!important;border-color:#b9b6ff!important}
+body #view .crm-desk .cd-progress-meta b{color:#b8b4ff!important;text-shadow:none!important}
+body.capture-home #view .history-panel,body.capture-home #view .history-panel .history-list details{border-radius:3px!important}
+body.capture-home #view .rayus-result-compact a[href^="https://wa.me/"]{background:#19c963!important;color:#fff!important;border-color:#24d875!important}
+body.capture-home #view .rayus-result-compact a[href^="https://wa.me/"] svg{color:#fff!important;fill:#fff!important}
+body #view .ra-metric .ra-metric-icon{display:grid!important;place-items:center;width:34px!important;height:34px!important;min-width:34px!important;border-radius:10px!important;background:#7771d922!important}
+body #view .ra-metric .ra-metric-icon svg,body #view .ra-metric .ra-metric-link svg{width:17px!important;height:17px!important;max-width:17px!important;max-height:17px!important}
+body #view .ra-metric .ra-metric-link{width:24px!important;height:24px!important}
+body #view .campaign-home .campaign-list{display:grid;gap:12px;border:0}
+body #view .campaign-home .campaign-list-row{background:#19191f;border:1px solid #7771d933;border-radius:16px;padding:18px;gap:16px}
+body #view .campaign-home .campaign-list-metrics>div{background:#22222c;border:1px solid #ffffff0d;border-radius:10px;padding:10px;min-width:0}
+body #view .campaign-home .campaign-list-metrics strong{color:#c7c4ff!important}
+body #view .campaign-home .campaign-list-actions{gap:6px}
+body #crmNotifications #crmAlertPanel .crm-alert-item,body #rwDeck{background:radial-gradient(ellipse at 90% 0%,#5146a655,transparent 60%),linear-gradient(145deg,#181822,#111116) padding-box!important;border:1px solid #827aff88!important;box-shadow:inset 0 1px #ffffff20,0 10px 28px #0006!important}
+body #crmNotifications #crmAlertPanel .crm-alert-item::after{content:"";display:block;height:5px;border-radius:99px;background:var(--rw-gradient);margin-top:8px}
+@media(max-width:760px){body #view .campaign-home .campaign-list-row{grid-template-columns:1fr!important;padding:12px}body #view .campaign-home .campaign-list-metrics{gap:5px}}
+</style>
 </body></html>
