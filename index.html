@@ -1033,4 +1033,32 @@ body.capture-home #view .rayus-result-compact .sample-actions a[href^="https://w
 @media screen and (max-width:760px){#rsiSearchIntro{display:none!important}}
 </style>
 <script defer src="/crm-focus.js?v=20261222"></script>
+<style id="rw-active-colors">
+body #view #rw .rw-task[data-rw-task].rw-selected,
+body #view #rw:not(:has(.rw-selected)) .rw-task[data-rw-task]:has(> form[data-rw-inline]){
+ background:linear-gradient(115deg,#edaa73 0%,#cf859d 32%,#9870db 61%,#5144db 100%)!important;
+ border-color:#ffffff38!important;
+ & :is(.rw-title h3,.rw-card-tools,.rw-tool,.rw-task-grip,.rw-inline label,summary,.rw-checks label,.rw-lead,.rw-notes){color:#fff!important}
+ & :is(.rw-subtitle,.rw-inline input,.rw-inline textarea,.rw-inline select){
+  background:rgba(19,17,40,.58)!important;border-color:#ffffff26!important;color:#fff!important
+ }
+ & .rw-subtitle::placeholder{color:#fffe!important}
+ & .rw-inline select option{background:#242133;color:white}
+}
+</style>
+<script>
+(()=>{
+ const selector='#view #rw .rw-task[data-rw-task]';
+ function highlight(event){
+  const card=event.target.closest?.(selector);
+  if(!card && !document.querySelector('#rw .rw-selected'))return;
+  document.querySelectorAll(selector+'.rw-selected').forEach(el=>{
+   if(el!==card)el.classList.remove('rw-selected');
+  });
+  card?.classList.add('rw-selected');
+ }
+ document.addEventListener('click',highlight,true);
+ document.addEventListener('focusin',highlight,true);
+})();
+</script>
 </body></html>
