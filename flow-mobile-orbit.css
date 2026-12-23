@@ -20,15 +20,15 @@ body:has(#flow-root > :is(.editor,.page)){background:#07090d;color:#f0f5fa;font-
 #flow-root > .editor.editor .toolbar h1{font-weight:450;letter-spacing:-.04em}
 #flow-root > .editor.editor .workspace{gap:6px}
 #flow-root > .editor.editor .canvas{background-color:#090e15;border:1px solid #35465a;border-radius:15px;box-shadow:none}
-#flow-root > .editor.editor .node{background:#172331;border-color:#52667b;border-radius:14px;box-shadow:none}
-#flow-root > .editor.editor .node.selected{border-color:#b5d6f5}
-#flow-root > .editor.editor .node .node-head{background:#233449;border-color:#44586e}
-#flow-root > .editor.editor .node .node-body :is(input,textarea,select){background:#0d141e;border-color:#40536a;color:#f0f5fa}
-#flow-root > .editor.editor :is(.toolbar,.palette,.inspector,.flow-map-rail) button{border-radius:11px;min-height:44px;touch-action:manipulation}
+#flow-root .editor.editor .node{background:#172331;border-color:#52667b;border-radius:14px;box-shadow:none}
+#flow-root .editor.editor .node.selected{border-color:#b5d6f5}
+#flow-root .editor.editor .node .node-head{background:#233449;border-color:#44586e}
+#flow-root .editor.editor .node .node-body :is(input,textarea,select){background:#0d141e;border-color:#40536a;color:#f0f5fa}
+#flow-root .editor.editor :is(.toolbar,.palette,.inspector,.flow-map-rail) button{border-radius:11px;min-height:44px;touch-action:manipulation}
 #flow-root > .editor.editor .flow-main-actions>details>summary{min-height:44px;border-radius:11px}
 #flow-root > .editor.editor .palette-item>button:first-child{min-height:44px}
 #flow-root > .editor.editor .inspector :is(input,textarea,select){font-size:16px;min-height:44px;background:#0b1119;border-color:#40536a;color:#f0f5fa;border-radius:12px}
-#flow-root > .editor.editor .flow-map-rail button{width:44px;height:44px}
+#flow-root .editor.editor .flow-map-rail button{width:44px;height:44px}
 body:has(#flow-root > .editor) :is(#flow-settings,#flow-save-dialog,#flow-connect-dialog,#flow-share-dialog,#flow-visits-dialog,#flow-preview){background:#141e2a;border-color:#40536a;border-radius:20px}
 }
 
@@ -62,9 +62,10 @@ body:has(#flow-root > .editor) :is(#flow-settings,#flow-save-dialog,#flow-connec
  #flow-root > .editor.editor{background:#090b0c}
  #flow-root > .editor.editor :is(.toolbar,.palette,.inspector){background:linear-gradient(145deg,#252a29,#141817);border-radius:20px;border-color:#ffffff1c}
  #flow-root > .editor.editor .canvas{background-color:#0b1010;border-radius:22px;border-color:#ffffff22}
- #flow-root > .editor.editor .node{background:linear-gradient(140deg,#2e3634,#171d1c);border-radius:18px;border-color:#687c72;box-shadow:0 3px 10px #0004}
- #flow-root > .editor.editor .node.selected{border-color:#9dedda}
- #flow-root > .editor.editor .node .node-head{background:#283b37;border-color:#536d64}
- #flow-root > .editor.editor :is(.toolbar,.palette,.inspector,.flow-map-rail) button{border-radius:24px}
+ #flow-root .editor.editor .node{background:linear-gradient(140deg,#2e3634,#171d1c);border-radius:18px;border-color:#687c72;box-shadow:0 3px 10px #0004}
+ #flow-root .editor.editor .node.selected{border-color:#9dedda}
+ #flow-root .editor.editor .node .node-head{background:#283b37;border-color:#536d64}
+ #flow-root .editor.editor :is(.toolbar,.palette,.inspector,.flow-map-rail) button{border-radius:24px}
  #flow-root > .editor.editor .flow-main-actions>details>summary{border-radius:24px}
 }
+

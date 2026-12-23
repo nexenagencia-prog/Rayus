@@ -120,7 +120,7 @@
   async function run(op='read',settings){
    if(!active()||busy)return;
    busy=true;
-   card.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+   card.querySelectorAll('button,input,select').forEach(b=>b.disabled=true);
    if(op==='save'){const status=card.querySelector('.rg-save-status');if(status)status.textContent='Salvando meta…'}
    if(!data)card.textContent='Carregando metas…';
    try{
@@ -133,7 +133,7 @@
     const d=await r.json();
     if(!active())return;
     if(!r.ok||d.accountId!==accountId)throw Error();
-    data=d;data.settings.goal??=100000000;
+    data=d;data.settings={goal:100000000,commissionBps:0,advanceBps:0,commissionBase:'net',...d.settings};
     if(op==="read"||op==="save")simulation=data.settings.goal;
     drawGoals();
     if(op==='save')card.querySelector('.rg-save-status').textContent='Meta salva.';
@@ -143,24 +143,28 @@
   }
   function edit(){
    const form=el('form'),grid=el('div','rg-grid'),preview=el('div','rg-preview');
-   const fields=[['goal','Meta mensal em R$',999999999999],['team','Vendedores',1000],['daily','Vendas por dia por vendedor',100],['days','Dias úteis no mês',31],['price','Parcela em R$',10000000],['parts','Parcelas por venda',60],['months','Meses de projeção',24]];
+   const fields=[['goal','Meta mensal em R$',999999999999],['team','Vendedores',1000],['daily','Vendas por dia por vendedor',100],['days','Dias úteis no mês',31],['price','Parcela em R$',10000000],['parts','Parcelas por venda',60],['months','Meses de projeção',24],['commissionBps','Comissão do vendedor (%)',10000],['advanceBps','Taxa da plataforma para receber à vista (%)',10000]];
    for(const [key,title,max] of fields){
     const label=el('label','rg-muted',title),input=el('input');
     input.name=key;input.required=true;
     if(key==='price'||key==='goal'){
      input.inputMode='decimal';input.value=((key==='goal'&&simulation?simulation:data.settings[key])/100).toLocaleString('pt-BR',{minimumFractionDigits:2});
+    }else if(key==='commissionBps'||key==='advanceBps'){input.inputMode='decimal';input.value=(data.settings[key]/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
     }else{input.type='number';input.min=1;input.max=max;input.step=1;input.value=data.settings[key]}
     label.append(input);grid.append(label);
    }
+   const baseLabel=el('label','rg-muted','Base da comissão do vendedor'),baseSelect=el('select');baseSelect.name='commissionBase';
+   for(const [value,txt] of [['net','Valor após a taxa da plataforma'],['gross','Faturamento bruto']]){const o=el('option','',txt);o.value=value;baseSelect.append(o)}baseSelect.value=data.settings.commissionBase;baseLabel.append(baseSelect);grid.append(baseLabel);
    function simulate(){
-    const s={};
+    const s={...data.settings,commissionBase:baseSelect.value};
     for(const [key,,max] of fields){
      const input=form.elements[key];
      const raw=input.value.trim().replace(/^R\$\s*/,'');
      const decimal=/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw)?raw.replaceAll('.','').replace(',','.'):
       /^\d+\.\d{1,2}$/.test(raw)?raw:'';
-     const value=key==='price'||key==='goal'?Math.round(Number(decimal)*100):Number(input.value);
-     if(!input.validity.valid||!Number.isSafeInteger(value)||value<1||value>max){
+     const isRate=key==='commissionBps'||key==='advanceBps';
+     const value=key==='price'||key==='goal'||isRate?(decimal===''?NaN:Math.round(Number(decimal)*100)):Number(input.value);
+     if(!input.validity.valid||!Number.isSafeInteger(value)||value<(isRate?0:1)||value>max){
       preview.textContent='Confira o campo '+fields.find(f=>f[0]===key)[1]+'.';return;
      }
      s[key]=value;
@@ -175,6 +179,8 @@
   }
   function panel(s,editing=false){
    const {count,today,total,date,last}=data;
+   const costs=gross=>{const fee=Math.round(gross*(s.advanceBps/10000)),base=s.commissionBase==='gross'?gross:gross-fee,commission=Math.round(base*(s.commissionBps/10000));return {gross,fee,commission,net:gross-fee-commission}};
+   const rateText=bps=>(bps/100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
    const ticket=s.price*s.parts,daily=s.team*s.daily,volume=daily*s.days;
    const gap=Math.max(0,s.goal-total),left=Math.ceil(gap/ticket);
    const needed=Math.ceil(s.goal/ticket),slots=s.team*s.days;
@@ -208,6 +214,14 @@
     metric('Vendas da equipe/dia',compact(needed/s.days),'Média em '+s.days+' dias úteis'),
     metric('Valor por venda',money(ticket),s.parts+' × '+money(s.price)));
    wrap.append(pace);
+   const monthly=costs(volume*ticket),actual=costs(total),perSale=costs(ticket),targetNet=costs(s.goal);
+   const finances=el('section','rg-finance'),financeGrid=el('div','rg-finance-grid');
+   finances.append(line(el('strong','','Diagnóstico financeiro mensal'),small('Ritmo de '+num(daily)+' vendas/dia')));
+   financeGrid.append(metric('Faturamento bruto projetado',money(monthly.gross),num(volume)+' vendas/mês'),metric('Taxa para receber à vista',money(monthly.fee),rateText(s.advanceBps)+' sobre o bruto'),metric('Comissões dos vendedores',money(monthly.commission),rateText(s.commissionBps)+(s.commissionBase==='gross'?' sobre o bruto':' após a taxa da plataforma')),metric('Resultado líquido estimado',money(monthly.net),'Após comissão e taxa de antecipação'));
+   finances.append(financeGrid,line(small('Líquido ao faturar a meta de '+money(s.goal)),el('strong','',money(targetNet.net))),line(small('Líquido por venda'),el('strong','',money(perSale.net))),line(small('Líquido estimado das vendas registradas'),el('strong','',money(actual.net))),small('Estimativa com as taxas informadas. Não inclui impostos, custos operacionais, estornos ou outras tarifas.'));
+   if(!s.commissionBps&&!s.advanceBps)finances.append(small('Informe suas taxas em Editar metas para simular os descontos.'));
+   if(monthly.net<0)finances.append(small('As taxas e comissões informadas superam o faturamento bruto.'));
+   wrap.append(finances);
    const plan=el('div','rg-plan');
    plan.textContent='Para fechar '+num(needed)+' vendas em '+s.days+' dias úteis, '+
     (extra?'distribua '+num(base*slots)+' vendas entre '+s.team+' vendedores ('+num(base)+' por dia para cada um) e mais '+num(extra)+' ao longo do mês.':
@@ -229,16 +243,17 @@
     if(n===s.daily)row.className='rg-selected';
     row.insertCell().textContent=num(n*s.team);
     row.insertCell().textContent=num(n*slots);
-    const amount=row.insertCell();amount.append(el('span','',money(sum)));
+    const amount=row.insertCell();amount.append(el('span','',money(sum)),small('Líquido: '+money(costs(sum).net)));
     if(n===Math.ceil(rate)){row.classList.add('rg-target');amount.append(small('Atinge a meta'))}
    }
    const title=line(el('strong','','Cenários de vendas'),small(s.team+' vendedores · '+s.days+' dias úteis'));
    wrap.append(title,table);
    const forecast=el('div','rg-forecast');
    const duration=s.months+(s.months===1?' mês':' meses');
-   forecast.append(metric('Projeção em '+duration,money(volume*ticket*s.months),num(volume*s.months)+' contratos'),
+   forecast.append(metric('Faturamento bruto em '+duration,money(volume*ticket*s.months),num(volume*s.months)+' contratos'),
+    metric('Líquido estimado em '+duration,money(costs(volume*ticket*s.months).net),'Após comissão e taxa de antecipação'),
     metric('Prazo para atingir a meta',num(Math.ceil(s.goal/(daily*ticket)))+' dias úteis',num(s.daily)+' vendas por vendedor/dia'));
-   wrap.append(forecast,small('A linha em degradê indica o ritmo necessário para atingir a meta. Valores brutos contratados, antes de taxas, comissões e despesas.'));
+   wrap.append(forecast,small('A linha em degradê indica o ritmo necessário para atingir a meta. A meta e o ritmo continuam calculados sobre o faturamento bruto contratado.'));
    return wrap;
   }
   function drawGoals(){
@@ -303,7 +318,14 @@
  }
  .rg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:14px 0}
  .rg-grid label{display:flex;flex-direction:column;justify-content:flex-end;gap:5px}
- .ra-my .rg input{width:100%;min-width:0;padding:9px 10px;font:inherit;font-size:16px;border-radius:8px;background:transparent;color:var(--text,#eee);border:1px solid var(--line,#444)}
+ .ra-my .rg :is(input,select){width:100%;min-width:0;padding:9px 10px;font:inherit;font-size:16px;border-radius:8px;background:transparent;color:var(--text,#eee);border:1px solid var(--line,#444)}
+ .rg-finance{border:1px solid #a5a0ff38;background:linear-gradient(145deg,#29273c55,#18181f);border-radius:13px;padding:14px;margin:14px 0 20px;display:grid;gap:10px}
+ .rg-finance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;padding:10px 0;border-bottom:1px solid #ffffff18}
+ .rg-finance-grid .rg-stat:last-child{color:#e8e4ff}
+ .rg-finance-grid .rg-stat strong{font-size:clamp(17px,3cqw,24px);overflow-wrap:anywhere}
+ .rg-finance .rg-line strong{font-weight:600}
+ .rg-table td:last-child .rg-muted{font-size:11px;line-height:1.3;margin-top:3px}
+ @container(max-width:440px){.rg-finance-grid{grid-template-columns:1fr 1fr}.rg-finance{padding:10px}.rg-finance-grid .rg-stat strong{font-size:16px}.rg-table td:last-child .rg-muted{font-size:10px}}
  .rg-save-status:empty{display:none}
  .rg-preview{margin:14px 0}
  @media(max-width:560px){.ra-my .rg{padding:14px}.rg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rg h2{font-size:16px}}

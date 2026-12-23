@@ -20,10 +20,10 @@ body:has(#flow-root > :is(.editor,.page)){background:#101112!important;color:#f0
 #flow-root>.page.flow-compact-home .flow-card{border-radius:9px!important;padding:10px!important}
 #flow-root>.editor.editor{background:#101112!important;gap:5px!important;padding:4px!important}
 #flow-root>.editor.editor :is(.toolbar,.palette,.inspector){background:#1a1c1d!important;border-radius:9px!important;border-color:#ffffff16!important;box-shadow:none!important}
-#flow-root>.editor.editor :is(.toolbar,.palette,.inspector,.flow-map-rail) button,#flow-root>.editor.editor .flow-main-actions>details>summary{min-height:36px!important;border-radius:8px!important;font-size:11px!important;padding:6px 8px}
+#flow-root .editor.editor :is(.toolbar,.palette,.inspector,.flow-map-rail) button,#flow-root .editor.editor .flow-main-actions>details>summary{min-height:36px!important;border-radius:8px!important;font-size:11px!important;padding:6px 8px}
 #flow-root>.editor.editor .canvas{background-color:#101112!important;border-radius:9px!important;border-color:#ffffff16!important}
-#flow-root>.editor.editor .node{background:#222526!important;border-radius:9px!important}
-#flow-root>.editor.editor .node .node-head{background:#282c2c!important}
+#flow-root .editor.editor .node{background:#222526!important;border-radius:9px!important}
+#flow-root .editor.editor .node .node-head{background:#282c2c!important}
 #flow-root>.editor.editor .inspector :is(input,textarea,select){font-size:14px!important;min-height:38px!important;border-radius:8px!important}
 }
 
@@ -42,9 +42,10 @@ body:has(#flow-root > :is(.editor,.page)){background:#11171b!important;color:#f3
 #flow-root>.editor.editor{background:#11171b!important}
 #flow-root>.editor.editor :is(.toolbar,.palette,.inspector){background:var(--flow-slate)!important;border-color:var(--flow-edge)!important;border-radius:13px!important}
 #flow-root>.editor.editor .canvas{background-color:#141d22!important;border-color:var(--flow-edge)!important;border-radius:13px!important}
-#flow-root>.editor.editor .node{background:var(--flow-slate)!important;border-radius:13px!important;border-color:#61747e!important}
-#flow-root>.editor.editor .node.selected{border-color:#c0d9e3!important}
-#flow-root>.editor.editor .node .node-head{background:#34434c!important;border-color:#788b9740!important}
-#flow-root>.editor.editor :is(.node-body,.inspector) :is(input,textarea,select){background:#141d22!important;color:#f3f5f6!important;border-color:#a7c1cd30!important}
+#flow-root .editor.editor .node{background:var(--flow-slate)!important;border-radius:13px!important;border-color:#61747e!important}
+#flow-root .editor.editor .node.selected{border-color:#c0d9e3!important}
+#flow-root .editor.editor .node .node-head{background:#34434c!important;border-color:#788b9740!important}
+#flow-root .editor.editor :is(.node-body,.inspector) :is(input,textarea,select){background:#141d22!important;color:#f3f5f6!important;border-color:#a7c1cd30!important}
 body:has(#flow-root>.editor) :is(#flow-settings,#flow-save-dialog,#flow-connect-dialog,#flow-share-dialog,#flow-visits-dialog,#flow-preview){background:linear-gradient(155deg,#303b40,#1b2227)!important;border-color:#c4d9e438!important;border-radius:23px!important;color:#f3f5f6}
 }
+
