@@ -191,6 +191,70 @@ function assistDialog(id=selected){
 
 function change(){dirty=true;scheduleAssist();}
 function clearEditor(){clearTimeout(assistTimer);assistSeen.clear();flowWide(false);draft=null;selected='';dirty=false;notice=null}
+function sampleBuilder(){
+ const sample=template('offer'),first=sample.nodes.find(n=>n.id===sample.start);
+ let current=first;
+ const fields=h('div',{class:'rxSampleFields'}),map=h('div',{class:'rxSampleMap',tabindex:0,'aria-label':'Mapa mental da automação'}),graph=h('div',{class:'rxSampleGraph'}),summary=h('small',{class:'rxSampleSummary'}),mapHeader=h('div',{class:'rxSampleMapHead'},h('div',{},h('h3',{},'Mapa mental'),h('small',{},'Selecione uma etapa para editar')),summary);
+ map.append(graph);
+ const section=h('section',{class:'rxSample'},h('aside',{class:'rxSampleEditor'},h('small',{},'Modelo · Venda de serviços'),h('h2',{},'Personalize a primeira mensagem'),fields,button('Continuar no editor',()=>{if(!first.title.trim()){chooseStep(first);fields.querySelector('input')?.focus();return}create('offer',sample,current.id)},'')),h('section',{class:'rxSampleMapPanel'},mapHeader,map));
+ function chooseStep(n,focus=false){current=n;drawFields();drawMap(focus)}
+ function addBranch(source,opt){
+  if(sample.nodes.length>=300)return;
+  const next=node('question','Nova pergunta','',Math.min(40000,source.x+360),source.y);
+  while(sample.nodes.some(n=>Math.abs(n.x-next.x)<320&&Math.abs(n.y-next.y)<420)&&next.y<39000)next.y+=440;
+  next.buttons=[];sample.nodes.push(next);opt.target=next.id;return next;
+ }
+ function drawFields(){
+  const titles=current===first?'Pergunta inicial':'Título da etapa';
+  const title=input(current.title,v=>{current.title=v;drawMap()},{maxlength:120,placeholder:'Digite sua pergunta'});
+  const messageField=textarea(current.text,v=>{current.text=v;drawMap()});
+  messageField.rows=3;messageField.placeholder='Escreva a mensagem';
+  const choiceList=h('div',{class:'rxSampleChoices'});
+  for(const [i,b] of current.buttons.entries()){
+   const target=()=>sample.nodes.find(n=>n.id===b.target);
+   const options=[['','Sem conexão'],...sample.nodes.filter(n=>n.id!==current.id).map(n=>[n.id,n.title||types[n.type]])];
+   const targetSelect=select(b.target,options,v=>{b.target=v;drawFields();drawMap()});
+   const next=button(target()?'Editar próxima etapa':'Criar próxima etapa',()=>{const n=target()||addBranch(current,b);if(n)chooseStep(n,true)},'secondary');
+   const remove=current.type==='input'?null:button('×',()=>{current.buttons.splice(i,1);drawFields();drawMap()},'secondary rxSampleRemove');
+   if(remove){remove.title='Remover botão';remove.setAttribute('aria-label','Remover botão '+(i+1))}
+   choiceList.append(h('div',{class:'rxSampleChoice'},h('div',{class:'rxSampleChoiceHead'},h('small',{},'Botão '+(i+1)),remove),label('Resposta',input(b.label,v=>{b.label=v;drawMap()},{maxlength:100,placeholder:'Texto do botão'})),label('Destino',targetSelect),next));
+  }
+  const add=current.type==='end'||current.type==='input'?null:button('+ Adicionar botão e resposta',()=>{
+   if(current.buttons.length>=12||sample.nodes.length>=300)return;
+   const opt={label:'Nova opção',target:''};current.buttons.push(opt);addBranch(current,opt);drawFields();drawMap();
+   fields.querySelector('.rxSampleChoice:last-child input')?.focus();
+  },'secondary');
+  if(add)add.disabled=current.buttons.length>=12||sample.nodes.length>=300;
+  fields.replaceChildren(h('div',{class:'rxSampleStepHead'},h('small',{},current===first?'Etapa inicial':types[current.type]),current!==first?button('Voltar ao início',()=>chooseStep(first,true),'secondary'):null),label(titles,title),label('Mensagem',messageField),choiceList);if(add)fields.append(add);
+ }
+ function drawMap(focus=false){
+  const byId=new Map(sample.nodes.map(n=>[n.id,n])),depth=new Map([[sample.start,0]]),queue=[first];
+  for(let i=0;i<queue.length;i++)for(const b of queue[i].buttons){const n=byId.get(b.target);if(n&&!depth.has(n.id)){depth.set(n.id,depth.get(queue[i].id)+1);queue.push(n)}}
+  const last=Math.max(...depth.values())+1,cols=new Map(),cards=new Map(),ports=[];
+  for(const n of sample.nodes){const d=depth.get(n.id)??last;if(!cols.has(d))cols.set(d,[]);cols.get(d).push(n)}
+  const links=svgPart('svg',{class:'rxSampleLinks','aria-hidden':'true'});
+  const stages=h('div',{class:'rxSampleColumns'},...[...cols].sort((a,b)=>a[0]-b[0]).map(([d,nodes])=>h('div',{class:'rxSampleColumn'},h('small',{class:'rxSampleColumnTitle'},d===last?'Sem conexão':d===0?'Início':'Etapa '+(d+1)),...nodes.map(n=>{
+   const answers=h('span',{class:'rxSampleAnswers'},...n.buttons.map(b=>{const port=h('span',{class:'rxSampleAnswer'},b.label||'Resposta');ports.push({port,target:b.target});return port}));
+   const card=h('button',{type:'button',class:'rxSampleNode','aria-pressed':String(n.id===current.id),onclick:()=>chooseStep(n)},h('small',{},types[n.type]),h('strong',{},n.title||'Nova pergunta'),n.text?h('span',{class:'rxSampleNodeCopy'},n.text):null,answers);
+   // Text is rendered via DOM text nodes, and cards are selectable without nested controls.
+   cards.set(n.id,card);return card;
+  }))));
+  graph.replaceChildren(links,stages);
+  summary.textContent=sample.nodes.length+' etapas · '+sample.nodes.reduce((sum,n)=>sum+n.buttons.filter(b=>byId.has(b.target)).length,0)+' conexões';
+  requestAnimationFrame(()=>{
+   if(!graph.isConnected||!links.isConnected)return;
+   const base=graph.getBoundingClientRect();links.setAttribute('viewBox','0 0 '+Math.max(1,graph.scrollWidth)+' '+Math.max(1,graph.scrollHeight));
+   for(const {port,target} of ports){const card=cards.get(target);if(!card)continue;const a=port.getBoundingClientRect(),b=card.getBoundingClientRect(),x=a.right-base.left,y=a.top+a.height/2-base.top,X=b.left-base.left,Y=b.top+25-base.top,c=Math.max(25,Math.abs(X-x)*.46);links.append(svgPart('path',{d:'M '+x+' '+y+' C '+(x+c)+' '+y+' '+(X-c)+' '+Y+' '+X+' '+Y,fill:'none',stroke:'#8e8aff', 'stroke-width':'1.6',opacity:'.65'}))}
+   if(focus){const card=cards.get(current.id);if(card){const a=card.getBoundingClientRect(),b=map.getBoundingClientRect();map.scrollTo({left:map.scrollLeft+a.left-b.left-18,top:map.scrollTop+a.top-b.top-35,behavior:'instant'})}}
+  });
+ }
+ drawFields();drawMap();
+ const resize=new ResizeObserver(()=>drawMap());resize.observe(map);
+ const removed=new MutationObserver(()=>{if(!section.isConnected){resize.disconnect();removed.disconnect()}});
+ removed.observe(root,{childList:true});
+ return section;
+}
+
 async function home(){
  if(busy)return;if(dirty&&!confirm('Descartar as alterações ainda não salvas?'))return;clearEditor();if(editor&&history.state?.rayusFlowEditor)history.back();
  const page=h('div',{class:'page flow-compact-home flow-bento-home'},
@@ -198,13 +262,7 @@ async function home(){
  page.querySelector('header .row').prepend(h('a',{class:'flow-demo-link',href:'/flow.html?demo=start',target:'_blank',rel:'noopener noreferrer'},'Ver demonstração ↗'));
  const waveform=()=>h('span',{class:'flow-wave','aria-hidden':'true'},...Array.from({length:54},(_,i)=>h('i',{style:'height:'+Math.round(10+Math.sin(i*Math.PI/53)*(24+30*Math.abs(Math.sin(i*.41))+33*Math.abs(Math.cos(i*1.7))))+'%'})));
  page.append(h('div',{class:'flow-section-head'},h('h2',{},'Comece com um modelo'),h('small',{},'Personalize do seu jeito')),h('div',{class:'templates flow-bento-templates'},[['rayus-start','Rayus Start','Demonstração'],['service','Venda de sites','Proposta comercial'],['offer','Venda de serviços','Apresentação e orçamento'],['booking','Agendamento','Solicitação de horário'],['blank','Fluxo em branco','Crie do zero']].map(([key,t,d])=>h('button',{type:'button',class:'template',onclick:()=>create(key)},h('small',{},d),h('strong',{},t),waveform(),h('span',{class:'template-arrow'},key==='blank'?'＋ Criar':'▷　Usar modelo')))));
- const sample=template('offer'),first=sample.nodes.find(n=>n.id===sample.start);
- const title=h('input',{maxlength:80,value:first.title}),messageField=h('textarea',{rows:3,maxlength:500},first.text);
- const customize=button('Continuar no editor',()=>{
-  if(!title.value.trim())return title.focus();
-  first.title=title.value.trim();first.text=messageField.value.trim();create('offer',sample)
- },'');
- page.append(h('section',{class:'rxSample'},h('small',{},'Modelo aberto · Venda de serviços'),h('h2',{},'Personalize a primeira mensagem'),h('p',{class:'muted'},'Edite os campos e continue no editor para ajustar as respostas e publicar o link.'),h('label',{},'Pergunta inicial',title),h('label',{},'Mensagem',messageField),h('div',{class:'row'},...first.buttons.map(b=>h('span',{},b.label))),customize));
+ page.append(sampleBuilder());
  const list=h('div',{class:'flow-list'});page.append(h('h2',{},'Meus fluxos'),list);
  notice=h('p',{class:'notice',role:'status'});page.append(notice);root.replaceChildren(page);
  list.setAttribute('aria-busy','true');list.append(h('div',{class:'flow-list-skeleton','aria-hidden':'true'},h('span'),h('span'),h('span')));
@@ -243,7 +301,7 @@ async function showVisits(flowKey=''){
 
 function enterFlowEditor(){if(editor&&!history.state?.rayusFlowEditor)history.pushState({rayusFlowEditor:true},'',location.href)}
 window.addEventListener('popstate',()=>{if(!editor)return;if(draft&&!history.state?.rayusFlowEditor){if(busy){enterFlowEditor();return}if(dirty&&!confirm('Descartar as alterações ainda não salvas?')){enterFlowEditor();return}dirty=false;home()}});
-function create(kind,preset){enterFlowEditor();record={id:'',revision:0,active:false};draft=preset||template(kind);selected=draft.start;dirty=true;zoom=1;build();layout()}
+function create(kind,preset,stepId){if(busy)return;enterFlowEditor();record={id:'',revision:0,active:false};draft=preset||template(kind);selected=draft.nodes.some(n=>n.id===stepId)?stepId:draft.start;dirty=true;zoom=1;build();layout();const n=draft.nodes.find(n=>n.id===selected);if(n&&stepId)focusMapNode(n,40,40)}
 async function open(id){if(busy)return;busy=true;try{const f=await api('get',id);record={id:f.id,revision:f.revision,active:f.active};draft=f.draft;selected=draft.start;dirty=false;zoom=1;enterFlowEditor();build()}catch(e){message(e.message,true)}finally{busy=false}}
 function publicLink(id=record.id){return location.origin+'/flow.html?id='+encodeURIComponent(id)}
 function markBusy(flag){busy=flag;toolbar?.querySelectorAll('button').forEach(b=>b.disabled=flag)}

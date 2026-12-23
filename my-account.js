@@ -116,10 +116,12 @@
   const small=t=>el('span','rg-muted',t);
   const active=()=>card.isConnected&&liveAccount()===accountId;
   let data,busy=false,simulation=0;
+  const maxRange=()=>Math.max(2000000,Math.ceil(simulation/100));
   async function run(op='read',settings){
    if(!active()||busy)return;
    busy=true;
    card.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+   if(op==='save'){const status=card.querySelector('.rg-save-status');if(status)status.textContent='Salvando meta…'}
    if(!data)card.textContent='Carregando metas…';
    try{
     await goalWrites.get(accountId);
@@ -131,7 +133,10 @@
     const d=await r.json();
     if(!active())return;
     if(!r.ok||d.accountId!==accountId)throw Error();
-    if(op==="save")simulation=Math.min(settings.goal,200000000);data=d;data.settings.goal??=100000000;drawGoals();
+    data=d;data.settings.goal??=100000000;
+    if(op==="read"||op==="save")simulation=data.settings.goal;
+    drawGoals();
+    if(op==='save')card.querySelector('.rg-save-status').textContent='Meta salva.';
    }catch{
     if(active())card.replaceChildren(line(small(op==='read'?'Não foi possível consultar suas metas.':'Alteração não confirmada. Confira o total antes de repetir.'),makeButton('Recarregar','',()=>run())));
    }finally{busy=false}
@@ -225,7 +230,7 @@
     row.insertCell().textContent=num(n*s.team);
     row.insertCell().textContent=num(n*slots);
     const amount=row.insertCell();amount.append(el('span','',money(sum)));
-    if(n===Math.ceil(rate))amount.append(small('Atinge a meta'));
+    if(n===Math.ceil(rate)){row.classList.add('rg-target');amount.append(small('Atinge a meta'))}
    }
    const title=line(el('strong','','Cenários de vendas'),small(s.team+' vendedores · '+s.days+' dias úteis'));
    wrap.append(title,table);
@@ -233,12 +238,13 @@
    const duration=s.months+(s.months===1?' mês':' meses');
    forecast.append(metric('Projeção em '+duration,money(volume*ticket*s.months),num(volume*s.months)+' contratos'),
     metric('Prazo para atingir a meta',num(Math.ceil(s.goal/(daily*ticket)))+' dias úteis',num(s.daily)+' vendas por vendedor/dia'));
-   wrap.append(forecast,small('O cenário destacado mostra o ritmo escolhido. Valores brutos contratados, antes de taxas, comissões e despesas.'));
+   wrap.append(forecast,small('A linha em degradê indica o ritmo necessário para atingir a meta. Valores brutos contratados, antes de taxas, comissões e despesas.'));
    return wrap;
   }
   function drawGoals(){
-   const range=el('input','rxRange'),result=el('div'),amount=el('output');
-   range.type='range';range.min=0;range.max=2000000;range.step=0.01;range.value=simulation/100;
+   const range=el('input','rxRange'),result=el('div'),amount=el('output'),saveStatus=el('small','rg-save-status rg-muted');
+   saveStatus.setAttribute('role','status');
+   range.type='range';range.min=0.01;range.max=maxRange();range.step=0.01;range.value=simulation/100;
    range.setAttribute('aria-label','Simular meta mensal em reais');
    function update(){
     amount.textContent=money(simulation);
@@ -246,8 +252,9 @@
     range.style.setProperty('--fill',100*range.value/range.max+'%');
     result.replaceChildren(panel({...data.settings,goal:simulation}));
    }
-   range.oninput=()=>{simulation=Math.round(range.valueAsNumber*100);update()};
-   card.replaceChildren(line(el('h2','','Simulador de metas'),makeButton('Editar metas','edit',edit)),line(small('Arraste para escolher a meta mensal'),amount),range,line(small('R$ 0'),small('R$ 2 milhões')),result);
+   range.oninput=()=>{simulation=Math.round(range.valueAsNumber*100);saveStatus.textContent='';update()};
+   range.onchange=()=>{if(simulation!==data.settings.goal)void run('save',{...data.settings,goal:simulation})};
+   card.replaceChildren(line(el('h2','','Simulador de metas'),makeButton('Editar metas','edit',edit)),line(small('Arraste para escolher a meta mensal'),amount),range,line(small(money(1)),small(money(Number(range.max)*100))),saveStatus,result);
    update();
   }
   run();
@@ -280,6 +287,9 @@
  .rg-table td:first-child span{margin-left:9px}
  .rg-table td:last-child .rg-muted{display:block}
  .ra-my .rg-table .rg-selected td{background:#ffffff14;font-weight:600}
+ .ra-my .rg-table tr.rg-target{background:var(--rw-gradient,linear-gradient(90deg,#6355f5,#8e8aff 48%,#e8eaff))!important;color:#111125!important}
+ body #view .ra-my .rg-table tr.rg-target td{background:transparent!important;color:#111125!important;font-weight:600}
+ body #view .ra-my .rg-table tr.rg-target .rg-muted{color:#18182b!important;font-weight:550}
  @container(max-width:590px){
  .rg-hero,.rg-forecast{grid-template-columns:1fr}
  .rg-hero .rg-stat,.rg-pace .rg-stat{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border:0;padding:0}
@@ -294,6 +304,7 @@
  .rg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:14px 0}
  .rg-grid label{display:flex;flex-direction:column;justify-content:flex-end;gap:5px}
  .ra-my .rg input{width:100%;min-width:0;padding:9px 10px;font:inherit;font-size:16px;border-radius:8px;background:transparent;color:var(--text,#eee);border:1px solid var(--line,#444)}
+ .rg-save-status:empty{display:none}
  .rg-preview{margin:14px 0}
  @media(max-width:560px){.ra-my .rg{padding:14px}.rg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rg h2{font-size:16px}}
  `;
@@ -319,3 +330,4 @@
   return '<section class="ra-my" id="rayusMyAccount"><header class="ra-my-page-head"><h1>Minha conta</h1>'+admin+'</header><article class="ra-my-card ra-my-profile"><div class="ra-my-profileinfo"><span class="ra-my-avatar" aria-hidden="true"></span><div class="ra-my-profiletext"><strong>Seu perfil</strong><small class="ra-my-email"></small><span class="ra-my-plan"></span></div></div><button class="ra-my-ghost ra-my-profile-button" type="button">Configurações do perfil</button></article><div class="ra-my-tiles" aria-label="Acessos rápidos">'+tiles+'</div><article class="ra-my-card ra-my-data"><div class="ra-my-head"><div><h2>Meus dados</h2><p>Copie suas informações e compartilhe com seus clientes.</p></div><button class="ra-my-ghost ra-my-edit" type="button" disabled>Editar</button></div><div class="ra-my-list"></div><div class="ra-my-bottom"><button class="ra-my-ghost ra-my-add" type="button" disabled>Adicionar informação</button><p class="ra-my-feedback" role="status" aria-live="polite"></p></div></article></section>'
  }};
 })();
+

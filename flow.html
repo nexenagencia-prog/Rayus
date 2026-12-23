@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261213-flow-campaign"><script defer src="/flow.js?v=20261223-clarity7"></script><style>
+<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261213-flow-campaign"><script defer src="/flow.js?v=20261223-live-map8"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -268,4 +268,40 @@ body #flow-root .rxSample{border-radius:22px;background:radial-gradient(ellipse 
 #flow-root .rxSample .row{display:flex;flex-wrap:wrap;gap:8px}
 #flow-root .rxSample .rxSampleActions{display:flex;flex-wrap:wrap;gap:8px}
 #flow-root .rxSample .rxSampleActions .secondary{background:transparent!important;color:#e2dfff!important;border:1px solid #aaa5ff55!important}
+/* Live editor: the same draft is edited in the left rail and mapped on the right. */
+body #flow-root .rxSample{grid-template-columns:minmax(230px,285px) minmax(0,1fr);align-items:stretch;gap:14px;padding:12px;min-width:0}
+#flow-root .rxSample :is(.rxSampleEditor,.rxSampleMapPanel){min-width:0;border:1px solid #a49dff30;border-radius:16px;background:#171720;padding:14px}
+#flow-root .rxSample .rxSampleEditor{display:grid;align-content:start;gap:12px}
+#flow-root .rxSample .rxSampleEditor h2{font-size:21px;line-height:1.18;letter-spacing:-.04em}
+#flow-root .rxSample .rxSampleFields,#flow-root .rxSample .rxSampleChoices{display:grid;gap:10px;min-width:0}
+#flow-root .rxSample .rxSampleFields{max-height:540px;overflow-y:auto;scrollbar-color:#5c587b #151520;padding:3px 5px 3px 3px}
+#flow-root .rxSample .rxSampleStepHead,#flow-root .rxSample .rxSampleChoiceHead{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#flow-root .rxSample label{font-size:12px}
+#flow-root .rxSample :is(input,textarea,select){width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border-radius:9px;border:1px solid #a49dff38;background:#111118;color:#f0efff;font:inherit;font-size:14px}
+#flow-root .rxSample textarea{resize:vertical;min-height:70px}
+#flow-root .rxSample .rxSampleChoice{display:grid;gap:7px;border:1px solid #a49dff2f;background:#202030;border-radius:11px;padding:10px}
+#flow-root .rxSample .rxSampleEditor button{white-space:normal;font-size:12px;padding:9px 11px;line-height:1.3;text-align:center}
+#flow-root .rxSample .rxSampleEditor button.secondary{background:#27263b!important;color:#e8e6ff!important;border:1px solid #a49dff45!important}
+#flow-root .rxSample .rxSampleRemove{padding:3px 9px!important;min-height:28px}
+#flow-root .rxSample .rxSampleMapPanel{display:flex;flex-direction:column;gap:12px;min-height:540px}
+#flow-root .rxSample .rxSampleMapHead{display:flex;justify-content:space-between;align-items:flex-start;gap:9px;flex-wrap:wrap}
+#flow-root .rxSample .rxSampleMapHead h3{font-size:16px;margin:0 0 3px;color:#f2f0ff}
+#flow-root .rxSample .rxSampleSummary{color:#bebaff}
+#flow-root .rxSample .rxSampleMap{position:relative;overflow:auto;flex:1;min-height:480px;max-height:650px;border:1px solid #77729835;border-radius:12px;background-color:#111119;background-image:radial-gradient(#7973a445 1px,transparent 1px);background-size:20px 20px;scrollbar-color:#5c587b #151520}
+#flow-root .rxSample .rxSampleGraph{position:relative;width:max-content;min-width:100%;min-height:100%}
+#flow-root .rxSample .rxSampleColumns{position:relative;z-index:1;display:flex;align-items:flex-start;gap:65px;padding:24px 28px;min-height:480px;width:max-content}
+#flow-root .rxSample .rxSampleColumn{width:188px;flex:none;display:grid;gap:16px;align-content:start}
+#flow-root .rxSample .rxSampleColumnTitle{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:#a6a2c0}
+#flow-root .rxSample .rxSampleLinks{position:absolute;width:100%;height:100%;inset:0;overflow:visible;pointer-events:none}
+body #flow-root .rxSample button.rxSampleNode{display:grid;gap:7px;width:100%;min-width:0;justify-self:stretch;text-align:left;padding:12px!important;background:linear-gradient(145deg,#29283b,#1a1a25)!important;color:#f0efff!important;border:1px solid #908bcd50!important;border-radius:13px;box-shadow:0 6px 16px #0004;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+body #flow-root .rxSample button.rxSampleNode[aria-pressed=true]{border-color:#b5afff!important;box-shadow:0 0 0 2px #8e8aff55,0 8px 20px #0005;background:linear-gradient(145deg,#39335c,#222135)!important}
+#flow-root .rxSample .rxSampleNode>small{font-size:10px;color:#b5afff;letter-spacing:.04em}
+#flow-root .rxSample .rxSampleNode strong{font-size:13px;font-weight:600}
+#flow-root .rxSample .rxSampleNode :is(.rxSampleAnswers,.rxSampleNodeCopy){padding:0;border:0;border-radius:0}
+#flow-root .rxSample .rxSampleNodeCopy{font-size:11px;color:#c0bdd1;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+#flow-root .rxSample .rxSampleAnswers{display:grid;gap:5px}
+#flow-root .rxSample .rxSampleAnswer{display:block;font-size:11px;padding:6px 7px;border:1px solid #9e97ff42;border-radius:7px;background:#8c84ff12;color:#dbd7ff;position:relative}
+#flow-root .rxSample .rxSampleAnswer::after{content:'';position:absolute;right:-5px;top:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#b5afff}
+#flow-root .rxSample button:focus-visible,#flow-root .rxSampleMap:focus-visible{outline:2px solid #b5afff;outline-offset:3px}
+@media(max-width:720px){body #flow-root .rxSample{grid-template-columns:1fr;padding:9px;gap:10px}#flow-root .rxSample .rxSampleEditor{padding:12px}#flow-root .rxSample .rxSampleMapPanel{min-height:400px;padding:10px}#flow-root .rxSample .rxSampleMap{min-height:350px;max-height:460px}#flow-root .rxSample .rxSampleColumns{min-height:350px}}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>
