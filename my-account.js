@@ -117,11 +117,18 @@
   const active=()=>card.isConnected&&liveAccount()===accountId;
   let data,busy=false,simulation=0;
   const maxRange=()=>Math.max(2000000,Math.ceil(simulation/100));
-  async function run(op='read',settings){
+  async function run(op='read',settings,editorForm=null){
    if(!active()||busy)return;
    busy=true;
-   card.querySelectorAll('button,input,select').forEach(b=>b.disabled=true);
-   if(op==='save'){const status=card.querySelector('.rg-save-status');if(status)status.textContent='Salvando meta…'}
+   const controls=[...card.querySelectorAll('button,input,select')].filter(b=>!b.disabled);
+   controls.forEach(b=>b.disabled=true);
+   const editStatus=editorForm?.querySelector('.rg-edit-status'),submit=editorForm?.querySelector('button[type=submit]');
+   let failureStatus=0;
+   if(op==='save'){
+    const status=editStatus||card.querySelector('.rg-save-status');
+    if(status)status.textContent='Salvando…';
+    if(submit)submit.textContent='Salvando…';
+   }
    if(!data)card.textContent='Carregando metas…';
    try{
     await goalWrites.get(accountId);
@@ -130,58 +137,90 @@
     if(op!=='read')goalWrites.set(accountId,pending);
     let r;
     try{r=await pending}finally{if(goalWrites.get(accountId)===pending)goalWrites.delete(accountId)}
-    const d=await r.json();
+    const d=await r.json().catch(()=>({}));
     if(!active())return;
-    if(!r.ok||d.accountId!==accountId)throw Error();
+    if(!r.ok||d.accountId!==accountId||!d.settings){failureStatus=r.status;throw Error(d.error||'Não foi possível confirmar o salvamento. Tente novamente.')}
     data=d;data.settings={goal:100000000,commissionBps:0,advanceBps:0,commissionBase:'net',...d.settings};
-    if(op==="read"||op==="save")simulation=data.settings.goal;
+    if(op==='read'||op==='save')simulation=data.settings.goal;
     drawGoals();
-    if(op==='save')card.querySelector('.rg-save-status').textContent='Meta salva.';
-   }catch{
-    if(active())card.replaceChildren(line(small(op==='read'?'Não foi possível consultar suas metas.':'Alteração não confirmada. Confira o total antes de repetir.'),makeButton('Recarregar','',()=>run())));
-   }finally{busy=false}
+    if(op==='save'){
+     card.querySelector('.rg-save-status').textContent='Metas salvas com sucesso.';
+     if(editorForm)card.scrollIntoView({block:'start',behavior:'instant'});
+    }
+   }catch(err){
+    if(!active())return;
+    const detail=failureStatus===409?'As metas foram atualizadas em outra sessão. Recarregue antes de salvar.':err?.message||'Não foi possível confirmar. Tente novamente.';
+    if(editorForm?.isConnected){
+     editStatus.textContent=detail;editStatus.dataset.error='true';
+     if(failureStatus===409)editStatus.append(makeButton('Recarregar metas','',()=>run()));
+    }else if(op==='save'&&data){
+     drawGoals();const status=card.querySelector('.rg-save-status');status.textContent=detail;status.dataset.error='true';
+     status.append(makeButton(failureStatus===409?'Recarregar metas':'Tentar salvar','',()=>failureStatus===409?run():run('save',{...data.settings,goal:simulation})));
+    }else card.replaceChildren(line(small(op==='read'?'Não foi possível consultar suas metas.':'Alteração não confirmada. Confira o total antes de repetir.'),makeButton('Recarregar','',()=>run())));
+   }finally{
+    busy=false;
+    controls.forEach(b=>{if(b.isConnected)b.disabled=false});
+    if(submit?.isConnected)submit.textContent='Salvar metas';
+   }
   }
   function edit(){
-   const form=el('form'),grid=el('div','rg-grid'),preview=el('div','rg-preview');
-   const fields=[['goal','Meta mensal em R$',999999999999],['team','Vendedores',1000],['daily','Vendas por dia por vendedor',100],['days','Dias úteis no mês',31],['price','Parcela em R$',10000000],['parts','Parcelas por venda',60],['months','Meses de projeção',24],['commissionBps','Comissão do vendedor (%)',10000],['advanceBps','Taxa da plataforma para receber à vista (%)',10000]];
-   for(const [key,title,max] of fields){
+   const form=el('form','rg-edit-form'),grid=el('div','rg-grid'),preview=el('div','rg-preview'),feedback=el('div','rg-edit-status rg-muted');
+   form.noValidate=true;feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
+   const fields=[['goal','Meta mensal',999999999999,'money'],['team','Vendedores',1000,'int'],['daily','Vendas por dia por vendedor',100,'int'],['days','Dias úteis no mês',31,'int'],['price','Valor da parcela',10000000,'money'],['parts','Parcelas por venda',60,'int'],['months','Meses de projeção',24,'int'],['commissionBps','Comissão do vendedor',10000,'percent'],['advanceBps','Taxa da plataforma para receber à vista',10000,'percent']];
+   for(const [key,title,max,kind] of fields){
     const label=el('label','rg-muted',title),input=el('input');
-    input.name=key;input.required=true;
-    if(key==='price'||key==='goal'){
-     input.inputMode='decimal';input.value=((key==='goal'&&simulation?simulation:data.settings[key])/100).toLocaleString('pt-BR',{minimumFractionDigits:2});
-    }else if(key==='commissionBps'||key==='advanceBps'){input.inputMode='decimal';input.value=(data.settings[key]/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
-    }else{input.type='number';input.min=1;input.max=max;input.step=1;input.value=data.settings[key]}
-    label.append(input);grid.append(label);
+    input.name=key;input.required=true;input.autocomplete='off';input.setAttribute('aria-label',title+(kind==='percent'?' em porcentagem':kind==='money'?' em reais':''));
+    if(kind==='money'||kind==='percent'){
+     input.type='text';input.inputMode='decimal';input.className=kind==='percent'?'rg-percent-input':'rg-money-input';
+     input.value=((key==='goal'?simulation:data.settings[key])/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+     input.placeholder=kind==='percent'?'0,00':'0,00';
+     const group=el('div','rg-unit-field'+(kind==='percent'?' rg-unit-percent':' rg-unit-money')),unit=el('span','rg-unit',kind==='percent'?'%':'R$');unit.setAttribute('aria-hidden','true');
+     if(kind==='money')group.append(unit,input);else group.append(input,unit);
+     label.append(group);
+    }else{input.type='number';input.min=1;input.max=max;input.step=1;input.value=data.settings[key];label.append(input)}
+    grid.append(label);
    }
    const baseLabel=el('label','rg-muted','Base da comissão do vendedor'),baseSelect=el('select');baseSelect.name='commissionBase';
    for(const [value,txt] of [['net','Valor após a taxa da plataforma'],['gross','Faturamento bruto']]){const o=el('option','',txt);o.value=value;baseSelect.append(o)}baseSelect.value=data.settings.commissionBase;baseLabel.append(baseSelect);grid.append(baseLabel);
-   function simulate(){
+   // Rates use an explicit percentage parser. Never interpret them as currency.
+   function parseRate(raw){
+    const value=raw.trim().replace(/\s*%\s*$/,'').trim();
+    if(!/^\d{1,3}(?:[.,]\d{1,2})?$/.test(value))return NaN;
+    return Math.round(Number(value.replace(',','.'))*100);
+   }
+   function parseMoney(raw){
+    raw=raw.trim().replace(/^R\$\s*/,'');
+    const decimal=/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw)?raw.replaceAll('.','').replace(',','.'):/^\d+\.\d{1,2}$/.test(raw)?raw:'';
+    return decimal===''?NaN:Math.round(Number(decimal)*100);
+   }
+   function simulate(focusInvalid=false){
     const s={...data.settings,commissionBase:baseSelect.value};
-    for(const [key,,max] of fields){
-     const input=form.elements[key];
-     const raw=input.value.trim().replace(/^R\$\s*/,'');
-     const decimal=/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw)?raw.replaceAll('.','').replace(',','.'):
-      /^\d+\.\d{1,2}$/.test(raw)?raw:'';
-     const isRate=key==='commissionBps'||key==='advanceBps';
-     const value=key==='price'||key==='goal'||isRate?(decimal===''?NaN:Math.round(Number(decimal)*100)):Number(input.value);
-     if(!input.validity.valid||!Number.isSafeInteger(value)||value<(isRate?0:1)||value>max){
-      preview.textContent='Confira o campo '+fields.find(f=>f[0]===key)[1]+'.';return;
-     }
-     s[key]=value;
+    let invalid=null;
+    for(const [key,title,max,kind] of fields){
+     const input=form.elements[key];input.removeAttribute('aria-invalid');
+     const value=kind==='percent'?parseRate(input.value):kind==='money'?parseMoney(input.value):Number(input.value);
+     if(!Number.isSafeInteger(value)||value<(kind==='percent'?0:1)||value>max||!input.value.trim()){
+      input.setAttribute('aria-invalid','true');if(!invalid)invalid={input,title,kind};
+     }else s[key]=value;
     }
-    preview.replaceChildren(panel(s,true));
-    return s;
+    if(invalid){
+     const detail=invalid.kind==='percent'?'Informe uma porcentagem entre 0 e 100, por exemplo 12,5%.' :'Confira o valor informado.';
+     feedback.textContent=invalid.title+': '+detail;feedback.dataset.error='true';preview.replaceChildren();
+     if(focusInvalid)invalid.input.focus();return null;
+    }
+    feedback.textContent='';feedback.dataset.error='false';preview.replaceChildren(panel(s,true));return s;
    }
    const save=el('button','ra-my-primary','Salvar metas');save.type='submit';
-   form.append(grid,line(makeButton('Cancelar','',drawGoals),save),preview);
-   form.oninput=simulate;form.onsubmit=e=>{e.preventDefault();const s=simulate();if(s)run('save',s)};
+   form.append(grid,feedback,line(makeButton('Cancelar','',drawGoals),save),preview);
+   form.addEventListener('input',()=>simulate());form.addEventListener('change',()=>simulate());
+   form.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();if(busy)return;const next=simulate(true);if(next)void run('save',next,form)});
    card.replaceChildren(el('h2','','Simulador de metas'),form);simulate();
   }
   function panel(s,editing=false){
    const {count,today,total,date,last}=data;
    const costs=gross=>{const fee=Math.round(gross*(s.advanceBps/10000)),base=s.commissionBase==='gross'?gross:gross-fee,commission=Math.round(base*(s.commissionBps/10000));return {gross,fee,commission,net:gross-fee-commission}};
    const rateText=bps=>(bps/100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
-   const ticket=s.price*s.parts,daily=s.team*s.daily,volume=daily*s.days;
+   const ticket=s.price*s.parts,configuredDaily=s.team*s.daily;
    const gap=Math.max(0,s.goal-total),left=Math.ceil(gap/ticket);
    const needed=Math.ceil(s.goal/ticket),slots=s.team*s.days;
    const rate=needed/slots,base=Math.floor(rate),extra=needed%slots;
@@ -203,7 +242,7 @@
    hero.append(headline,metric('Vendas que faltam',num(left),!s.goal?'Meta em aberto':gap?'com o preço atual':'Meta atingida'));
    wrap.append(hero);
    if(!editing){
-    const actions=line(makeButton('Registrar venda','plus',()=>run('add'),'ra-my-primary'),small('Hoje · '+num(today)+' de '+num(daily)+' no ritmo escolhido'));
+    const actions=line(makeButton('Registrar venda','plus',()=>run('add'),'ra-my-primary'),small('Hoje · '+num(today)+' de '+num(Math.ceil(needed/s.days))+' vendas para a meta diária'));
     if(count)actions.append(makeButton('Desfazer última','',()=>{
      actions.replaceChildren(small('Desfazer a venda de '+money(last[1])+' do dia '+last[0]+'?'),makeButton('Cancelar','',drawGoals),makeButton('Desfazer','',()=>run('undo')));
     }));
@@ -214,11 +253,11 @@
     metric('Vendas da equipe/dia',compact(needed/s.days),'Média em '+s.days+' dias úteis'),
     metric('Valor por venda',money(ticket),s.parts+' × '+money(s.price)));
    wrap.append(pace);
-   const monthly=costs(volume*ticket),actual=costs(total),perSale=costs(ticket),targetNet=costs(s.goal);
+   const monthly=costs(s.goal),actual=costs(total),perSale=costs(ticket);
    const finances=el('section','rg-finance'),financeGrid=el('div','rg-finance-grid');
-   finances.append(line(el('strong','','Diagnóstico financeiro mensal'),small('Ritmo de '+num(daily)+' vendas/dia')));
-   financeGrid.append(metric('Faturamento bruto projetado',money(monthly.gross),num(volume)+' vendas/mês'),metric('Taxa para receber à vista',money(monthly.fee),rateText(s.advanceBps)+' sobre o bruto'),metric('Comissões dos vendedores',money(monthly.commission),rateText(s.commissionBps)+(s.commissionBase==='gross'?' sobre o bruto':' após a taxa da plataforma')),metric('Resultado líquido estimado',money(monthly.net),'Após comissão e taxa de antecipação'));
-   finances.append(financeGrid,line(small('Líquido ao faturar a meta de '+money(s.goal)),el('strong','',money(targetNet.net))),line(small('Líquido por venda'),el('strong','',money(perSale.net))),line(small('Líquido estimado das vendas registradas'),el('strong','',money(actual.net))),small('Estimativa com as taxas informadas. Não inclui impostos, custos operacionais, estornos ou outras tarifas.'));
+   finances.append(line(el('strong','','Diagnóstico financeiro da meta'),small(compact(needed/s.days)+' vendas/dia para a meta')));
+   financeGrid.append(metric('Faturamento bruto simulado',money(monthly.gross),num(needed)+' vendas necessárias/mês'),metric('Taxa para receber à vista · '+rateText(s.advanceBps),money(monthly.fee),'Desconto sobre o faturamento bruto'),metric('Comissão do vendedor · '+rateText(s.commissionBps),money(monthly.commission),s.commissionBase==='gross'?'Sobre o faturamento bruto':'Sobre o valor após a taxa da plataforma'),metric('Resultado líquido estimado',money(monthly.net),'Após comissão e taxa de antecipação'));
+   finances.append(financeGrid,line(small('Líquido por venda'),el('strong','',money(perSale.net))),line(small('Líquido estimado das vendas registradas'),el('strong','',money(actual.net))),small('Estimativa com as taxas informadas. Não inclui impostos, custos operacionais, estornos ou outras tarifas.'));
    if(!s.commissionBps&&!s.advanceBps)finances.append(small('Informe suas taxas em Editar metas para simular os descontos.'));
    if(monthly.net<0)finances.append(small('As taxas e comissões informadas superam o faturamento bruto.'));
    wrap.append(finances);
@@ -250,9 +289,9 @@
    wrap.append(title,table);
    const forecast=el('div','rg-forecast');
    const duration=s.months+(s.months===1?' mês':' meses');
-   forecast.append(metric('Faturamento bruto em '+duration,money(volume*ticket*s.months),num(volume*s.months)+' contratos'),
-    metric('Líquido estimado em '+duration,money(costs(volume*ticket*s.months).net),'Após comissão e taxa de antecipação'),
-    metric('Prazo para atingir a meta',num(Math.ceil(s.goal/(daily*ticket)))+' dias úteis',num(s.daily)+' vendas por vendedor/dia'));
+   forecast.append(metric('Faturamento bruto em '+duration,money(s.goal*s.months),num(needed*s.months)+' vendas necessárias'),
+    metric('Líquido estimado em '+duration,money(costs(s.goal*s.months).net),'Com a meta mensal simulada'),
+    metric('Prazo no ritmo configurado',num(Math.ceil(s.goal/(configuredDaily*ticket)))+' dias úteis',num(s.daily)+' vendas por vendedor/dia'));
    wrap.append(forecast,small('A linha em degradê indica o ritmo necessário para atingir a meta. A meta e o ritmo continuam calculados sobre o faturamento bruto contratado.'));
    return wrap;
   }
@@ -318,6 +357,15 @@
  }
  .rg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:14px 0}
  .rg-grid label{display:flex;flex-direction:column;justify-content:flex-end;gap:5px}
+ .ra-my .rg-unit-field{display:flex;align-items:center;gap:7px;border:1px solid #ffffff24;border-radius:8px;background:#17171e;padding:0 10px;min-width:0}
+ body #view .ra-my .rg .rg-unit-field input{border:0!important;background:transparent!important;min-width:0;padding:9px 0!important;box-shadow:none!important;flex:1;width:0}
+ .ra-my .rg-unit-field .rg-unit{font-size:13px;color:#c5c2f3;flex:none;font-weight:600}
+ .ra-my .rg-unit-field:focus-within{border-color:#a49dff}
+ .ra-my .rg input[aria-invalid=true]{outline:1px solid #f08f8f;outline-offset:-1px}
+ .rg-edit-status:empty{display:none}
+ .rg-edit-status[data-error=true],.rg-save-status[data-error=true]{color:#f4aeae;font-weight:500}
+ .rg-edit-status,.rg-save-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ .rg-edit-form{scroll-margin-top:18px}
  .ra-my .rg :is(input,select){width:100%;min-width:0;padding:9px 10px;font:inherit;font-size:16px;border-radius:8px;background:transparent;color:var(--text,#eee);border:1px solid var(--line,#444)}
  .rg-finance{border:1px solid #a5a0ff38;background:linear-gradient(145deg,#29273c55,#18181f);border-radius:13px;padding:14px;margin:14px 0 20px;display:grid;gap:10px}
  .rg-finance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;padding:10px 0;border-bottom:1px solid #ffffff18}
