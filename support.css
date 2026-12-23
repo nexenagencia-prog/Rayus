@@ -51,3 +51,18 @@ body button.rh-launch,.rh-chat .rh-brand,.rh-chat .rh-send,.rh-chat .rh-user.rh-
 .rh-chat .rh-option{background:#8a82ff12;border:1px solid #a39cff50;border-radius:14px;color:#e1dfff;transition:background .16s}
 .rh-chat .rh-option:is(:hover,:focus-visible){background:#756bf04d;border-color:#9994ff}
 .rh-chat .rh-compose textarea:focus{outline:1px solid #aaa6ff}
+
+/* Premium support surface with readable conversation hierarchy. */
+body .rh-dialog{width:min(450px,calc(100vw - 24px));overflow:hidden;border-radius:24px}
+body .rh-chat .rh-head{padding:17px 18px;align-items:center}
+.rh-chat .rh-brand{width:38px;height:38px;border-radius:12px;font-size:19px;font-weight:500}
+.rh-chat .rh-title{font-size:17px;font-weight:550;letter-spacing:-.035em}
+.rh-chat .rh-thread{background-image:none;gap:12px;padding:18px 16px}
+.rh-chat .rh-message{padding:12px 14px;box-shadow:none}
+.rh-chat .rh-branches{margin-left:0;padding-left:0;border:none;gap:7px}
+body .rh-chat .rh-branches .rh-option{background:#252439;border:1px solid #a39cff44;border-radius:12px;color:#eeedff;padding:11px 14px}
+.rh-chat .rh-branches .rh-option::before{display:none}
+.rh-chat .rh-compose{padding:10px 14px}
+.rh-chat .rh-send{width:44px;height:44px}
+.rh-chat :is(button,a,textarea):focus-visible{outline:2px solid #b3aeff;outline-offset:2px}
+@media(max-width:520px){body .rh-dialog{width:calc(100vw - 16px)}.rh-chat .rh-thread{max-height:42dvh;min-height:130px}}

@@ -13,12 +13,12 @@ const tokens=v=>norm(v).replace(/[^a-z0-9]+/g,' ').trim();
 const has=(q,k)=>(' '+q+' ').includes(' '+tokens(k)+' ');
 const topicFor=(q)=>{const n=tokens(q);let best=null,score=0;for(const row of faq){let v=tokens(row.question)===n?100:0;for(const k of (row.keywords||'').split('|').filter(Boolean))if(has(n,k))v+=k.includes(' ')?5:3;const words=tokens(row.question).split(' ').filter(w=>w.length>4&&!['como','quero','posso','sobre','fazer','utilizar'].includes(w));for(const w of words)if(has(n,w))v+=1;if(v>score){score=v;best=row}}return score>=3?best:null};
 function mount(root,inline=false){
- root.classList.add('rh-chat');root.onclick=e=>{if(e.target.closest('a[href^="https"]')&&!inline)root.close()};
+ root.classList.add('rh-chat');root.onclick=e=>{if(e.target.closest('a[href^="https"]')&&!inline)root.closest('dialog')?.close()};
  let busy=false,lastTopic=null,lastSector=null,epoch=0;
- const top=el('header',null,'rh-head'),heading=el('div',null,'rh-heading');heading.append(el('div','Suporte Rayus','rh-title'),el('small','Ajuda contextual','rh-subtitle'));top.append(el('span','R','rh-brand'),heading);
+ const top=el('header',null,'rh-head'),heading=el('div',null,'rh-heading');heading.append(el('div','Suporte Rayus','rh-title'),el('small','Assistente de navegação','rh-subtitle'));top.append(el('span','R','rh-brand'),heading);
  if(!inline){const close=btn('×',()=>root.closest('dialog')?.close(),'rh-close');close.setAttribute('aria-label','Fechar suporte');top.append(close)}
  const transcript=el('div',null,'rh-thread');transcript.setAttribute('role','log');transcript.setAttribute('aria-live','polite');
- const form=el('form',null,'rh-compose'),input=el('textarea');input.placeholder='Escreva sua dúvida…';input.setAttribute('aria-label','Escreva sua dúvida');input.maxLength=1500;input.rows=2;input.required=true;const send=el('button','↑','rh-send');send.type='submit';send.setAttribute('aria-label','Enviar pergunta');form.append(input,send);
+ const form=el('form',null,'rh-compose'),input=el('textarea');input.placeholder='O que você quer fazer na Rayus?';input.setAttribute('aria-label','Escreva sua dúvida');input.maxLength=1500;input.rows=2;input.required=true;const send=el('button','↑','rh-send');send.type='submit';send.setAttribute('aria-label','Enviar pergunta');form.append(input,send);
  const privacy=el('small','Não envie senhas, dados de pagamento ou informações de clientes.','rh-privacy');
  const footer=el('div',null,'rh-foot');footer.append(link('Central de ajuda ↗','/ajuda.html'),link('Falar com suporte','mailto:contato@rayus.space'));
  root.replaceChildren(top,transcript,form,privacy,footer);
@@ -58,6 +58,8 @@ function mount(root,inline=false){
  function free(raw){const n=tokens(raw);clearOptions();appendBubble(raw,'user');
  if(/^(oi|ola|bom dia|boa tarde|boa noite|tudo bem)[ !?]*$/.test(n)){reply('Olá! Me diga o que você vende ou qual recurso da Rayus quer usar.',()=>group([...new Set(faq.map(x=>x.category))].map(c=>choose(c,()=>category(c)))));return}
  const guide=guides.find(g=>g[2].test(n))||(/^(como funciona|como comeco|por onde comeco|como usar|para que serve)( isso| aqui| essa tela)?$/.test(n)&&current());
+ const precise=topicFor(raw);
+ if(precise&&(/\b(erro|falha|nao consigo|nao funciona|senha|pagamento|transferir|cancelar|excluir|reembolso|desconectar)\b/.test(n)||tokens(precise.question)===n)){lastTopic=precise;reply(precise.answer,()=>next(precise,raw));return}
  if(guide){explain(guide);return}
  let sector=sectors.find(s=>s[0].split('|').some(k=>has(n,k)));const q=topicFor(raw);
  if(sector)lastSector=sector;else if(lastSector&&(/\b(e|nesse caso|e se|como|isso|tambem)\b/.test(n)))sector=lastSector;

@@ -27,7 +27,7 @@ window.installRayusExpert=function(pages,labels){
  let ig={command:'',rows:[],offer:'uma matéria na Revista Players'},running=false,note='',stop=false,mode='ig',offset=0;
  try{Object.assign(ig,JSON.parse(sessionStorage.getItem(socialKey)||'{}'))}catch{}
  function keep(){try{sessionStorage.setItem(socialKey,JSON.stringify(ig))}catch{note='Sem espaço nesta aba. Copie seus rascunhos antes de sair.'}}
- const tabs=()=>`<div class="expert-actions" style="margin:0 0 22px"><button data-ig="social" class="${mode==='ig'?'main':''}">Instagram</button><button data-ig="mail" class="${mode==='mail'?'main':''}">E-mail</button></div>`;
+ const tabs=()=>`<div class="expert-actions" style="margin:0 0 22px"><button aria-pressed="${mode==='ig'}" data-ig="social" class="${mode==='ig'?'main':''}">Instagram</button><button aria-pressed="${mode==='mail'}" data-ig="mail" class="${mode==='mail'?'main':''}">E-mail</button></div>`;
  const handleOf=v=>{
   const url=crmInstagramUrl(v),h=url?.split('/')[3]?.toLowerCase();
   return h&&/^[a-z0-9_][a-z0-9_.]{0,29}$/.test(h)&&!h.includes('..')&&!h.endsWith('.')&&!/^(p|reels?|direct|stories|accounts|explore|tv|share|about)$/.test(h)?h:'';
@@ -214,7 +214,7 @@ window.installRayusExpert=function(pages,labels){
   #expert .wide{grid-column:1/-1}#expert output{display:block;margin:10px 0}
    #expert *,#expert{box-sizing:border-box} #expert{width:100%;height:auto!important;max-height:none!important;overflow:visible!important} #expert .box,#expert article{height:auto!important;max-height:none!important;overflow:visible!important} #igPanel textarea{margin-top:10px} #expert .expert-actions>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
   #expert .expert-actions :is(button,a){min-height:44px;line-height:1.35;text-align:center}
-  @media(max-width:599px){#expert .expert-actions{gap:8px}#expert .expert-actions :is(button,a){padding:10px 12px;flex:1 1 auto}#expert :is(textarea,input,select){font-size:16px}} #igPanel article{scroll-margin-top:90px} #igPanel [data-stage]{width:auto} #igPanel .box{margin-bottom:20px} </style><header class="rxGuide"><small>AGENTE EXPERT</small><h1>Encontre empresas e prepare o primeiro contato.</h1><p>Descreva quem você quer alcançar, onde e o que vende. O agente prepara uma mensagem para cada empresa. Você revisa antes de enviar.</p></header>${tabs()}`;
+  @media(max-width:599px){#expert .expert-actions{gap:8px}#expert .expert-actions :is(button,a){padding:10px 12px;flex:1 1 auto}#expert :is(textarea,input,select){font-size:16px}} #igPanel article{scroll-margin-top:90px} #igPanel [data-stage]{width:auto} #igPanel .box{margin-bottom:20px} </style><header class="rxGuide"><small>AGENTE EXPERT</small><h1>Encontre empresas e prepare o primeiro contato.</h1><p>Descreva quem você quer alcançar, onde e o que vende. O agente usa os dados disponíveis para preparar mensagens individuais. Você revisa e decide quando enviar.</p><div class="rxExpertSteps"><span><b>01 · Público</b>Selecione empresas por segmento e região ou use o CRM.</span><span><b>02 · Oferta</b>Informe o serviço e como você se apresenta.</span><span><b>03 · Abordagem</b>Revise os textos antes de abrir o Direct ou enviar pelo Gmail.</span></div></header>${tabs()}`;
   if(mode==="ig")return header+socialView()+"</section>";
   return header+`<h2>Prospecção por e-mail</h2><p>Escolha uma nova busca ou use seus contatos. Revise as mensagens e aprove o envio pelo Gmail.</p>
   <div class="box"><label>Descreva sua prospecção

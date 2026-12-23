@@ -204,7 +204,7 @@ async function home(){
   if(!title.value.trim())return title.focus();
   first.title=title.value.trim();first.text=messageField.value.trim();create('offer',sample)
  },'');
- page.append(h('section',{class:'rxSample'},h('small',{},'VENDA DE SERVIÇOS · PRIMEIRA MENSAGEM'),h('h2',{},'Personalize a abertura'),h('label',{},'Pergunta inicial',title),h('label',{},'Mensagem',messageField),h('div',{class:'row'},...first.buttons.map(b=>h('span',{},b.label))),customize));
+ page.append(h('section',{class:'rxSample'},h('small',{},'Modelo aberto · Venda de serviços'),h('h2',{},'Personalize a primeira mensagem'),h('p',{class:'muted'},'Edite os campos e continue no editor para ajustar as respostas e publicar o link.'),h('label',{},'Pergunta inicial',title),h('label',{},'Mensagem',messageField),h('div',{class:'row'},...first.buttons.map(b=>h('span',{},b.label))),customize));
  const list=h('div',{class:'flow-list'});page.append(h('h2',{},'Meus fluxos'),list);
  notice=h('p',{class:'notice',role:'status'});page.append(notice);root.replaceChildren(page);
  list.setAttribute('aria-busy','true');list.append(h('div',{class:'flow-list-skeleton','aria-hidden':'true'},h('span'),h('span'),h('span')));

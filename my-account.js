@@ -247,7 +247,7 @@
     result.replaceChildren(panel({...data.settings,goal:simulation}));
    }
    range.oninput=()=>{simulation=Math.round(range.valueAsNumber*100);update()};
-   card.replaceChildren(line(el('h2','','Simulador de metas'),makeButton('Editar metas','edit',edit)),line(small('Simulação mensal'),amount),range,line(small('R$ 0'),small('R$ 2 milhões')),result);
+   card.replaceChildren(line(el('h2','','Simulador de metas'),makeButton('Editar metas','edit',edit)),line(small('Arraste para escolher a meta mensal'),amount),range,line(small('R$ 0'),small('R$ 2 milhões')),result);
    update();
   }
   run();
