@@ -269,7 +269,6 @@
    finances.append(financeGrid,line(small('Líquido por venda'),el('strong','',money(perSale.net))),line(small('Líquido estimado das vendas registradas'),el('strong','',money(actual.net))),small('Estimativa com as taxas informadas. Não inclui impostos, custos operacionais, estornos ou outras tarifas.'));
    if(!s.commissionBps&&!s.advanceBps)finances.append(small('Informe suas taxas em Editar configurações para simular os descontos.'));
    if(monthly.net<0)finances.append(small('As taxas e comissões informadas superam o faturamento bruto.'));
-   wrap.append(finances);
    const plan=el('div','rg-plan');
    plan.textContent=num(needed)+' vendas no mês · '+num(s.team)+' '+(s.team===1?'vendedor':'vendedores')+' · '+s.days+' dias úteis';
    wrap.append(plan);
@@ -296,7 +295,7 @@
    forecast.append(metric('Faturamento bruto em '+duration,money(s.goal*s.months),num(needed*s.months)+' vendas necessárias'),
     metric('Líquido estimado em '+duration,money(costs(s.goal*s.months).net),'Com a meta mensal simulada'),
     metric('Prazo no ritmo configurado',num(Math.ceil(s.goal/(configuredDaily*ticket)))+' dias úteis',num(s.daily)+' vendas por vendedor/dia'));
-   wrap.append(forecast,small('Os valores em degradê indicam o ritmo mínimo para atingir a meta bruta.'));
+   wrap.append(forecast,small('Os valores em degradê indicam o ritmo mínimo para atingir a meta bruta.'),finances);
    return wrap;
   }
   function drawGoals(){
