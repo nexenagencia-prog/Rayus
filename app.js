@@ -871,7 +871,7 @@ async function pollServerProspect(q,{running=false,start=false}={}){
  const id=q.id,marker={};serverProspectLoops.set(id,marker);
  const current=()=>serverProspectLoops.get(id)===marker;
  const cached=liveResults.get(id),checkpoint=!start&&!cached?.cachePartial&&Array.isArray(cached?.results)&&Number.isInteger(cached.serverStep)?cached:null;
- let live=checkpoint?{...checkpoint,results:[...checkpoint.results]}:{results:[],page:cached?.page||0,pageSize:prospectPageSize(cached),cursor:null,serverStep:0},seen=new Map(live.results.map((x,i)=>[prospectKey(x),i])),lastDraw=0,registered=!start;
+ let live=checkpoint?{...checkpoint,results:[...checkpoint.results]}:{results:[],page:cached?.page||0,pageSize:prospectPageSize(cached),cursor:null,serverStep:0},seen=new Map(live.results.map((x,i)=>[prospectKey(x),i])),lastDraw=0,registered=!start,fastReads=start?5:0;
  const redraw=()=>{if(selectedSearch===id)refreshProspectView();};
  if(!cached?.cachePartial||start)liveResults.set(id,live);
  try{
@@ -892,7 +892,10 @@ async function pollServerProspect(q,{running=false,start=false}={}){
    const terminal=job.status!=='running'&&caughtUp;
    if(terminal){live.cursor=null;if(job.status==='failed'){live.warning=job.error||'Busca interrompida. Os contatos já encontrados foram mantidos.';live.partialSources=[...new Set([...(live.partialSources||[]),'processing'])];}if(job.status==='stopped')live.warning='Busca interrompida. Os contatos já encontrados foram mantidos.';if(running&&activeProspectId===id){pendingSearch=false;activeProspectId=null;loadingMessage='';}storeProspects(id,live);save();redraw();updateSearchBlock();prospectFinishedNotice(q,live,job.status);return;}
    const now=Date.now();if(live.serverStep!==previousStep||now-lastDraw>=1200){lastDraw=now;redraw();}
-   await waitProspectPoll(caughtUp?2500:150);
+   // Briefly poll faster only while the first results are pending.
+   const quick=caughtUp&&!live.results.length&&fastReads>0&&!document.hidden;
+   if(quick)fastReads--;
+   await waitProspectPoll(!caughtUp?150:quick?650:2500);
   }catch(e){if(!current())return;if(e.status===400||e.status===404||e.status===402){live.warning=e.message;if(!live.results.length)liveResults.set(id,{error:e.message});q.status='interrupted';save();return;}if(running&&activeProspectId===id)loadingMessage='Conexão interrompida · recuperando busca na nuvem…';await waitProspectPoll(5000);}
  }
  }finally{if(current()){serverProspectLoops.delete(id);if(running&&activeProspectId===id){activeProspectId=null;pendingSearch=false;loadingMessage='';}redraw();updateSearchBlock();}}
