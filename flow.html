@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261213-flow-campaign"><script defer src="/flow.js?v=20261223-live-map8"></script><style>
+<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261213-flow-campaign"><script defer src="/flow.js?v=20261223-full-map9"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -304,4 +304,39 @@ body #flow-root .rxSample button.rxSampleNode[aria-pressed=true]{border-color:#b
 #flow-root .rxSample .rxSampleAnswer::after{content:'';position:absolute;right:-5px;top:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#b5afff}
 #flow-root .rxSample button:focus-visible,#flow-root .rxSampleMap:focus-visible{outline:2px solid #b5afff;outline-offset:3px}
 @media(max-width:720px){body #flow-root .rxSample{grid-template-columns:1fr;padding:9px;gap:10px}#flow-root .rxSample .rxSampleEditor{padding:12px}#flow-root .rxSample .rxSampleMapPanel{min-height:400px;padding:10px}#flow-root .rxSample .rxSampleMap{min-height:350px;max-height:460px}#flow-root .rxSample .rxSampleColumns{min-height:350px}}
+/* Saved maps replace the old template strip and bottom list. */
+body #flow-root .rxSavedStrip{display:flex;gap:10px;overflow-x:auto;padding:3px 0 12px;margin:0 0 13px;scroll-snap-type:x proximity;scrollbar-color:#5c587b #151520;align-items:stretch}
+#flow-root .rxSavedHead h2{font-size:18px}
+#flow-root .rxSavedEmpty{font-size:13px;color:#a6a3bc;margin:0;padding:12px 4px}
+#flow-root .rxSavedCard{display:grid;align-content:space-between;flex:0 0 220px;min-width:0;border:1px solid #a49dff36;border-radius:13px;background:linear-gradient(145deg,#26263b,#191921);scroll-snap-align:start;overflow:hidden}
+body #flow-root .rxSavedCard button.rxSavedOpen{display:grid;text-align:left;gap:5px;width:100%;min-height:76px;background:transparent!important;color:#eee !important;border:0;border-radius:0;padding:12px;box-shadow:none;overflow-wrap:anywhere}
+body #flow-root .rxSavedCard button.rxSavedOpen[aria-pressed=true]{background:#7770ed25!important;box-shadow:inset 0 2px #aaa5ff}
+#flow-root .rxSavedOpen strong{font-size:15px;line-height:1.25}
+#flow-root .rxSavedOpen .status{justify-self:start;font-size:10px}
+#flow-root .rxSavedActions{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:0 9px 9px}
+body #flow-root .rxSavedActions :is(button,a){font-size:11px;padding:6px 8px;border-radius:7px;color:#ddd9ff;background:#ffffff09;border:1px solid #aaa5ff35;text-decoration:none}
+#flow-root .flow-bento-head select{min-height:36px;font-size:12px;border:1px solid #a49dff42;background:#202031;color:#f0efff;border-radius:9px;padding:7px 9px;max-width:150px}
+#flow-root .rxSampleMapActions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+body #flow-root .rxSample button.rxSampleExpand{font-size:12px;background:#26253a!important;color:#e8e6ff!important;border:1px solid #a49dff55!important;padding:8px 11px;white-space:normal}
+#flow-root .rxQuickActions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#flow-root .rxQuickActions button{justify-self:stretch;min-width:0}
+#flow-root .rxQuickActions button:last-child{grid-column:1/-1}
+#flow-root .rxQuickFeedback{display:block;min-height:1.1em;color:#c4bfff;font-size:12px;overflow-wrap:anywhere}
+body.rxQuickWide{overflow:hidden}
+body #flow-root .rxSample.rxSampleFull{position:fixed;inset:0;z-index:10000;width:100vw;height:100dvh;min-height:0;max-width:none;border:0;border-radius:0;padding:10px;gap:10px;margin:0;background:#14141d;grid-template-columns:minmax(245px,315px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden}
+#flow-root .rxSample.rxSampleFull .rxSampleEditor{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#flow-root .rxSample.rxSampleFull .rxSampleFields{flex:1;min-height:0;max-height:none;overflow-y:auto;align-content:start}
+#flow-root .rxSample.rxSampleFull .rxSampleMapPanel{min-height:0;overflow:hidden}
+#flow-root .rxSample.rxSampleFull .rxSampleMap{min-height:0;max-height:none;flex:1}
+#flow-root .rxSample.rxSampleFull .rxSampleColumns{min-height:100%}
+@media(max-width:640px) and (orientation:portrait){
+ body #flow-root .rxSample.rxSampleFull{grid-template-columns:1fr;grid-template-rows:minmax(0,46%) minmax(0,1fr);padding:6px;gap:6px}
+ #flow-root .rxSample.rxSampleFull .rxSampleEditor{padding:9px;gap:6px}
+ #flow-root .rxSample.rxSampleFull .rxSampleEditor h2{font-size:16px}
+ #flow-root .rxSample.rxSampleFull .rxQuickActions{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #flow-root .rxSample.rxSampleFull .rxQuickActions button:last-child{grid-column:auto}
+ #flow-root .rxSample.rxSampleFull .rxQuickActions button{font-size:11px;padding:6px}
+ #flow-root .rxSample.rxSampleFull .rxSampleMapPanel{padding:9px;gap:8px}
+ #flow-root .rxSample.rxSampleFull .rxSampleFields{max-height:none}
+}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>

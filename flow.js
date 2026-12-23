@@ -190,34 +190,64 @@ function assistDialog(id=selected){
 }
 
 function change(){dirty=true;scheduleAssist();}
+let quickDirty=false;
 function clearEditor(){clearTimeout(assistTimer);assistSeen.clear();flowWide(false);draft=null;selected='';dirty=false;notice=null}
-function sampleBuilder(){
- const sample=template('offer'),first=sample.nodes.find(n=>n.id===sample.start);
+function sampleBuilder(sample,meta,onSaved){
+ const first=sample.nodes.find(n=>n.id===sample.start);
  let current=first;
- const fields=h('div',{class:'rxSampleFields'}),map=h('div',{class:'rxSampleMap',tabindex:0,'aria-label':'Mapa mental da automação'}),graph=h('div',{class:'rxSampleGraph'}),summary=h('small',{class:'rxSampleSummary'}),mapHeader=h('div',{class:'rxSampleMapHead'},h('div',{},h('h3',{},'Mapa mental'),h('small',{},'Selecione uma etapa para editar')),summary);
+ const fields=h('div',{class:'rxSampleFields'}),map=h('div',{class:'rxSampleMap',tabindex:0,'aria-label':'Mapa mental da automação'}),graph=h('div',{class:'rxSampleGraph'}),summary=h('small',{class:'rxSampleSummary'}),feedback=h('small',{class:'rxQuickFeedback',role:'status'});
+ let expanded=false;
+ const expand=button('Expandir tela',()=>setExpanded(!expanded),'secondary rxSampleExpand');expand.setAttribute('aria-expanded','false');expand.setAttribute('aria-label','Expandir mapa mental');
+ const mapHeader=h('div',{class:'rxSampleMapHead'},h('div',{},h('h3',{},'Mapa mental'),h('small',{},'Selecione uma etapa para editar')),h('div',{class:'rxSampleMapActions'},summary,expand));
+ const nameField=input(sample.name,v=>{sample.name=v;modified()},{maxlength:120,placeholder:'Nome do mapa'});
+ const save=button('Salvar mapa',()=>saveQuick('save'),'');
+ const publish=button('Publicar link',()=>saveQuick('publish'),'secondary rxQuickPublish');
+ const advanced=button('Editor avançado',()=>{if(busy)return;if(!validName())return;const modifiedDraft=quickDirty||!meta.id;setExpanded(false);quickDirty=false;enterFlowEditor();record={...meta};draft=sample;selected=current.id;dirty=modifiedDraft;zoom=1;build();if(!meta.id)layout();const n=draft.nodes.find(n=>n.id===selected);if(n)focusMapNode(n,40,40)},'secondary');
  map.append(graph);
- const section=h('section',{class:'rxSample'},h('aside',{class:'rxSampleEditor'},h('small',{},'Modelo · Venda de serviços'),h('h2',{},'Personalize a primeira mensagem'),fields,button('Continuar no editor',()=>{if(!first.title.trim()){chooseStep(first);fields.querySelector('input')?.focus();return}create('offer',sample,current.id)},'')),h('section',{class:'rxSampleMapPanel'},mapHeader,map));
+ const section=h('section',{class:'rxSample'},h('aside',{class:'rxSampleEditor'},h('h2',{},'Personalize a primeira mensagem'),label('Nome do mapa',nameField),fields,h('div',{class:'rxQuickActions'},save,publish,advanced),feedback),h('section',{class:'rxSampleMapPanel'},mapHeader,map));
+ function modified(){quickDirty=true;feedback.textContent='Alterações não salvas.'}
+ function validName(){if(!sample.name.trim()){nameField.focus();feedback.textContent='Informe o nome do mapa.';return false}if(!first.title.trim()){chooseStep(first);fields.querySelector('input')?.focus();feedback.textContent='Preencha a primeira mensagem.';return false}return true}
+ async function saveQuick(action){
+  if(busy||!validName())return;
+  busy=true;feedback.textContent=action==='publish'?'Publicando…':'Salvando…';
+  // Block edits while the revision-checked write is in progress.
+  const controls=[...section.querySelectorAll('button,input,textarea,select')].filter(el=>!el.disabled);controls.forEach(el=>el.disabled=true);
+  try{
+   const snapshot=JSON.stringify(sample),result=await api(action,meta.id,{draft:JSON.parse(snapshot),revision:meta.revision});
+   if(!section.isConnected)return;
+   meta={id:result.id,revision:result.revision,active:result.active};quickDirty=JSON.stringify(sample)!==snapshot;onSaved(meta,sample);feedback.textContent=action==='publish'?'Link publicado.':'Mapa salvo.';
+   if(action==='publish')showClientLink(meta.id);
+  }catch(e){if(section.isConnected)feedback.textContent=e.message||'Não foi possível salvar.'}finally{controls.forEach(el=>el.disabled=false);busy=false}
+ }
+ function setExpanded(on){
+  if(expanded===on)return;expanded=on;section.classList.toggle('rxSampleFull',on);document.body.classList.toggle('rxQuickWide',on);flowWide(on);
+  expand.textContent=on?'Sair da tela cheia':'Expandir tela';expand.setAttribute('aria-expanded',String(on));expand.setAttribute('aria-label',on?'Sair da tela cheia':'Expandir mapa mental');
+  requestAnimationFrame(()=>drawMap(true));
+ }
+ const onEscape=e=>{if(e.key==='Escape'&&expanded&&!document.querySelector('dialog[open]')){e.preventDefault();setExpanded(false);expand.focus()}};
+ document.addEventListener('keydown',onEscape);
  function chooseStep(n,focus=false){current=n;drawFields();drawMap(focus)}
  function addBranch(source,opt){
   if(sample.nodes.length>=300)return;
   const next=node('question','Nova pergunta','',Math.min(40000,source.x+360),source.y);
   while(sample.nodes.some(n=>Math.abs(n.x-next.x)<320&&Math.abs(n.y-next.y)<420)&&next.y<39000)next.y+=440;
-  next.buttons=[];sample.nodes.push(next);opt.target=next.id;return next;
+  next.buttons=[];sample.nodes.push(next);opt.target=next.id;modified();return next;
  }
  function drawFields(){
   const titles=current===first?'Pergunta inicial':'Título da etapa';
-  const title=input(current.title,v=>{current.title=v;drawMap()},{maxlength:120,placeholder:'Digite sua pergunta'});
-  const messageField=textarea(current.text,v=>{current.text=v;drawMap()});
+  const title=input(current.title,v=>{current.title=v;modified();drawMap()},{maxlength:120,placeholder:'Digite sua pergunta'});
+  const messageField=textarea(current.text,v=>{current.text=v;modified();drawMap()});
   messageField.rows=3;messageField.placeholder='Escreva a mensagem';
   const choiceList=h('div',{class:'rxSampleChoices'});
   for(const [i,b] of current.buttons.entries()){
    const target=()=>sample.nodes.find(n=>n.id===b.target);
    const options=[['','Sem conexão'],...sample.nodes.filter(n=>n.id!==current.id).map(n=>[n.id,n.title||types[n.type]])];
-   const targetSelect=select(b.target,options,v=>{b.target=v;drawFields();drawMap()});
+   if(b.target===current.id)options.push([current.id,current.title||types[current.type]]);
+   const targetSelect=select(b.target,options,v=>{b.target=v;modified();drawFields();drawMap()});
    const next=button(target()?'Editar próxima etapa':'Criar próxima etapa',()=>{const n=target()||addBranch(current,b);if(n)chooseStep(n,true)},'secondary');
-   const remove=current.type==='input'?null:button('×',()=>{current.buttons.splice(i,1);drawFields();drawMap()},'secondary rxSampleRemove');
+   const remove=current.type==='input'?null:button('×',()=>{current.buttons.splice(i,1);modified();drawFields();drawMap()},'secondary rxSampleRemove');
    if(remove){remove.title='Remover botão';remove.setAttribute('aria-label','Remover botão '+(i+1))}
-   choiceList.append(h('div',{class:'rxSampleChoice'},h('div',{class:'rxSampleChoiceHead'},h('small',{},'Botão '+(i+1)),remove),label('Resposta',input(b.label,v=>{b.label=v;drawMap()},{maxlength:100,placeholder:'Texto do botão'})),label('Destino',targetSelect),next));
+   choiceList.append(h('div',{class:'rxSampleChoice'},h('div',{class:'rxSampleChoiceHead'},h('small',{},'Botão '+(i+1)),remove),label('Resposta',input(b.label,v=>{b.label=v;modified();drawMap()},{maxlength:100,placeholder:'Texto do botão'})),label('Destino',targetSelect),next));
   }
   const add=current.type==='end'||current.type==='input'?null:button('+ Adicionar botão e resposta',()=>{
    if(current.buttons.length>=12||sample.nodes.length>=300)return;
@@ -249,28 +279,67 @@ function sampleBuilder(){
   });
  }
  drawFields();drawMap();
- const resize=new ResizeObserver(()=>drawMap());resize.observe(map);
- const removed=new MutationObserver(()=>{if(!section.isConnected){resize.disconnect();removed.disconnect()}});
- removed.observe(root,{childList:true});
+ const resize=new ResizeObserver(()=>{if(!busy)drawMap()});resize.observe(map);
+ const removed=new MutationObserver(()=>{if(!section.isConnected){resize.disconnect();removed.disconnect();document.removeEventListener('keydown',onEscape);if(expanded){document.body.classList.remove('rxQuickWide');if(!root.querySelector('.editor'))flowWide(false)}}});
+ removed.observe(root,{childList:true,subtree:true});
  return section;
 }
 
 async function home(){
- if(busy)return;if(dirty&&!confirm('Descartar as alterações ainda não salvas?'))return;clearEditor();if(editor&&history.state?.rayusFlowEditor)history.back();
+ if(busy)return;if((dirty||quickDirty)&&!confirm('Descartar as alterações ainda não salvas?'))return;clearEditor();quickDirty=false;if(editor&&history.state?.rayusFlowEditor)history.back();
+ let saved=[],activeId='';
+ const list=h('div',{class:'rxSavedStrip','aria-label':'Mapas mentais salvos'}),slot=h('div',{class:'rxBuilderSlot'});
+ const templates=[['','Usar modelo'],['blank','Fluxo em branco'],['rayus-start','Rayus Start'],['service','Venda de sites'],['offer','Venda de serviços'],['booking','Agendamento']];
+ const picker=select('',templates,v=>{if(v)mountQuick(template(v),null,true);picker.value=''});picker.setAttribute('aria-label','Usar modelo');
  const page=h('div',{class:'page flow-compact-home flow-bento-home'},
- h('header',{class:'flow-bento-head'},h('div',{},h('span',{class:'flow-overline'},'RAYUS / FLOW'),h('h1',{},'Automações')),h('div',{class:'row'},button('Acessos e respostas',()=>showVisits()),button('+ Nova automação',()=>create('blank'),''))));
- page.querySelector('header .row').prepend(h('a',{class:'flow-demo-link',href:'/flow.html?demo=start',target:'_blank',rel:'noopener noreferrer'},'Ver demonstração ↗'));
- const waveform=()=>h('span',{class:'flow-wave','aria-hidden':'true'},...Array.from({length:54},(_,i)=>h('i',{style:'height:'+Math.round(10+Math.sin(i*Math.PI/53)*(24+30*Math.abs(Math.sin(i*.41))+33*Math.abs(Math.cos(i*1.7))))+'%'})));
- page.append(h('div',{class:'flow-section-head'},h('h2',{},'Comece com um modelo'),h('small',{},'Personalize do seu jeito')),h('div',{class:'templates flow-bento-templates'},[['rayus-start','Rayus Start','Demonstração'],['service','Venda de sites','Proposta comercial'],['offer','Venda de serviços','Apresentação e orçamento'],['booking','Agendamento','Solicitação de horário'],['blank','Fluxo em branco','Crie do zero']].map(([key,t,d])=>h('button',{type:'button',class:'template',onclick:()=>create(key)},h('small',{},d),h('strong',{},t),waveform(),h('span',{class:'template-arrow'},key==='blank'?'＋ Criar':'▷　Usar modelo')))));
- page.append(sampleBuilder());
- const list=h('div',{class:'flow-list'});page.append(h('h2',{},'Meus fluxos'),list);
+ h('header',{class:'flow-bento-head'},h('div',{},h('span',{class:'flow-overline'},'RAYUS / FLOW'),h('h1',{},'Automações')),h('div',{class:'row'},h('a',{class:'flow-demo-link',href:'/flow.html?demo=start',target:'_blank',rel:'noopener noreferrer'},'Ver demonstração ↗'),button('Acessos e respostas',()=>showVisits()),picker,button('+ Nova automação',()=>mountQuick(template('blank'),null,true),''))),
+ h('div',{class:'flow-section-head rxSavedHead'},h('h2',{},'Meus mapas mentais'),h('small',{},'Selecione um mapa salvo para editar')),list,slot);
  notice=h('p',{class:'notice',role:'status'});page.append(notice);root.replaceChildren(page);
- list.setAttribute('aria-busy','true');list.append(h('div',{class:'flow-list-skeleton','aria-hidden':'true'},h('span'),h('span'),h('span')));
- try{let data=null;try{if(window.parent!==window&&typeof window.parent.RayusTakeWarmFlowList==='function')data=await window.parent.RayusTakeWarmFlowList()}catch{}if(!data)data=await api('list');if(!page.isConnected)return;list.replaceChildren();list.removeAttribute('aria-busy');
- if(!data.flows.length)list.append(h('div',{class:'flow-card'},h('div',{},h('strong',{},'Nenhuma automação criada'),h('p',{class:'muted'},'Escolha um modelo ou comece em branco.'))));
- for(const f of data.flows){const actions=h('div',{class:'row'},button('Editar atendimento',()=>open(f.id)));if(f.active)actions.append(button('Divulgar link',()=>showClientLink(f.id),''),button('Copiar link',async()=>{if(await copy(publicLink(f.id)))message('Link copiado. Envie pelo WhatsApp ou use nos anúncios.')}),h('a',{href:publicLink(f.id),target:'_blank',rel:'noopener noreferrer'},'Ver como cliente'));else actions.append(button('Criar link para cliente',async()=>{await open(f.id);if(record.id===f.id&&draft)await createClientLink()}));list.append(h('article',{class:'flow-card'},h('div',{class:'stack'},h('div',{class:'row'},h('strong',{},f.name),h('span',{class:'status'+(f.active?' on':'')},f.active?'Publicado':'Rascunho')),h('small',{},f.active?'Link ativo: pronto para divulgar':'Crie o link quando seu atendimento estiver pronto'),h('small',{},f.blocks+' blocos')),actions))}
- }catch(e){if(!page.isConnected)return;list.removeAttribute('aria-busy');list.replaceChildren(h('div',{class:'flow-card'},h('p',{class:'notice error'},e.message),button('Tentar novamente',home)));}
-
+ const canReplace=()=>!busy&&(!quickDirty||confirm('Descartar as alterações ainda não salvas?'));
+ function refreshList(){
+  list.replaceChildren();
+  if(!saved.length){list.append(h('p',{class:'rxSavedEmpty'},'Seus mapas salvos aparecerão aqui.'));return}
+  for(const f of saved){
+   const edit=button('',()=>loadSaved(f.id),'rxSavedOpen');edit.setAttribute('aria-label','Editar mapa '+f.name);edit.setAttribute('aria-pressed',String(f.id===activeId));
+   edit.append(h('strong',{},f.name),h('small',{},f.blocks+' etapas'),h('small',{class:'status'+(f.active?' on':'')},f.active?'Publicado':'Rascunho'));
+   const actions=h('div',{class:'rxSavedActions'});
+   if(f.active)actions.append(button('Divulgar',()=>showClientLink(f.id)),button('Copiar link',async()=>{if(await copy(publicLink(f.id)))message('Link copiado.')}),h('a',{href:publicLink(f.id),target:'_blank',rel:'noopener noreferrer'},'Ver atendimento'));
+   else actions.append(button('Criar link',()=>loadSaved(f.id,true)));
+   list.append(h('article',{class:'rxSavedCard'},edit,actions));
+  }
+ }
+ function updated(meta,sample){
+  const f={id:meta.id,name:sample.name,blocks:sample.nodes.length,active:!!meta.active,revision:meta.revision};
+  const index=saved.findIndex(x=>x.id===meta.id);
+  if(index>=0)saved[index]=f;else saved.unshift(f);
+  activeId=meta.id;refreshList();
+ }
+ function mountQuick(sample,meta=null,isNew=false,confirmed=false){
+  if(!confirmed&&!canReplace())return;
+  if(!sample?.nodes?.some(n=>n.id===sample.start))return;
+  flowWide(false);quickDirty=isNew;activeId=meta?.id||'';
+  const built=sampleBuilder(sample,meta||{id:'',revision:0,active:false},updated);
+  slot.replaceChildren(built);refreshList();return built;
+ }
+ async function loadSaved(id,publish=false){
+  if(!canReplace())return;
+  busy=true;message('Carregando mapa…');
+  try{
+   const f=await api('get',id);if(!page.isConnected)return;
+   const built=mountQuick(f.draft,{id:f.id,revision:f.revision,active:f.active},false,true);
+   message('');
+   if(publish&&built){busy=false;built.querySelector('.rxQuickPublish')?.click()}
+  }catch(e){message(e.message,true)}finally{busy=false}
+ }
+ mountQuick(template('offer'),null,false,true);
+ list.setAttribute('aria-busy','true');list.replaceChildren(h('p',{class:'rxSavedEmpty'},'Carregando mapas…'));
+ try{
+  let data=null;try{if(window.parent!==window&&typeof window.parent.RayusTakeWarmFlowList==='function')data=await window.parent.RayusTakeWarmFlowList()}catch{}if(!data)data=await api('list');
+  if(!page.isConnected)return;
+  // Preserve a newly saved map if the initial list request finishes after a save.
+  const local=new Map(saved.map(f=>[f.id,f]));saved=[...saved,...data.flows.filter(f=>!local.has(f.id))];refreshList();
+ }catch(e){if(page.isConnected){list.replaceChildren(h('p',{class:'rxSavedEmpty'},e.message),button('Tentar novamente',home))}}
+ finally{list.removeAttribute('aria-busy')}
 }
 
 async function showVisits(flowKey=''){
@@ -584,6 +653,6 @@ function customer(host,flow,test=false){
  }
  drawCustomer()
 }
-window.addEventListener('beforeunload',e=>{if(editor&&dirty){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(editor&&(dirty||quickDirty)){e.preventDefault();e.returnValue=''}});
 if(editor)home();else if(params.get('demo')==='start')customer(root,startDemoFlow());else if(publicId)api('public',publicId).then(r=>customer(root,r.flow)).catch(e=>root.replaceChildren(h('div',{class:'page stack'},h('h1',{},'Atendimento indisponível'),h('p',{},e.message))));else root.replaceChildren(h('div',{class:'page'},h('h1',{},'Rayus Flow'),h('p',{},'Abra o link de atendimento compartilhado pela empresa.')));
 })();
