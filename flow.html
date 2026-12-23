@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261213-flow-campaign"><script defer src="/flow.js?v=20261213-flow-campaign"></script><style>
+<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261213-flow-campaign"><script defer src="/flow.js?v=20261223-glass"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -233,4 +233,20 @@ body:has(#flow-root>.editor) #flow-root{height:100%;min-height:0}
 #flow-root>.page :is(.flow-bento-tile,.flow-card,.template){background-image:radial-gradient(ellipse at 95% 0%,#6355f52b,transparent 65%)!important}
 #flow-root>.page :is(.flow-bento-tile,.flow-card,.template) svg{color:#a5a0ff}
 #flow-root>.page :is(button.primary,.flow-home-head button:first-child,.flow-bento-head button:first-child){background:linear-gradient(90deg,#6355f5,#8e8aff 48%,#e8eaff)!important;color:#151525!important;border:0!important}
+</style><style id="flow-glass-models">
+#flow-root .flow-bento-home{--flow-brand:linear-gradient(90deg,#6355f5,#8e8aff 48%,#e8eaff)}
+#flow-root .flow-bento-head .flow-demo-link{font:400 13px system-ui;color:#cbc9ff;padding:10px;text-decoration:none}
+#flow-root>.page.flow-bento-home .templates.flow-bento-templates{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:18px!important;margin:14px 0 32px!important}
+#flow-root>.page.flow-bento-home .templates button.template{
+ display:flex!important;flex-direction:column;align-items:stretch!important;text-align:left!important;gap:10px!important;padding:clamp(22px,3.6vw,42px)!important;min-height:clamp(300px,34vw,396px)!important;width:100%;min-width:0;
+ background:radial-gradient(ellipse 56% 20% at 46% 55%,#527ddb60,transparent),radial-gradient(ellipse 55% 12% at 57% 61%,#ba817d40,transparent),radial-gradient(ellipse at 85% 8%,#6555f524,transparent 60%),linear-gradient(145deg,#0f141bd9,#191c22ed)!important;
+ border:1px solid #ffffff21!important;border-radius:clamp(26px,4vw,44px)!important;box-shadow:inset 0 1px 2px #ffffff12,0 12px 28px #0003!important;backdrop-filter:blur(28px);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif!important}
+#flow-root .flow-bento-home .templates button.template:hover,#flow-root .flow-bento-home .templates button.template:focus-visible{border-color:#aaa6ff!important;transform:translateY(-2px)}
+#flow-root .flow-bento-home .templates .template strong{display:block!important;font:400 clamp(26px,3.35vw,44px)/1.07 -apple-system,BlinkMacSystemFont,Arial,sans-serif!important;letter-spacing:-.045em!important;color:#fafaff!important;white-space:normal!important}
+#flow-root .flow-bento-home .templates .template small{display:block!important;color:#dedee6!important;font-size:14px!important;font-weight:400!important}
+#flow-root .flow-bento-home .templates .template .template-arrow{align-self:center;display:flex!important;align-items:center;justify-content:center;color:white!important;font:400 14px system-ui!important;border:1px solid #ffffff47;border-radius:40px;background:radial-gradient(circle at 95% 5%,#adc8ff50,transparent 22%),#ffffff06;padding:12px 20px;position:static!important}
+.flow-wave{display:flex;align-items:center;justify-content:space-between;width:94%;height:62px;margin:auto;opacity:.8;mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.flow-wave i{width:2px;background:repeating-linear-gradient(#e8eaff 0 1.4px,transparent 1.4px 4px)}
+#flow-root .flow-bento-home .flow-bento-head button:not(.secondary){background:var(--flow-brand)!important;color:#101022!important}
+@media(max-width:580px){#flow-root>.page.flow-bento-home .templates.flow-bento-templates{grid-template-columns:1fr!important}}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>

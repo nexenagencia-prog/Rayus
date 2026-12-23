@@ -205,11 +205,11 @@ window.installRayusExpert=function(pages,labels){
   #expert .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px;margin-bottom:14px}
   #expert label{display:grid;gap:6px;font-size:13px;font-weight:450;min-width:0;color:#c2c9c8}
   #expert :is(input,textarea,select){border-radius:11px;border:1px solid #ffffff20;background:#131516;color:#f4f6f5;width:100%;min-width:0;height:auto;font:inherit;font-size:14px;line-height:1.5;padding:11px;resize:vertical}
-  #expert :focus-visible{outline:2px solid #a2e7ce}
+  #expert :focus-visible{outline:2px solid #aaa5ff}
   #expert .expert-actions{display:flex;height:auto;min-height:44px;overflow:visible;min-width:0;max-width:100%;gap:9px;flex-wrap:wrap;align-items:center;margin-top:12px}
   #expert :is(button,a){display:inline-flex;align-items:center;justify-content:center;border-radius:24px;background:#ffffff09;border:1px solid #ffffff24;color:#f8faf9;font-size:13px;font-weight:500;padding:10px 16px;min-height:40px;cursor:pointer;white-space:normal}
-  #expert button.main{background:#d1f8e8;color:#11241e}#expert button:disabled{opacity:.45;cursor:default}
-  #expert .tag,#expert output{color:#ace5d0;font-size:13px}
+  #expert button.main{background:var(--rw-gradient);color:#121123}#expert button:disabled{opacity:.45;cursor:default}
+  #expert .tag,#expert output{color:#c6c2ff;font-size:13px}
   #expert details{margin-top:14px}#expert summary{cursor:pointer;color:#ccd3d2}
   #expert .wide{grid-column:1/-1}#expert output{display:block;margin:10px 0}
    #expert *,#expert{box-sizing:border-box} #expert{width:100%;height:auto!important;max-height:none!important;overflow:visible!important} #expert .box,#expert article{height:auto!important;max-height:none!important;overflow:visible!important} #igPanel textarea{margin-top:10px} #expert .expert-actions>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
