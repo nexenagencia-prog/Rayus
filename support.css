@@ -41,3 +41,13 @@
 #rayusHelpRoot .rh-thread{max-height: min(55dvh,650px)!important}
 @media(prefers-reduced-motion:reduce){.rh-typing i{animation:none}}
 @media(max-width:520px){.rh-dialog{width:calc(100vw - 16px)}.rh-thread{min-height:160px;max-height:43dvh;padding:12px}.rh-chat .rh-compose textarea{font-size:16px}}
+body .rh-chat,body dialog.rh-dialog{--accent:linear-gradient(100deg,#6355f5,#8e8aff 48%,#e8eaff);background:radial-gradient(ellipse at top right,#6555f529,transparent 64%),#13131bf5;backdrop-filter:blur(26px);color:#f6f5ff;border:1px solid #aca7ff55;border-radius:24px;box-shadow:0 24px 80px #0008}
+body button.rh-launch,.rh-chat .rh-brand,.rh-chat .rh-send,.rh-chat .rh-user.rh-message,.rh-chat .rh-typing i{background:linear-gradient(100deg,#6355f5,#8e8aff 48%,#e8eaff);color:#101020;border:0;box-shadow:0 5px 24px #6355f533}
+.rh-chat .rh-head,.rh-chat .rh-foot,.rh-chat .rh-compose{background:transparent;border-color:#ffffff17}
+.rh-chat :is(.rh-subtitle,.rh-privacy,.rh-muted){color:#bbbace}
+.rh-chat .rh-link{color:#c1bdff}
+.rh-chat .rh-message,.rh-chat .rh-typing,.rh-chat .rh-compose textarea{background:#23232f;border:1px solid #ffffff19;color:#f4f4ff;border-radius:17px}
+.rh-chat .rh-message .rh-bubble{background:transparent;color:inherit}
+.rh-chat .rh-option{background:#8a82ff12;border:1px solid #a39cff50;border-radius:14px;color:#e1dfff;transition:background .16s}
+.rh-chat .rh-option:is(:hover,:focus-visible){background:#756bf04d;border-color:#9994ff}
+.rh-chat .rh-compose textarea:focus{outline:1px solid #aaa6ff}

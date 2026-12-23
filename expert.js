@@ -66,8 +66,8 @@ window.installRayusExpert=function(pages,labels){
    ${ig.rows.length>10?`<div class="expert-actions"><button data-ig="back" ${offset?'':'disabled'}>Anterior</button>${1+offset/10} / ${Math.ceil(ig.rows.length/10)}<button data-ig="more" ${offset+10>=ig.rows.length?'disabled':''}>Próxima</button></div>`:''}`;
  }
  function socialView(){
-  return `<div id="igPanel"><h1>Quem você quer alcançar?</h1>
-  <p>Busque empresas por cidade ou cole perfis do Instagram para preparar mensagens de Direct.</p>
+  return `<div id="igPanel"><h2>Quem você quer alcançar pelo Instagram?</h2>
+  <p>Busque empresas por cidade ou cole perfis do Instagram para preparar as mensagens. Abra cada perfil e envie pelo Direct.</p>
   <div class="box"><textarea aria-label="Prospecção no Instagram" data-social="command" rows="3" maxlength="8000" placeholder="Encontre 20 clínicas em Canoas para oferecer uma matéria na Revista Players">${esc(ig.command)}</textarea>
   <div class="expert-actions"><button class="main" data-ig="${running?'stop':'find'}">${running?'Parar':'Buscar perfis'}</button><button data-ig="contacts" ${running?'disabled':''}>Usar CRM</button><button data-ig="example">Ver exemplo</button></div>
   <details><summary>Oferta e apresentação</summary><label>Oferta<input data-social="offer" maxlength="250" value="${esc(ig.offer)}"></label><label>Seu nome<input data-social="sender" maxlength="80" value="${esc(d.sender)}"></label></details></div>
@@ -214,9 +214,9 @@ window.installRayusExpert=function(pages,labels){
   #expert .wide{grid-column:1/-1}#expert output{display:block;margin:10px 0}
    #expert *,#expert{box-sizing:border-box} #expert{width:100%;height:auto!important;max-height:none!important;overflow:visible!important} #expert .box,#expert article{height:auto!important;max-height:none!important;overflow:visible!important} #igPanel textarea{margin-top:10px} #expert .expert-actions>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
   #expert .expert-actions :is(button,a){min-height:44px;line-height:1.35;text-align:center}
-  @media(max-width:599px){#expert .expert-actions{gap:8px}#expert .expert-actions :is(button,a){padding:10px 12px;flex:1 1 auto}#expert :is(textarea,input,select){font-size:16px}} #igPanel article{scroll-margin-top:90px} #igPanel [data-stage]{width:auto} #igPanel .box{margin-bottom:20px} </style>${tabs()}`;
+  @media(max-width:599px){#expert .expert-actions{gap:8px}#expert .expert-actions :is(button,a){padding:10px 12px;flex:1 1 auto}#expert :is(textarea,input,select){font-size:16px}} #igPanel article{scroll-margin-top:90px} #igPanel [data-stage]{width:auto} #igPanel .box{margin-bottom:20px} </style><header class="rxGuide"><small>AGENTE EXPERT</small><h1>Encontre empresas e prepare o primeiro contato.</h1><p>Descreva quem você quer alcançar, onde e o que vende. O agente prepara uma mensagem para cada empresa. Você revisa antes de enviar.</p></header>${tabs()}`;
   if(mode==="ig")return header+socialView()+"</section>";
-  return header+`<h1>Agente Expert</h1><p>Escolha o público e a oferta. Revise cada abordagem antes de ativar a campanha.</p>
+  return header+`<h2>Prospecção por e-mail</h2><p>Escolha uma nova busca ou use seus contatos. Revise as mensagens e aprove o envio pelo Gmail.</p>
   <div class="box"><label>Descreva sua prospecção
   <textarea rows="2" data-field="command" maxlength="550" placeholder="Encontre 20 clínicas em Canoas para oferecer uma matéria na Revista Players por R$ 1.000">${esc(d.command)}</textarea></label>
   <div class="expert-actions"><button data-ex="parse">Preencher campos</button></div><p>Ou preencha os campos abaixo.</p><div class="grid">

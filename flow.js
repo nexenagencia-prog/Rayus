@@ -198,6 +198,13 @@ async function home(){
  page.querySelector('header .row').prepend(h('a',{class:'flow-demo-link',href:'/flow.html?demo=start',target:'_blank',rel:'noopener noreferrer'},'Ver demonstração ↗'));
  const waveform=()=>h('span',{class:'flow-wave','aria-hidden':'true'},...Array.from({length:54},(_,i)=>h('i',{style:'height:'+Math.round(10+Math.sin(i*Math.PI/53)*(24+30*Math.abs(Math.sin(i*.41))+33*Math.abs(Math.cos(i*1.7))))+'%'})));
  page.append(h('div',{class:'flow-section-head'},h('h2',{},'Comece com um modelo'),h('small',{},'Personalize do seu jeito')),h('div',{class:'templates flow-bento-templates'},[['rayus-start','Rayus Start','Demonstração'],['service','Venda de sites','Proposta comercial'],['offer','Venda de serviços','Apresentação e orçamento'],['booking','Agendamento','Solicitação de horário'],['blank','Fluxo em branco','Crie do zero']].map(([key,t,d])=>h('button',{type:'button',class:'template',onclick:()=>create(key)},h('small',{},d),h('strong',{},t),waveform(),h('span',{class:'template-arrow'},key==='blank'?'＋ Criar':'▷　Usar modelo')))));
+ const sample=template('offer'),first=sample.nodes.find(n=>n.id===sample.start);
+ const title=h('input',{maxlength:80,value:first.title}),messageField=h('textarea',{rows:3,maxlength:500},first.text);
+ const customize=button('Continuar no editor',()=>{
+  if(!title.value.trim())return title.focus();
+  first.title=title.value.trim();first.text=messageField.value.trim();create('offer',sample)
+ },'');
+ page.append(h('section',{class:'rxSample'},h('small',{},'VENDA DE SERVIÇOS · PRIMEIRA MENSAGEM'),h('h2',{},'Personalize a abertura'),h('label',{},'Pergunta inicial',title),h('label',{},'Mensagem',messageField),h('div',{class:'row'},...first.buttons.map(b=>h('span',{},b.label))),customize));
  const list=h('div',{class:'flow-list'});page.append(h('h2',{},'Meus fluxos'),list);
  notice=h('p',{class:'notice',role:'status'});page.append(notice);root.replaceChildren(page);
  list.setAttribute('aria-busy','true');list.append(h('div',{class:'flow-list-skeleton','aria-hidden':'true'},h('span'),h('span'),h('span')));
@@ -236,7 +243,7 @@ async function showVisits(flowKey=''){
 
 function enterFlowEditor(){if(editor&&!history.state?.rayusFlowEditor)history.pushState({rayusFlowEditor:true},'',location.href)}
 window.addEventListener('popstate',()=>{if(!editor)return;if(draft&&!history.state?.rayusFlowEditor){if(busy){enterFlowEditor();return}if(dirty&&!confirm('Descartar as alterações ainda não salvas?')){enterFlowEditor();return}dirty=false;home()}});
-function create(kind){enterFlowEditor();record={id:'',revision:0,active:false};draft=template(kind);selected=draft.start;dirty=true;zoom=1;build();layout()}
+function create(kind,preset){enterFlowEditor();record={id:'',revision:0,active:false};draft=preset||template(kind);selected=draft.start;dirty=true;zoom=1;build();layout()}
 async function open(id){if(busy)return;busy=true;try{const f=await api('get',id);record={id:f.id,revision:f.revision,active:f.active};draft=f.draft;selected=draft.start;dirty=false;zoom=1;enterFlowEditor();build()}catch(e){message(e.message,true)}finally{busy=false}}
 function publicLink(id=record.id){return location.origin+'/flow.html?id='+encodeURIComponent(id)}
 function markBusy(flag){busy=flag;toolbar?.querySelectorAll('button').forEach(b=>b.disabled=flag)}

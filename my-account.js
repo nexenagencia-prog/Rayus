@@ -115,7 +115,7 @@
   const line=(...nodes)=>{const div=el('div','rg-line');div.append(...nodes);return div};
   const small=t=>el('span','rg-muted',t);
   const active=()=>card.isConnected&&liveAccount()===accountId;
-  let data,busy=false;
+  let data,busy=false,simulation=0;
   async function run(op='read',settings){
    if(!active()||busy)return;
    busy=true;
@@ -131,7 +131,7 @@
     const d=await r.json();
     if(!active())return;
     if(!r.ok||d.accountId!==accountId)throw Error();
-    data=d;data.settings.goal??=100000000;drawGoals();
+    if(op==="save")simulation=Math.min(settings.goal,200000000);data=d;data.settings.goal??=100000000;drawGoals();
    }catch{
     if(active())card.replaceChildren(line(small(op==='read'?'Não foi possível consultar suas metas.':'Alteração não confirmada. Confira o total antes de repetir.'),makeButton('Recarregar','',()=>run())));
    }finally{busy=false}
@@ -143,7 +143,7 @@
     const label=el('label','rg-muted',title),input=el('input');
     input.name=key;input.required=true;
     if(key==='price'||key==='goal'){
-     input.inputMode='decimal';input.value=(data.settings[key]/100).toLocaleString('pt-BR',{minimumFractionDigits:2});
+     input.inputMode='decimal';input.value=((key==='goal'&&simulation?simulation:data.settings[key])/100).toLocaleString('pt-BR',{minimumFractionDigits:2});
     }else{input.type='number';input.min=1;input.max=max;input.step=1;input.value=data.settings[key]}
     label.append(input);grid.append(label);
    }
@@ -183,13 +183,13 @@
    const hero=el('div','rg-hero');
    const headline=el('div');
    headline.append(small('Meta mensal · '+month),el('div','rg-goal',money(s.goal)));
-   const pct=100*total/s.goal;
+   const pct=s.goal?100*total/s.goal:0;
    const progress=el('div','rg-track'),bar=el('div');
-   bar.style.width=Math.min(100,pct)+'%';progress.append(bar);
-   const status=line(el('span','rg-total',money(total)+' contratados'),small(compact(pct)+'% da meta'));
+   bar.style.width=Math.min(100,pct)+'%';progress.append(bar);if(!editing)progress.hidden=true;
+   const status=line(el('span','rg-total',money(total)+' contratados'),small(s.goal?compact(pct)+'% da meta':'Ajuste a meta'));
    status.setAttribute('aria-live','polite');
-   headline.append(status,progress,line(small(num(count)+' vendas no mês'),small(gap?'Faltam '+money(gap):'Meta atingida')));
-   hero.append(headline,metric('Vendas que faltam',num(left),gap?'com o preço atual':'Meta atingida'));
+   headline.append(status,progress,line(small(num(count)+' vendas no mês'),small(!s.goal?'Escolha um valor':gap?'Faltam '+money(gap):'Meta atingida')));
+   hero.append(headline,metric('Vendas que faltam',num(left),!s.goal?'Meta em aberto':gap?'com o preço atual':'Meta atingida'));
    wrap.append(hero);
    if(!editing){
     const actions=line(makeButton('Registrar venda','plus',()=>run('add'),'ra-my-primary'),small('Hoje · '+num(today)+' de '+num(daily)+' no ritmo escolhido'));
@@ -237,7 +237,18 @@
    return wrap;
   }
   function drawGoals(){
-   card.replaceChildren(line(el('h2','','Simulador de metas'),makeButton('Editar metas','edit',edit)),panel(data.settings));
+   const range=el('input','rxRange'),result=el('div'),amount=el('output');
+   range.type='range';range.min=0;range.max=2000000;range.step=0.01;range.value=simulation/100;
+   range.setAttribute('aria-label','Simular meta mensal em reais');
+   function update(){
+    amount.textContent=money(simulation);
+    range.setAttribute('aria-valuetext',amount.textContent);
+    range.style.setProperty('--fill',100*range.value/range.max+'%');
+    result.replaceChildren(panel({...data.settings,goal:simulation}));
+   }
+   range.oninput=()=>{simulation=Math.round(range.valueAsNumber*100);update()};
+   card.replaceChildren(line(el('h2','','Simulador de metas'),makeButton('Editar metas','edit',edit)),line(small('Simulação mensal'),amount),range,line(small('R$ 0'),small('R$ 2 milhões')),result);
+   update();
   }
   run();
  }

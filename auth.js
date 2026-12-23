@@ -3,6 +3,92 @@
  const auth=document.getElementById('rayusAuth'),shell=document.querySelector('.shell'),form=document.getElementById('rayusAuthForm'),email=document.getElementById('rayusEmail'),password=document.getElementById('rayusPassword'),heading=document.getElementById('rayusAuthHeading'),intro=document.getElementById('rayusAuthIntro'),submit=document.getElementById('rayusAuthSubmit'),notice=document.getElementById('rayusAuthNotice'),emailRow=document.getElementById('rayusEmailRow'),passwordRow=document.getElementById('rayusPasswordRow');
  let mode='login',signup=false,started=false,busy=false,user=null,sessionTimer,sessionIdentity=null;
  form.noValidate=true;
+ // Device-local vault. Only the platform authenticator can derive its key.
+ const bioBox=document.createElement('div'),bioKey='rayus.deviceLogin.v1';
+ bioBox.className='rxBio';bioBox.hidden=true;submit.after(bioBox);
+ const randomBytes=n=>crypto.getRandomValues(new Uint8Array(n));
+ const deviceName=/iPhone|iPad/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1?'Face ID ou Touch ID':'biometria';
+ let deviceAvailable=false,activateDevice;
+ async function deviceSecret(item,initial){
+  let result=initial;
+  if(!result){
+   const assertion=await navigator.credentials.get({publicKey:{
+    challenge:randomBytes(32),userVerification:'required',timeout:60000,
+    allowCredentials:[{type:'public-key',id:new Uint8Array(item.id),transports:['internal']}],
+    extensions:{prf:{eval:{first:new Uint8Array(item.salt)}}}
+   }});
+   result=assertion.getClientExtensionResults().prf?.results?.first;
+  }
+  if(!result)throw Error('PRF indisponível');
+  return crypto.subtle.importKey('raw',result,'AES-GCM',false,['encrypt','decrypt']);
+ }
+ async function enableDevice(account,secret){
+  const salt=randomBytes(32),iv=randomBytes(12);
+  const credential=await navigator.credentials.create({publicKey:{
+   rp:{name:'Rayus'},challenge:randomBytes(32),user:{id:randomBytes(32),name:account,displayName:account},
+   pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+   authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},
+   timeout:60000,extensions:{prf:{eval:{first:salt}}}
+  }});
+  const prf=credential.getClientExtensionResults().prf;
+  if(!prf?.enabled&&!prf?.results)throw Error('PRF indisponível');
+  const item={salt:[...salt],iv:[...iv],id:[...new Uint8Array(credential.rawId)]};
+  const key=await deviceSecret(item,prf.results?.first);
+  const plain=new TextEncoder().encode(JSON.stringify([account,secret]));
+  try{item.data=[...new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain))]}finally{plain.fill(0)}
+  localStorage.setItem(bioKey,JSON.stringify(item));
+ }
+ function deviceControls(){
+  bioBox.hidden=true;activateDevice=null;
+  if(!deviceAvailable||mode!=='login')return;
+  let saved;
+  try{saved=localStorage.getItem(bioKey)}catch{return}
+  bioBox.replaceChildren();bioBox.hidden=false;
+  if(!saved){
+   const label=document.createElement('label');label.className='rxBio';
+   activateDevice=document.createElement('input');activateDevice.type='checkbox';
+   label.append(activateDevice,'Ativar '+deviceName+' após entrar');
+   const note=document.createElement('small');note.textContent='Guarda o login criptografado neste navegador. Use apenas em aparelho pessoal.';
+   bioBox.append(label,note);return;
+  }
+  const access=document.createElement('button'),forget=document.createElement('button');
+  access.type=forget.type='button';access.textContent='Entrar com '+deviceName;forget.textContent='Desativar';
+  forget.onclick=()=>{if(!busy){localStorage.removeItem(bioKey);deviceControls();message('Acesso rápido removido deste navegador.')}};
+  access.onclick=async()=>{
+   if(busy||mode!=='login')return;
+   setBusy(true);
+   try{
+    const item=JSON.parse(saved),key=await deviceSecret(item);
+    const bytes=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(item.iv)},key,new Uint8Array(item.data)));
+    try{
+     const [account,secret]=JSON.parse(new TextDecoder().decode(bytes));
+     await signIn(account,secret,false);
+    }finally{bytes.fill(0)}
+   }catch(e){message(e.status?e.message:'Acesso rápido indisponível ou cancelado. Entre com sua senha.','error')}
+   finally{setBusy(false)}
+  };
+  bioBox.append(access,forget);
+ }
+ async function signIn(requested,secret,enroll){
+  const proof=window.RayusBrowser.begin();
+  const r=await api('login',{email:requested,password:secret},{'X-Rayus-Browser':proof});
+  password.value='';
+  if(!r.user?.id||r.user.email.toLowerCase()!==requested)throw Error('A conta retornada não corresponde ao e-mail informado.');
+  window.RayusBrowser.remember(r.user.id,proof);
+  if(enroll){
+   try{await enableDevice(requested,secret);deviceControls()}
+   catch{window.alert('Não foi possível ativar o acesso rápido. Seu login com senha continua disponível.')}
+  }
+  await enter(r.user);
+ }
+ (async()=>{
+  if(!window.isSecureContext||!window.PublicKeyCredential||!window.crypto?.subtle)return;
+  const caps=await PublicKeyCredential.getClientCapabilities?.();
+  if(caps?.['extension:prf']===false)return;
+  deviceAvailable=await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+  deviceControls();
+ })().catch(()=>{});
+
  const message=(s,kind='')=>{notice.textContent=s;notice.dataset.kind=kind;};
  async function api(action,body,extraHeaders={}){if(['profile-read','profile-save','account-password','account-email'].includes(action)&&body!==undefined)body={...body,accountId:user?.id};const res=await fetch('/api/auth?action='+encodeURIComponent(action),{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000),...(body===undefined?{}:{headers:{'Content-Type':'application/json',...extraHeaders},body:JSON.stringify(body)})});const v=await res.json().catch(()=>({}));if(!res.ok){const e=Error(v.error||'Não foi possível concluir. Tente novamente.');e.status=res.status;throw e;}return v;}
 
@@ -62,7 +148,7 @@
  bindProfileForm('rayusProfilePassword',async form=>{const b=Object.fromEntries(new FormData(form));if(b.password!==b.confirmation)throw Error('As novas senhas não coincidem.');const r=await api('account-password',{currentPassword:b.currentPassword,password:b.password});form.reset();pmsg(r.reauth?'Senha alterada. Use a nova senha no próximo acesso.':'Senha alterada com sucesso.');});
  bindProfileForm('rayusProfileChangeEmail',async form=>{const b=Object.fromEntries(new FormData(form));const r=await api('account-email',b);form.reset();pmsg(r.message);});
 
- function setMode(m,clear=true){mode=m;heading.textContent={login:'Acesse sua conta',signup:'Crie sua conta',recover:'Recupere sua senha',resend:'Confirme seu e-mail',password:'Crie uma nova senha',confirm:tokenType==='recovery'?'Redefina sua senha':'Confirme seu e-mail'}[m];intro.textContent={login:'Entre no seu workspace e encontre novas oportunidades.',signup:'Comece sua jornada de prospecção com a RAYUS.',recover:'Receba um link da RAYUS para recuperar seu acesso.',resend:'Solicite um novo link de confirmação da sua conta.',password:'Defina uma nova senha para sua conta.',confirm:tokenType==='recovery'?'Valide seu link de recuperação para cadastrar uma nova senha.':'Confirme o endereço para acessar seu workspace.'}[m];submit.textContent={login:'Entrar',signup:'Criar conta',recover:'Enviar link',resend:'Reenviar confirmação',password:'Salvar senha',confirm:tokenType==='recovery'?'Redefinir senha':'Confirmar e acessar'}[m];emailRow.hidden=['password','confirm'].includes(m);email.required=!emailRow.hidden;passwordRow.hidden=['recover','resend','confirm'].includes(m);password.required=!passwordRow.hidden;password.autocomplete=m==='login'?'current-password':'new-password';password.minLength=['signup','password'].includes(m)?10:0;document.getElementById('rayusAuthNav').hidden=['confirm','password'].includes(m);submit.disabled=(m==='signup'&&!signup);if(clear)message('');if(m==='signup'&&!signup)message('Disponível em breve. As contas existentes já podem acessar.');}
+ function setMode(m,clear=true){mode=m;deviceControls();heading.textContent={login:'Acesse sua conta',signup:'Crie sua conta',recover:'Recupere sua senha',resend:'Confirme seu e-mail',password:'Crie uma nova senha',confirm:tokenType==='recovery'?'Redefina sua senha':'Confirme seu e-mail'}[m];intro.textContent={login:'Entre no seu workspace e encontre novas oportunidades.',signup:'Comece sua jornada de prospecção com a RAYUS.',recover:'Receba um link da RAYUS para recuperar seu acesso.',resend:'Solicite um novo link de confirmação da sua conta.',password:'Defina uma nova senha para sua conta.',confirm:tokenType==='recovery'?'Valide seu link de recuperação para cadastrar uma nova senha.':'Confirme o endereço para acessar seu workspace.'}[m];submit.textContent={login:'Entrar',signup:'Criar conta',recover:'Enviar link',resend:'Reenviar confirmação',password:'Salvar senha',confirm:tokenType==='recovery'?'Redefinir senha':'Confirmar e acessar'}[m];emailRow.hidden=['password','confirm'].includes(m);email.required=!emailRow.hidden;passwordRow.hidden=['recover','resend','confirm'].includes(m);password.required=!passwordRow.hidden;password.autocomplete=m==='login'?'current-password':'new-password';password.minLength=['signup','password'].includes(m)?10:0;document.getElementById('rayusAuthNav').hidden=['confirm','password'].includes(m);submit.disabled=(m==='signup'&&!signup);if(clear)message('');if(m==='signup'&&!signup)message('Disponível em breve. As contas existentes já podem acessar.');}
  function setBusy(v){busy=v;submit.disabled=v||(mode==='signup'&&!signup);if(v&&mode==='recover')submit.textContent='Enviando link…';else if(mode==='recover')submit.textContent='Enviar link';form.setAttribute('aria-busy',String(v));}
  function loadScript(path){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=path;s.onload=resolve;s.onerror=()=>reject(Error('Não foi possível carregar o workspace. Atualize a página.'));document.head.appendChild(s);});}
  async function prepareWorkspace(u,requestPromise){
@@ -144,7 +230,7 @@
  }
  let tokenHash='',tokenType='',recoveryToken='',linkSession=null;
  form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;if(!emailRow.hidden){email.value=email.value.trim();if(!email.validity.valid){message('Digite um e-mail válido para continuar.','error');email.focus();return;}}if(!passwordRow.hidden&&(!password.value||(['signup','password'].includes(mode)&&password.value.length<10))){message(mode==='login'?'Digite sua senha.':'Escolha uma senha de pelo menos 10 caracteres.','error');password.focus();return;}setBusy(true);message(mode==='recover'?'Solicitando o link de recuperação…':'');try{
-  if(mode==='login'){const proof=window.RayusBrowser.begin(),requested=email.value.trim().toLowerCase();const r=await api('login',{email:requested,password:password.value},{'X-Rayus-Browser':proof});password.value='';if(!r.user?.id||r.user.email.toLowerCase()!==requested)throw Error('A conta retornada não corresponde ao e-mail informado.');window.RayusBrowser.remember(r.user.id,proof);await enter(r.user);}
+  if(mode==='login'){await signIn(email.value.trim().toLowerCase(),password.value,activateDevice?.checked)}
   else if(mode==='signup'||mode==='recover'||mode==='resend'){const r=await api(mode,{email:email.value.trim(),...(mode==='signup'?{password:password.value}:{})});password.value='';if(mode==='signup')setMode('login');message(r.message,'ok');}
   else if(mode==='confirm'){const r=linkSession?await api('complete-link',linkSession):await api('confirm',{token_hash:tokenHash,type:tokenType});tokenHash='';linkSession=null;if(r.recovery){recoveryToken=r.recoveryToken||'';if(!recoveryToken)throw Error('Solicite um novo link de recuperação.');setMode('password');}else{if(window.RayusBrowser.identity()){location.replace(location.pathname);return;}email.value=r.email||'';setMode('login');message('E-mail confirmado. Entre com a sua senha.','ok');}}
   else if(mode==='password'){if(recoveryToken){const r=await api('recovery-password',{password:password.value,access_token:recoveryToken});recoveryToken='';password.value='';if(window.RayusBrowser.identity()){location.replace(location.pathname);return;}email.value=r.email||'';setMode('login');message('Senha atualizada. Entre com sua nova senha.','ok');}else{await api('password',{password:password.value});password.value='';const r=await api('session');await enter(r.user);}}

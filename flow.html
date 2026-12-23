@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261213-flow-campaign"><script defer src="/flow.js?v=20261223-glass"></script><style>
+<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261213-flow-campaign"><script defer src="/flow.js?v=20261223-orbit6"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -249,4 +249,15 @@ body:has(#flow-root>.editor) #flow-root{height:100%;min-height:0}
 .flow-wave i{width:2px;background:repeating-linear-gradient(#e8eaff 0 1.4px,transparent 1.4px 4px)}
 #flow-root .flow-bento-home .flow-bento-head button:not(.secondary){background:var(--flow-brand)!important;color:#101022!important}
 @media(max-width:580px){#flow-root>.page.flow-bento-home .templates.flow-bento-templates{grid-template-columns:1fr!important}}
+</style><style>
+body #flow-root>.page.flow-bento-home .templates.flow-bento-templates{display:flex!important;gap:10px!important;overflow-x:auto;padding:4px 0 10px;margin:8px 0 16px!important;scroll-snap-type:x proximity}
+body #flow-root>.page.flow-bento-home .templates button.template{flex:1 0 168px!important;width:auto!important;height:80px!important;min-height:0!important;padding:14px!important;gap:5px!important;border-radius:16px!important;scroll-snap-align:start;background:linear-gradient(125deg,#302e4a,#191922)!important;justify-content:center!important}
+body #flow-root>.page.flow-bento-home .templates button.template strong{font-size:16px!important}
+body #flow-root>.page.flow-bento-home .templates button.template small{font-size:11px!important}
+body #flow-root>.page.flow-bento-home .templates button.template :is(.template-arrow,.flow-wave){display:none!important}
+#flow-root .rxSample{display:grid;gap:14px;padding:clamp(16px,3vw,30px);border:1px solid #a49dff44;border-radius:22px;background:radial-gradient(ellipse at top right,#6054ec22,transparent 72%),#18181f;margin-bottom:26px}
+#flow-root .rxSample label{display:grid;gap:6px}
+#flow-root .rxSample :is(input,textarea){width:100%;box-sizing:border-box;border-radius:12px;padding:12px;background:#111118;color:white;border:1px solid #ffffff30;font-size:16px}
+#flow-root .rxSample span{padding:7px 13px;border:1px solid #ffffff24;border-radius:18px}
+#flow-root .rxSample button{background:linear-gradient(90deg,#6355f5,#8e8aff 48%,#e8eaff)!important;color:#111125!important;justify-self:start}
 </style></head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>
