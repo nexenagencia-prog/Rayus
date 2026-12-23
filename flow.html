@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261223-shared-nodes10"><script defer src="/flow.js?v=20261223-gesture13"></script><style>
+<!doctype html><html lang="pt-BR"><head><script src="/browser-session.js?v=2"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Rayus Flow</title><link rel="stylesheet" href="/flow.css?v=20261223-shared-nodes10"><script defer src="/flow.js?v=20261223-compact-dock14"></script><style>
 #flow-root .ux-flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 #flow-root .ux-flow-steps>div{display:grid;gap:5px;padding:13px;border:1px solid #39393d;border-radius:10px;background:#242426}
 #flow-root .ux-flow-steps small{color:#b6b6be;font-size:12px;line-height:1.5}
@@ -477,6 +477,71 @@ body #flow-root>.flow-always-workspace .rxZoomIndicator{font-size:10px;min-width
 }
 @media(max-width:420px){
  body #flow-root>.flow-always-workspace .rxSample.rxSampleFull:not(.rxEditorHidden) .rxQuickRail{flex-wrap:wrap;justify-content:flex-end}
+}
+</style>
+
+<style id="flow-compact-dock">
+/* Keep the workspace flush with the navigation; saved maps open as a floating tray. */
+body #flow-root>.page.flow-always-workspace{position:relative;padding:0!important;gap:0!important}
+body #flow-root>.flow-always-workspace .rxCompactDock{position:relative;z-index:40;padding:4px 9px;min-height:36px!important;height:auto;gap:8px!important;background:#141416;border-bottom:1px solid #2e2d33;overflow:visible}
+body #flow-root>.flow-always-workspace .rxCompactDock h1{font-size:16px!important;line-height:1.15!important;margin:0!important}
+body #flow-root>.flow-always-workspace .rxCompactDock .rxHomeTitle{position:relative;display:flex;gap:6px;min-width:0}
+body #flow-root>.flow-always-workspace .rxCompactDock .rxHomeTitle .rxNewFlow{font-size:11px!important;min-height:29px!important;padding:5px 8px!important}
+body #flow-root>.flow-always-workspace .rxCompactDock .rxHomeTools{flex:0 1 auto;gap:4px!important;width:auto;min-width:0;margin-left:auto}
+body #flow-root>.flow-always-workspace .rxCompactDock .rxHomeTools :is(button,select,a){min-height:29px!important;padding:5px 8px!important;font-size:11px!important;border-radius:6px!important}
+body #flow-root>.flow-always-workspace .rxSavedMenu{position:static;flex:none;min-width:0}
+body #flow-root>.flow-always-workspace .rxSavedSummary{display:flex;align-items:center;gap:5px;list-style:none;cursor:pointer;min-height:29px;padding:5px 8px;color:#d9d8e3;background:#212127;border:1px solid #41404b;border-radius:7px;font-size:11px;font-weight:550;white-space:nowrap;line-height:1.2;touch-action:manipulation}
+body #flow-root>.flow-always-workspace .rxSavedSummary::-webkit-details-marker{display:none}
+body #flow-root>.flow-always-workspace .rxSavedMenu[open] .rxSavedSummary{border-color:#8e88f0;background:#29273d}
+body #flow-root>.flow-always-workspace .rxSavedCount{color:#c5bfff;font-size:10px;font-variant-numeric:tabular-nums}
+body #flow-root>.flow-always-workspace .rxSavedChevron{font-size:14px;color:#b1afc2;line-height:1}
+body #flow-root>.flow-always-workspace .rxSavedPopup{position:absolute;top:calc(100% + 8px);left:0;z-index:60;width:min(475px,calc(100vw - 18px));padding:8px;border:1px solid #44424e;border-radius:10px;background:#19191f;box-shadow:0 12px 28px #0008;overflow:hidden}
+body #flow-root>.flow-always-workspace .rxSavedMenu:not([open]) .rxSavedPopup{display:none!important}
+body #flow-root>.flow-always-workspace .rxSavedPopup .rxSavedStrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:min(55dvh,380px);overflow:auto;margin:0;padding:0;scroll-snap-type:none;align-items:stretch}
+body #flow-root>.flow-always-workspace .rxSavedPopup .rxSavedCard{min-width:0;overflow:hidden;scroll-snap-align:none}
+body #flow-root>.flow-always-workspace .rxSavedPopup .rxSavedEmpty{grid-column:1/-1;padding:10px}
+body #flow-root>.flow-always-workspace .rxSavedPopup .rxSavedOpen strong{font-size:12px}
+body #flow-root>.flow-always-workspace .rxCompactDock .rxSavedPopup .rxSavedCard .rxSavedOpen{background:transparent!important;color:#eeeef0!important;border:0!important;box-shadow:none}
+body #flow-root>.flow-always-workspace .rxCompactDock .rxSavedPopup .rxSavedCard .rxSavedOpen[aria-pressed=true]{background:#7770ed25!important;box-shadow:inset 0 2px #aaa5ff!important}
+body #flow-root>.flow-always-workspace .rxCompactDock .rxSavedPopup .rxSavedActions :is(button,a){background:#ffffff09!important;color:#ddd9ff!important;border:1px solid #aaa5ff35!important;box-shadow:none}
+
+body #flow-root>.flow-always-workspace .rxSavedPopup .rxSavedActions{flex-wrap:wrap}
+body #flow-root>.flow-always-workspace .rxSavedShortcuts{display:flex;align-items:center;gap:5px;flex:1 1 auto;min-width:0;max-width:470px;overflow:hidden}
+body #flow-root>.flow-always-workspace .rxSavedShortcuts:empty{display:none}
+body #flow-root>.flow-always-workspace .rxSavedShortcuts .rxSavedTab{display:flex;align-items:center;justify-content:flex-start;min-width:0;max-width:220px;min-height:29px;padding:5px 8px;border:1px solid #393843!important;border-radius:7px;background:#1a1a20!important;color:#d9d7e2!important;font-size:11px;font-weight:500;gap:6px;white-space:nowrap;box-shadow:none}
+body #flow-root>.flow-always-workspace .rxSavedTab[aria-pressed=true]{border-color:#817af0!important;background:#28263b!important;color:#eeebff!important}
+body #flow-root>.flow-always-workspace .rxSavedTabName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+body #flow-root>.flow-always-workspace .rxSavedTabDot{display:block;flex:none;width:6px;height:6px;border-radius:50%;background:#85838f}
+body #flow-root>.flow-always-workspace .rxSavedTabDot[data-published=true]{background:#84d9b6}
+body #flow-root>.flow-always-workspace .rxBuilderSlot{margin:0}
+body #flow-root>.flow-always-workspace .rxSample.rxSampleFull{border-top:0}
+body #flow-root>.flow-always-workspace .rxSampleMapHead{min-height:36px!important;padding:4px 8px!important}
+body #flow-root>.flow-always-workspace .rxSampleMapActions button{min-height:28px;padding:5px 8px}
+body #flow-root>.flow-always-workspace>.notice{position:absolute;z-index:45;bottom:12px;left:12px;max-width:45%;max-height:none;padding:6px 9px;border:1px solid #393844;border-radius:8px;background:#17171eee;font-size:11px}
+body #flow-root>.flow-always-workspace>.notice:empty{display:none}
+body #flow-root>.flow-always-workspace .rxQuickRail{right:auto!important;left:50%;width:max-content!important;min-width:0!important;max-width:calc(100% - 12px);transform:translateX(-50%);bottom:8px;flex:none}
+@media(min-width:1151px){
+ body #flow-root>.flow-always-workspace .rxCompactDock .rxHomeTools{flex:0 0 auto;max-width:none;overflow:visible}
+ body #flow-root>.flow-always-workspace .rxCompactDock .rxHomeTools .flow-demo-link{padding-right:3px!important}
+}
+@media(max-width:1150px){body #flow-root>.flow-always-workspace .rxSavedShortcuts{display:none}}
+@media(max-width:700px){
+ body #flow-root>.flow-always-workspace .rxCompactDock{gap:4px!important;padding:3px 5px;min-height:33px!important}
+ body #flow-root>.flow-always-workspace .rxSampleMapHead{gap:3px;padding:3px 5px!important;line-height:1.1}
+ body #flow-root>.flow-always-workspace .rxMapTitle small{line-height:1.1}
+ body #flow-root>.flow-always-workspace .rxSampleMapActions button{min-height:26px!important;padding:4px 6px!important}
+ body #flow-root>.flow-always-workspace .rxMapViewActions button{min-height:26px!important}
+ body #flow-root>.flow-always-workspace .rxCompactDock h1{font-size:13px!important}
+ body #flow-root>.flow-always-workspace .rxCompactDock .rxHomeTitle{gap:4px}
+ body #flow-root>.flow-always-workspace .rxCompactDock .rxHomeTitle .rxNewFlow,body #flow-root>.flow-always-workspace .rxSavedSummary{font-size:10px!important;min-height:27px!important;padding:4px 6px!important}
+ body #flow-root>.flow-always-workspace .rxCompactDock .rxHomeTools :is(button,select,a){font-size:10px!important;min-height:27px!important;padding:4px 6px!important}
+ body #flow-root>.flow-always-workspace .rxSavedPopup{width:min(420px,calc(100vw - 10px));padding:6px}
+ body #flow-root>.flow-always-workspace .rxQuickRail{bottom:56px;max-width:calc(100% - 12px)}
+ body #flow-root>.flow-always-workspace .rxQuickFeedback{bottom:96px}
+}
+@media(max-width:480px){
+ body #flow-root>.flow-always-workspace .rxCompactDock h1{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0);white-space:nowrap!important;border:0!important}
+ body #flow-root>.flow-always-workspace .rxSavedPopup .rxSavedStrip{grid-template-columns:1fr}
 }
 </style>
 </head><body><main id="flow-root" aria-live="polite"><p class="loading">Carregando atendimento…</p></main><dialog id="flow-preview"><div class="preview-header"><strong>Prévia do atendimento</strong><button id="preview-close" type="button" class="secondary">Fechar</button></div><div id="preview-body"></div></dialog></body></html>

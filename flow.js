@@ -467,15 +467,25 @@ async function home(){
  if(busy)return;if((dirty||quickDirty)&&!confirm('Descartar as alterações ainda não salvas?'))return;clearEditor();quickDirty=false;if(editor&&history.state?.rayusFlowEditor)history.back();
  let saved=[],activeId='';
  const list=h('div',{class:'rxSavedStrip','aria-label':'Mapas mentais salvos'}),slot=h('div',{class:'rxBuilderSlot'});
+ const savedCount=h('span',{class:'rxSavedCount'},'0');
+ const savedSummary=h('summary',{class:'rxSavedSummary'},'Mapas salvos',savedCount,h('span',{class:'rxSavedChevron','aria-hidden':'true'},'⌄'));
+ const savedMenu=h('details',{class:'rxSavedMenu'},savedSummary,h('div',{class:'rxSavedPopup'},list));
+ const shortcuts=h('div',{class:'rxSavedShortcuts','aria-label':'Atalhos dos mapas salvos'});
  const templates=[['','Usar modelo'],['blank','Fluxo em branco'],['rayus-start','Rayus Start'],['service','Venda de sites'],['offer','Venda de serviços'],['booking','Agendamento']];
  const picker=select('',templates,v=>{if(v)mountQuick(template(v),null,true);picker.value=''});picker.setAttribute('aria-label','Usar modelo');
  const page=h('div',{class:'page flow-compact-home flow-bento-home flow-always-workspace'},
- h('header',{class:'flow-bento-head'},h('div',{class:'rxHomeTitle'},h('h1',{},'Automações'),button('+ Nova automação',()=>mountQuick(template('blank'),null,true),'rxNewFlow')),h('div',{class:'row rxHomeTools'},picker,button('Acessos e respostas',()=>showVisits()),h('a',{class:'flow-demo-link',href:'/flow.html?demo=start',target:'_blank',rel:'noopener noreferrer'},'Ver demonstração ↗'))),
- h('div',{class:'flow-section-head rxSavedHead'},h('h2',{},'Mapas salvos')),list,slot);
- notice=h('p',{class:'notice',role:'status'});page.append(notice);root.replaceChildren(page);flowWide(true);
+ h('header',{class:'flow-bento-head rxCompactDock'},h('div',{class:'rxHomeTitle'},h('h1',{},'Automações'),button('+ Nova automação',()=>mountQuick(template('blank'),null,true),'rxNewFlow'),savedMenu),shortcuts,h('div',{class:'row rxHomeTools'},picker,button('Acessos e respostas',()=>showVisits()),h('a',{class:'flow-demo-link',href:'/flow.html?demo=start',target:'_blank',rel:'noopener noreferrer'},'Ver demonstração ↗'))),slot);
+ notice=h('p',{class:'notice flow-transient-notice',role:'status'});page.append(notice);root.replaceChildren(page);flowWide(true);
+ page.addEventListener('pointerdown',e=>{if(savedMenu.open&&!savedMenu.contains(e.target))savedMenu.open=false},true);
+ page.addEventListener('keydown',e=>{if(e.key==='Escape'&&savedMenu.open){e.preventDefault();savedMenu.open=false;savedSummary.focus()}});
  const canReplace=()=>!busy&&(!quickDirty||confirm('Descartar as alterações ainda não salvas?'));
  function refreshList(){
-  list.replaceChildren();
+  list.replaceChildren();shortcuts.replaceChildren();savedCount.textContent=String(saved.length);
+  for(const f of saved.slice(0,2)){
+   const open=button('',()=>loadSaved(f.id),'secondary rxSavedTab');open.setAttribute('aria-label','Abrir mapa '+f.name);open.setAttribute('aria-pressed',String(f.id===activeId));open.title=f.name;
+   open.append(h('span',{class:'rxSavedTabDot','aria-hidden':'true','data-published':String(!!f.active)}),h('span',{class:'rxSavedTabName'},f.name));
+   shortcuts.append(open);
+  }
   if(!saved.length){list.append(h('p',{class:'rxSavedEmpty'},'Seus mapas salvos aparecerão aqui.'));return}
   for(const f of saved){
    const edit=button('',()=>loadSaved(f.id),'rxSavedOpen');edit.setAttribute('aria-label','Editar mapa '+f.name);edit.setAttribute('aria-pressed',String(f.id===activeId));
@@ -497,7 +507,7 @@ async function home(){
   if(!sample?.nodes?.some(n=>n.id===sample.start))return;
   quickDirty=isNew;activeId=meta?.id||'';
   const built=sampleBuilder(sample,meta||{id:'',revision:0,active:false},updated);
-  page.classList.remove('rxFocusView');slot.replaceChildren(built);refreshList();return built;
+  savedMenu.open=false;page.classList.remove('rxFocusView');slot.replaceChildren(built);refreshList();return built;
  }
  async function loadSaved(id,publish=false){
   if(!canReplace())return;
