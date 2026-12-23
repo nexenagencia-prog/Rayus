@@ -115,17 +115,16 @@
   const line=(...nodes)=>{const div=el('div','rg-line');div.append(...nodes);return div};
   const small=t=>el('span','rg-muted',t);
   const active=()=>card.isConnected&&liveAccount()===accountId;
-  let data,busy=false,simulation=0,simulationTeam=1,teamTimer=0;
+  let data,busy=false,simulation=0,simulationTeam=1;
   const simulatedSettings=()=>({...data.settings,goal:simulation,team:simulationTeam});
   function saveSimulation(){
-   clearTimeout(teamTimer);teamTimer=0;
    if(!active()||busy||!data)return;
    if(simulation!==data.settings.goal||simulationTeam!==data.settings.team)void run('save',simulatedSettings());
   }
   const maxRange=()=>Math.max(2000000,Math.ceil(simulation/100));
   async function run(op='read',settings,editorForm=null){
    if(!active()||busy)return;
-   clearTimeout(teamTimer);teamTimer=0;busy=true;
+   busy=true;
    const controls=[...card.querySelectorAll('button,input,select')].filter(b=>!b.disabled);
    controls.forEach(b=>b.disabled=true);
    const editStatus=editorForm?.querySelector('.rg-edit-status'),submit=editorForm?.querySelector('button[type=submit]');
@@ -171,7 +170,6 @@
    }
   }
   function edit(){
-   clearTimeout(teamTimer);teamTimer=0;
    const form=el('form','rg-edit-form'),grid=el('div','rg-grid'),preview=el('div','rg-preview'),feedback=el('div','rg-edit-status rg-muted');
    form.noValidate=true;feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
    const fields=[['goal','Meta mensal',999999999999,'money'],['team','Vendedores',1000,'int'],['daily','Vendas por dia por vendedor',100,'int'],['days','Dias úteis no mês',31,'int'],['price','Valor da parcela',10000000,'money'],['parts','Parcelas por venda',60,'int'],['months','Meses de projeção',24,'int'],['commissionBps','Comissão do vendedor',10000,'percent'],['advanceBps','Taxa da plataforma para receber à vista',10000,'percent']];
@@ -306,8 +304,8 @@
     if(!Number.isInteger(value)||value<1||value>1000)return;
     simulationTeam=value;if(commit)team.value=value;
     saveStatus.textContent='';update();
-    clearTimeout(teamTimer);
-    if(commit)teamTimer=setTimeout(saveSimulation,350);
+    // Commit step buttons immediately: a delayed write is lost if this view unmounts.
+    if(commit)saveSimulation();
    }
    team.oninput=()=>setTeam(team.valueAsNumber);
    team.onchange=()=>{team.value=simulationTeam;saveSimulation()};

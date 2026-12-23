@@ -4,7 +4,8 @@ const app=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8
 const section=app.slice(app.indexOf('/* Rayus Workspace — account-scoped'),app.indexOf("labels['my-account']='Minha conta';"));
 assert(section.length>2000);
 const state={leads:[],taskBoards:[{id:'board',name:'Commercial',columns:[{id:'a',name:'A fazer'},{id:'inbox',name:'Novas tarefas',inbox:true},{id:'b',name:'Em análise'},{id:'d',name:'Concluído',done:true},{id:'w',name:'Esperando resposta'},{id:'r',name:'Reavaliar'}],tasks:[{id:'one',column:'a',title:'One',notes:'IMPORTANT HIDDEN CONTENT',subtitle:'Short line',photo:'abc',checklist:[{text:'todo',done:true}]},{id:'two',column:'a',title:'Two'},{id:'three',column:'b',title:'Three'}]}]};
-const ctx=vm.createContext({state,labels:{},document:{addEventListener(){}},uid:()=>Math.random().toString(),save:()=>true,render:()=>{},esc:v=>String(v??'').replace(/[&<>"]/g,'?'),crmDeskIcon:()=>'',Date,console,location:{hash:'#workspace'}});
+let deckSyncs=0;
+const ctx=vm.createContext({rwDeckSync:()=>deckSyncs++,state,labels:{},document:{addEventListener(){}},uid:()=>Math.random().toString(),save:()=>true,render:()=>{},esc:v=>String(v??'').replace(/[&<>"]/g,'?'),crmDeskIcon:()=>'',Date,console,location:{hash:'#workspace'}});
 vm.runInContext(section,ctx);
 const run=s=>vm.runInContext(s,ctx);
 const ids=()=>state.taskBoards[0].columns.map(c=>c.id);
@@ -21,4 +22,5 @@ assert(!html.includes('IMPORTANT HIDDEN CONTENT'));assert(html.includes('Short l
 const editing=run("rwInline='one';rwTaskCard(rwBoard(),rwBoard().tasks.find(x=>x.id==='one'))");assert(editing.includes('IMPORTANT HIDDEN CONTENT'));assert(editing.includes('name="subtitle"'));
 run("rwUpdate('board',b=>b.columns=b.columns.filter(c=>c.id!=='r'));rwStandardize(rwBoard())");assert(!ids().includes('r'));
 ctx.save=()=>false;assert.equal(run("rwReorderTask('board','one','a','two',true)"),false);assert.equal(content().column,'b');
+assert(deckSyncs>=3);
 console.log('Workspace: preserved column order, card order, existing task fields, notes separation, manual status, deletion control, and local-save rollback.');
