@@ -233,6 +233,7 @@ async function geographicCities(){
  return geoCities;
 }
 module.exports=async(req,res)=>{
+ if(req.query.landing==='1')return require('../lib/lp').landing(req,res,searchPage);
  if(req.query.demo)return require('../lib/rayus-demo')(req,res,searchPage,securityProtect);
  if(req.query.worker==='1')return prospectJobs.worker(req,res,searchPage,securityProtect);
  const securityUser=await require('../lib/rayus-auth').requireUser(req,res);if(!securityUser)return;
@@ -253,7 +254,7 @@ async function searchPage(req,res){
     if(matches.length!==1)return;
     const origin=matches[0],uf=ufCodes[origin.codigo_uf];
     const classified=await classifyNiche(niche);
-    const expandedReq={headers:req.headers,method:req.method,query:{...req.query,niche:[niche,...classified.terms].join(';')}};
+    const expandedReq={headers:req.headers,method:req.method,rayusWorker:req.rayusWorker===true,query:{...req.query,niche:[niche,...classified.terms].join(';')}};
     const pages=await Promise.allSettled([osmIndex.search(expandedReq,origin,50,0,50),osmIndex.reviewedSearch(expandedReq,origin,50,0,50),osmIndex.openPlacesSearch(expandedReq,origin,50,0,50)]);
     mapRows=pages.flatMap(p=>p.status==='fulfilled'?p.value.results:[]).filter(x=>norm(x.city)===norm(origin.nome)&&norm(x.uf)===norm(uf)).map(x=>{const {distanceKm,...rest}=x;return rest});
     mapNote=mapRows.length?'Índices comerciais: '+mapRows.length+' estabelecimento(s) do município; cobertura parcial.':'Índice OSM sem registros correspondentes no município.';
