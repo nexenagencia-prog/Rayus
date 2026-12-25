@@ -2276,18 +2276,22 @@ function updateCrmCountdown(){
 // Task reminders are read only for this visit.
 const rwReminderRead=new Set();
 function rwReminders(){
- const items=[];
- const first=$('#rayusProfileGreeting')?.title?.trim().split(/\s+/)[0];
+ const items=[],today=rwDate();
  for(const board of rwData()){
   const pending=new Set((board.columns||[]).filter(c=>!c.done&&/^a\s+fazer$/i.test(String(c.name).trim())).map(c=>c.id));
   for(const task of board.tasks||[]){
    if(!pending.has(task.column)||!task.title)continue;
    const id='task:'+JSON.stringify([board.id,task.id]);
-   const message=(first?first+', você':'Você')+' tem uma tarefa a fazer: '+String(task.title).trim().replace(/[.!?]?$/,s=>s||'.')+' Não procrastine!';
-   items.push({id,board,task,message,read:rwReminderRead.has(id)});
+   const due=/^\d{4}-\d\d-\d\d$/.test(task.due)?task.due:'';
+   const date=due?due.split('-').reverse().join('/'):'';
+   const priority=task.priority==='Urgente'?'Urgente':task.priority==='Alta'?'Prioridade alta':'';
+   const when=!due?'':due<today?'Em atraso desde '+date:due===today?'Vence hoje':'Prazo '+date;
+   const rank=due&&due<today?0:due===today?1:priority==='Urgente'?2:priority?3:due?4:5;
+   items.push({id,board,task,message:String(task.title).trim(),read:rwReminderRead.has(id),rank,
+    label:[when,priority].filter(Boolean).join(' · ')||'A fazer'});
   }
  }
- return items;
+ return items.sort((a,b)=>a.rank-b.rank||String(a.task.due||'9999').localeCompare(String(b.task.due||'9999')));
 }
 let rwDeckSync=()=>{};
 function rwWelcomeReminder(){
@@ -2311,8 +2315,14 @@ function rwWelcomeReminder(){
  document.body.append(deck);
  const el=k=>deck.querySelector('.rd-'+k);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const shown=new Set();
+ const visitKey='rayus:task-preview:v1:'+window.RAYUS_USER.id;
+ try{if(sessionStorage.getItem(visitKey)){deck.remove();style.remove();return}}catch{}
  let id='',timer;
+ function dismiss(){
+  clearTimeout(timer);stop();rwDeckSync=()=>{};deck.remove();style.remove();
+  window.removeEventListener('hashchange',sync);
+  document.removeEventListener('visibilitychange',sync);
+ }
  const observer=new ResizeObserver(position);
  function stop(){observer.disconnect();window.removeEventListener("scroll",position,true);window.removeEventListener("resize",position)}
  function position(){
@@ -2329,31 +2339,31 @@ function rwWelcomeReminder(){
 
  }
  function sync(){
-  const list=rwReminders().filter(a=>!a.read&&!shown.has(a.id));
-  const item=list.find(a=>a.id===id)||list[0];
-  if(!item){clearTimeout(timer);stop();deck.hidden=true;id='';return}
-  const {task,board,id:key}=item;
-  const changed=key!==id;
-  id=key;
-  const name=$('#rayusProfileGreeting')?.title?.trim().split(/\s+/)[0];
-  el('intro').textContent=name?name+', não procrastine!':'Não procrastine!';
-  el('title').textContent=task.title;el('title').title=task.title;
-  if(!reduced)el('track').getAnimations().forEach(animation=>animation.cancel());
-  if(!reduced)el('track').animate([{backgroundSize:'0% 100%'},{backgroundSize:'100% 100%'}],{duration:3000,fill:'forwards',easing:'linear'});
-  const due=task.due?(task.due===rwDate()?'Hoje':(task.due<rwDate()?'Em atraso · ':'Prazo ')+task.due.split('-').reverse().join('/')):'';
-  el('meta').textContent=[due,task.priority==='Urgente'?'Urgente':task.priority==='Alta'?'Prioridade alta':'',board.name].filter(Boolean).join(' · ');
-  if(!changed)return;
-  if(deck.hidden){deck.hidden=false;observer.observe(document.documentElement);observer.observe(deck);
-   const bell=$('#crmNotifications .crm-bell');if(bell)observer.observe(bell);
-   window.addEventListener("scroll",position,true);window.addEventListener("resize",position);position()}
-  if(!reduced)el('copy').animate([{opacity:0,transform:'translateX(6px)'},{opacity:1,transform:'none'}],{duration:160,easing:'ease-out'});
-  clearTimeout(timer);
-  timer=setTimeout(function advance(){
-   if(document.hidden||!deck.getClientRects().length||deck.style.visibility==='hidden'){timer=setTimeout(advance,3000);return}
-   shown.add(key);sync();
-  },3000);
+  if((location.hash&&location.hash!=='#search')||!$('#searchForm')||!$('#crmAlertPanel')?.hidden){
+   if(id)dismiss();
+   return;
+  }
+  if(document.hidden||document.querySelector('.shell[hidden],.shell[inert],dialog[open],#toast.show'))return;
+  const list=rwReminders().filter(a=>!a.read);
+  const item=id?list.find(a=>a.id===id):list[0];
+  if(!item){if(id)dismiss();return}
+  el('intro').textContent=item.label;
+  el('title').textContent=item.message;el('title').title=item.message;
+  el('meta').textContent=[item.board.name,list.length>1?'Mais '+(list.length-1)+(list.length===2?' tarefa':' tarefas')+' no sino':''].filter(Boolean).join(' · ');
+  if(id)return;
+  deck.hidden=false;position();
+  if(deck.style.visibility==='hidden'){deck.hidden=true;return}
+  id=item.id;
+  try{sessionStorage.setItem(visitKey,'1')}catch{}
+  observer.observe(document.documentElement);observer.observe(deck);
+  const bell=$('#crmNotifications .crm-bell');if(bell)observer.observe(bell);
+  window.addEventListener('scroll',position,true);window.addEventListener('resize',position);
+  if(!reduced)el('copy').animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:180});
+  timer=setTimeout(dismiss,8000);
  }
- el('close').onclick=()=>{clearTimeout(timer);stop();rwDeckSync=()=>{};deck.remove();style.remove()};
+ window.addEventListener('hashchange',sync);
+ document.addEventListener('visibilitychange',sync);
+ el('close').onclick=dismiss;
  function act(open){
   const item=rwReminders().find(a=>a.id===id&&!a.read);
   if(!item)return sync();
@@ -2378,7 +2388,7 @@ function updateCrmAlerts(){
  const count=root.querySelector('.crm-alert-count');count.textContent=unread>99?'99+':String(unread);count.hidden=!unread;
  root.querySelector('.crm-bell').setAttribute('aria-label','Notificações'+(unread?', '+unread+' não lidas':''));
  const panel=$('#crmAlertPanel');if(panel.hidden)return;
- const body=panel.querySelector('.crm-alert-list');const markup=alerts.length?alerts.map(a=>'<button type="button" class="crm-alert-item'+(a.read?'':' unread')+'" data-crm-alert="'+esc(a.id)+'"><strong>'+esc(a.task?a.message:a.goal?'Minha meta comercial':a.l.name)+'</strong><span>'+(a.task?esc(a.board.name)+' · A fazer':esc(a.label)+(a.goal?'':' · '+esc(crmReturn(a.l))))+'</span><small>'+esc(a.task?'Abrir tarefa →':a.goal?a.advice:'Abrir contato →')+'</small></button>').join(''):'<p>Nenhum lembrete no momento.</p>';
+ const body=panel.querySelector('.crm-alert-list');const markup=alerts.length?alerts.map(a=>'<button type="button" class="crm-alert-item'+(a.read?'':' unread')+'" data-crm-alert="'+esc(a.id)+'"><strong>'+esc(a.task?a.message:a.goal?'Minha meta comercial':a.l.name)+'</strong><span>'+(a.task?esc([a.label,a.board.name].filter(Boolean).join(' · ')):esc(a.label)+(a.goal?'':' · '+esc(crmReturn(a.l))))+'</span><small>'+esc(a.task?'Abrir tarefa →':a.goal?a.advice:'Abrir contato →')+'</small></button>').join(''):'<p>Nenhum lembrete no momento.</p>';
  if(body.innerHTML!==markup)body.innerHTML=markup;
  panel.querySelector('[data-crm-read-all]').hidden=!unread;
 }
@@ -2390,7 +2400,14 @@ function initCrmAlerts(){
  $('.sidebar').append(root);
  const bell=root.querySelector('.crm-bell'),panel=$('#crmAlertPanel');
  bell.addEventListener('animationend',e=>{if(e.animationName==='crmBellRing')bell.classList.remove('crm-ring')});
- const toggle=open=>{panel.hidden=!open;bell.setAttribute('aria-expanded',String(open));if(open){bell.classList.remove('crm-ring');updateCrmAlerts()}};
+ function fitAlerts(){
+  if(panel.hidden)return;
+  panel.style.right='0px';
+  const rect=panel.getBoundingClientRect(),max=document.documentElement.clientWidth-12;
+  panel.style.right=(rect.left<12?rect.left-12:Math.max(0,rect.right-max))+'px';
+ }
+ window.addEventListener('resize',fitAlerts);
+ const toggle=open=>{panel.hidden=!open;bell.setAttribute('aria-expanded',String(open));if(open){bell.classList.remove('crm-ring');updateCrmAlerts();fitAlerts()}};
  bell.addEventListener('click',()=>toggle(panel.hidden));
  document.addEventListener('click',e=>{
   const focus=e.target.closest('[data-crm-focus]');if(focus){const field=focus.dataset.crmFocus==='note'?$('#crmNote textarea'):$('#crmPlan input[name="followup"]');if(field){field.scrollIntoView({block:'center',behavior:'smooth'});field.focus()}return}
@@ -2410,6 +2427,7 @@ function initCrmAlerts(){
   if(chosen){toggle(false);if(chosen.task)rwEditTask(chosen.board,chosen.task.column,chosen.task);else if(chosen.goal)rayusOpenGoal();else openCrmContact(chosen.l.id,'crm')}updateCrmAlerts();
  });
  document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
+ window.addEventListener('hashchange',()=>toggle(false));
  const resumeAlerts=()=>{if(!document.hidden)scheduleRayusNavAlerts()};
  window.addEventListener('focus',resumeAlerts);document.addEventListener('visibilitychange',resumeAlerts);setInterval(updateCrmAlerts,5000);setInterval(updateCrmCountdown,1000);updateCrmAlerts();
 }
