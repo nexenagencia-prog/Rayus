@@ -4,7 +4,7 @@
  if(!view)return;
  const box=document.createElement('dialog');
  box.setAttribute('aria-label','Inteligência comercial');
- box.style.cssText='padding:0;border:0;border-radius:22px;background:#181b1f;color:#fafafa;width:min(880px,95vw);max-width:96vw;max-height:92dvh;margin:auto;overflow:hidden';
+ box.style.cssText='padding:0;border:1px solid #ffffff20;border-radius:25px;box-shadow:0 30px 110px #0008;background:#15151b;color:#fafafa;width:min(1060px,95vw);max-width:96vw;max-height:92dvh;margin:auto;overflow:hidden';
  const host=document.createElement('div');box.append(host);const root=host.attachShadow({mode:'open'});
  document.body.append(box);
  const css=`<style>
@@ -12,7 +12,37 @@
  header,nav,article,section,form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}header,article{justify-content:space-between}h2,h3,p{margin:0}h2{font-size:22px;font-weight:550;letter-spacing:-.7px}h3{font-size:16px;margin:18px 0 8px}p,small{color:#b6c1ca;font-size:13px;display:block}nav,section{margin:16px 0}article{padding:14px 0;border-top:1px solid #ffffff17}article div{flex:1 1 230px;min-width:0}b{font-weight:550}strong{font-size:19px;font-weight:550;display:block}
  button,input,select{font:inherit;font-size:13px;max-width:100%;border:1px solid #ffffff20;background:#25292e;color:inherit;padding:9px 12px;border-radius:11px;min-height:39px}button{cursor:pointer}button:hover,button:focus-visible{border-color:#a9a3ff}button[aria-pressed=true],.go{background:var(--rw-gradient);color:#131225}section div{flex:1 1 142px;background:#ffffff09;padding:14px;border-radius:14px;min-width:0}label{display:grid;gap:5px;flex:1 1 150px}form{align-items:end;margin:12px 0}em[role]{display:block;margin-bottom:6px}em{color:#c7c4ff;font-style:normal;font-size:13px}input,select{width:100%;min-width:0;color-scheme:dark}
  @media(max-width:520px){nav button{flex:auto;padding:8px}article div{flex-basis:100%}section div{flex-basis:42%}strong{font-size:16px}h2{font-size:19px}}
- </style>`;
+main{--shine:linear-gradient(108deg,#83b6ff,#a997ff 58%,#e0e3ff);background:radial-gradient(ellipse at 100% 0%,#41367565,transparent 52%),#121317;font-family:Manrope,system-ui,sans-serif;padding:clamp(14px,2.4vw,28px);scrollbar-width:thin;scrollbar-color:#47465a transparent}
+header{margin-bottom:20px}h2{font-size:clamp(19px,2.3vw,26px);font-weight:450;letter-spacing:-.05em}
+.layout{display:grid;grid-template-columns:164px minmax(0,1fr);gap:24px;align-items:start}
+.rail{display:grid;gap:5px;margin:0;position:sticky;top:0}
+.rail button{background:none;border-color:transparent;display:flex;gap:11px;align-items:center;color:#b8bdcb;text-align:left;min-height:44px;border-radius:14px}
+.rail button[aria-pressed=true]{background:#08090d;border-color:#ffffff19;color:#a5acff}
+.rail button[aria-pressed=true] span,.number{background:var(--shine);background-clip:text;color:transparent;font-weight:600}
+.rail svg{width:18px;height:18px;flex:none}
+button,input,select{background:#ffffff09;border-color:#ffffff17;border-radius:13px;transition:background-color .18s}select option{background:#191a21}
+button:hover,.rail button:hover{background-color:#ffffff10}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #b3acff}
+.go{background:var(--shine);font-weight:550;color:#101022}
+button[data-do=close]{border-radius:50%;width:38px;min-height:38px;font-size:22px;line-height:1;padding:0}
+article,section div,.filters{padding:15px;border:1px solid #ffffff12;background:linear-gradient(120deg,#ffffff0b,#ffffff05);border-radius:18px;margin:7px 0}
+article:hover{border-color:#a6a0ff46}article b{font-weight:500;font-size:15px}article small{margin-top:3px}
+.filters{margin:0 0 18px;padding:18px;background:linear-gradient(118deg,#6389d215,#b392ff10);border-color:#a6baff25}
+.filters h3{margin:0;font-size:19px;font-weight:500;letter-spacing:-.04em}
+.filters label{color:#c8ccda;font-size:12px}.filters input{background:#0f111880;color:white;font-size:14px}
+.filters input,.filters .go{height:43px}
+.filters nav{margin:0;gap:6px}.filters nav button,.routine button{font-size:12px;min-height:34px;padding:6px 10px}
+.filters nav button:first-child{margin-right:auto}
+.routine{margin:14px 0 0;padding:12px 0 0;border:0;border-radius:0;border-top:1px solid #ffffff17;background:none}
+.routine b{font-size:13px}.routine small{font-size:12px}
+.results{display:flex;gap:12px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;margin:16px 0 8px}
+.results h3{margin:0;font-size:17px;font-weight:450}.number{font-size:26px;letter-spacing:-.05em;margin-right:4px}
+details{font-size:12px;color:#bcc3d8}summary{cursor:pointer;color:#b9c4ff}details[open]{flex:1 0 100%}
+.match{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:18px}
+.score{font-size:13px;color:#d8dbff;font-variant-numeric:tabular-nums}.score i{display:block;height:4px;border-radius:8px;background:#ffffff18;margin-top:5px;overflow:hidden}.score i:after{content:"";display:block;background:var(--shine);width:var(--points);height:100%;border-radius:inherit}
+@media(max-width:780px){.layout{display:block}.rail{grid-template-columns:repeat(3,1fr);position:static;margin:0 0 14px;gap:3px}.rail button{justify-content:center;font-size:12px;min-height:36px;padding:6px 2px;gap:5px}.rail svg{width:15px;height:15px}header{margin-bottom:12px}.filters{padding:13px}.match{grid-template-columns:1fr auto;gap:8px}.match div{grid-column:1/-1}.score{max-width:100px}.filters nav button{flex:auto}.filters input{font-size:16px}#criteria label{flex-basis:100%}#criteria .go{width:100%}}
+@media(max-width:365px){.rail svg{display:none}} </style>`;
+ const icons=['M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0','M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l3 2','M3 4h18l-7 9v6l-4 2v-8Z','M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 20a8 6 0 0 1 16 0M18 5q5 3 0 6M20 15l2 4','M3 20V4M3 20h18M7 15l5-6 3 3 6-7M16 5h5v5','M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5M12 12l8-8'];
+ const icon=i=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[i]+'"/></svg>';
  const tabs=['Modo Foco','Recuperar','Funil','Equipe','Mercado','Radar'];
  let tab=0,page=0,query='',owner='',items=[],markets=[],edit=null;
  const btn=(a,t,i='',cls='')=>`<button type="button" class="${cls}" data-do="${a}" data-i="${i}">${esc(t)}</button>`;
@@ -105,14 +135,15 @@
     facts.filter(([,v])=>v).map(([k,v])=>'<article><small>'+k+'</small><div>'+esc(String(v))+'</div></article>').join('')+
     '<h3>Pergunta para qualificar</h3><p>'+esc('Como vocês em '+(x.city||'sua região')+' resolvem hoje a questão de '+(state.prospectGuide?.offerTerm||'escolher fornecedores para '+p.niche)+'?')+'</p><nav>'+btn('add','Adicionar à lista','','go')+btn('like','Ver semelhantes')+'</nav>';
   }
-  let html='<h3>Radar de oportunidades</h3><p>Compare as empresas das buscas disponíveis neste aparelho. Excluímos duplicatas e contatos já identificados no CRM.</p>';
-  if(watch)html+='<article><div><b>'+esc(watch.niche+' · '+watch.city)+'</b><small>'+(watch.days===1?'Diária':'Semanal')+' · '+(Number(watch.count)||0)+' na última revisão · '+(dueNow(watch)?'Revisão pendente':'Próxima revisão em '+new Date(watch.next).toLocaleDateString('pt-BR'))+'</small></div>'+btn('review','Revisar agora')+btn('stopWatch','Desativar')+'</article>';
+  let html='<div class="filters"><h3>Radar de oportunidades</h3>';
+  let routine='';
+  if(watch)routine='<article class="routine"><div><b>'+esc(watch.niche+' · '+watch.city)+'</b><small>'+(watch.days===1?'Diária':'Semanal')+' · '+(Number(watch.count)||0)+' na última revisão · '+(dueNow(watch)?'Revisão pendente':'Próxima revisão em '+new Date(watch.next).toLocaleDateString('pt-BR'))+'</small></div>'+btn('review','Revisar agora')+btn('stopWatch','Desativar')+'</article>';
   html+='<form id="criteria"><label>Atividade<input name="niche" required maxlength="160" value="'+esc(p.niche||'')+'"></label><label>Cidade ou região<input name="city" required maxlength="140" value="'+esc(p.city||'')+'"></label><button class="go">Analisar</button></form>';
-  if(!p.niche||!p.city)return html+'<p>Informe seu perfil de cliente ou abra uma busca.</p>';
+  if(!p.niche||!p.city)return html+routine+'</div><p>Informe seu perfil de cliente ou abra uma busca.</p>';
   profile=p;targets=candidates(p);
-  return html+'<nav>'+btn('repeat','Preparar nova busca')+btn('daily','Revisão diária')+btn('weekly','Semanal')+'</nav><small>A rotina revisa a base local ao abrir a Rayus. Só “Buscar agora” inicia uma consulta e usa sua cota. Uma rotina por conta neste navegador.</small>'+
-   '<h3>'+targets.length+(targets.length===1?' oportunidade':' oportunidades')+' · Rayus Score</h3><p>Compatibilidade, não chance de venda. Até 50 pontos pela atividade, 30 pela localização e 20 pelos canais de contato. Abra a ficha para ver o cálculo.</p>'+
-   (targets.length?list(targets,({x,total},i)=>'<article><div><b>'+esc(x.name||x.legalName||'Empresa')+'</b><small>'+esc([x.activity,x.city,x.uf].filter(Boolean).join(' · '))+'</small></div><em>'+total+'/100</em>'+btn('inspect','Ver ficha',i)+'</article>'):'<p>Nenhuma empresa nova neste segmento. Prepare uma nova busca ou ajuste a atividade.</p>');
+  return html+'<nav>'+btn('repeat','Preparar nova busca')+btn('daily','Revisão diária')+btn('weekly','Semanal')+'</nav>'+routine+'</div>'+
+   '<div class="results"><h3><span class="number">'+targets.length+'</span>'+(targets.length===1?' oportunidade':' oportunidades')+'</h3><details><summary>Como funciona o Rayus Score?</summary>O radar compara buscas salvas neste aparelho e exclui duplicatas e contatos identificados no CRM. O score mede compatibilidade, sem prever vendas. Atividade vale até 50 pontos, localização até 30 e canais de contato até 20. A revisão usa a base local enquanto a Rayus está aberta. Só “Buscar agora” usa sua cota. Uma rotina por conta neste navegador.</details></div>'+
+   (targets.length?list(targets,({x,total},i)=>'<article class="match"><div><b>'+esc(x.name||x.legalName||'Empresa')+'</b><small>'+esc([x.activity,x.city,x.uf].filter(Boolean).join(' · '))+'</small></div><em class="score">'+total+'/100<i style="--points:'+total+'%"></i></em>'+btn('inspect','Ver ficha',i)+'</article>'):'<p>Nenhuma empresa nova neste segmento. Prepare uma nova busca ou ajuste a atividade.</p>');
  }
  function draw(msg=''){
   const rows=state.leads.filter(l=>l&&l.id),now=Date.now(),all=rows.map(l=>info(l,now));
@@ -151,7 +182,7 @@
    html+='<form id="search"><label>Filtrar contatos<input name="q" value="'+esc(query)+'" placeholder="Nome, nicho ou cidade"></label><button>Filtrar</button>'+((owner||query)?btn('reset','Limpar filtros'):'')+'</form><small>'+items.length+(items.length===1?' contato':' contatos')+(owner?' · '+esc(owner.slice(1)||'Sem responsável'):'')+'</small>'+
     list(items,({l,reason,next},i)=>'<article><div><b>'+esc(l.name||'Contato')+'</b><small>'+esc([crmStage(l),seller(l),pipelineValue(l)!==null?money(pipelineValue(l)):''].filter(Boolean).join(' · '))+'</small>'+(active(l)?'<em>'+esc(reason)+'</em><p>'+esc(next)+'</p>':'')+'</div>'+(l.niche&&l.city?btn('findLike','Semelhantes',i):'')+(tab===1&&consent(l)?btn('draft','Preparar retorno',i):'')+btn('edit',active(l)?'Cadência e responsável':'Responsável',i)+btn('open','Abrir',i,'go')+'</article>');
   }
-  root.innerHTML=css+'<main><header><h2>Inteligência comercial</h2>'+btn('close','Fechar')+'</header><nav>'+tabs.map((t,i)=>'<button data-do="tab" data-i="'+i+'" aria-pressed="'+(i===tab)+'">'+t+'</button>').join('')+'</nav><em role="status">'+esc(msg)+'</em>'+html+'</main>';
+  root.innerHTML=css+'<main><header><h2>Inteligência comercial</h2><button type="button" data-do="close" aria-label="Fechar">×</button></header><div class="layout"><nav class="rail" aria-label="Inteligência comercial">'+tabs.map((t,i)=>'<button data-do="tab" data-i="'+i+'" aria-pressed="'+(i===tab)+'">'+icon(i)+'<span>'+t+'</span></button>').join('')+'</nav><div><em role="status">'+esc(msg)+'</em>'+html+'</div></div></main>';
  }
  function reset(){profile=detail=null;targets=[];owner=query='';page=0;edit=null}
  function commit(patch,msg){
