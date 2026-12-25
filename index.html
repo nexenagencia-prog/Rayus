@@ -1536,4 +1536,130 @@ body aside#rwDeck button.rd-open,body aside#rwDeck button.rd-skip{display:inline
 body aside#rwDeck button.rd-open{background:var(--rw-gradient)!important;color:#101123!important;border:none!important}
 @media(max-width:480px){body #crmNotifications #crmAlertPanel button.crm-alert-item small{grid-column:1/-1;grid-row:3;max-width:none;text-align:left}body #crmNotifications #crmAlertPanel button.crm-alert-item{grid-template-columns:1fr}}
 </style>
+<style id="rayus-mobile-search-rose">
+.rs-stats,.rs-settings{display:none!important}
+@media(max-width:599px){
+body.rs-mobile.capture-home{
+ --rs-face:-apple-system,BlinkMacSystemFont,"Geist","Helvetica Neue",Arial,sans-serif;
+ background:#09090b!important;
+ & .shell:not([hidden]){
+ background:radial-gradient(#ffffff0b .8px,transparent 1px) 0 0/17px 17px,#09090b!important;
+ min-height:100dvh!important;
+ & main{padding:0!important;background:none!important}
+ & .sidebar{display:grid!important;grid-template-columns:1fr 50px 50px!important;grid-template-rows:auto!important;gap:7px!important;align-items:center!important;background:#09090bf5!important;border:0!important;padding:calc(env(safe-area-inset-top,0px) + 18px) 16px 16px!important;height:auto!important;min-height:0!important;box-shadow:none!important}
+ & .sidebar .brand,& .sidebar .rs-settings,& .sidebar #crmNotifications .crm-bell,& .sidebar .rg-reference-back{
+ width:50px!important;height:52px!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:17px!important;box-shadow:none!important;background:#1d1d20!important;color:#eeeeef!important;place-items:center!important;grid-row:1!important}
+ & .sidebar .brand{display:grid!important;grid-column:1!important;justify-self:start!important;background:#1d1d20 url('/favicon-rayus.webp') center/34px 34px no-repeat!important;background-blend-mode:lighten!important}
+ & .brand svg,& .brand:before,& .brand:after{display:none!important}
+ & .sidebar .rs-settings{display:grid!important;grid-column:2!important}
+ & .sidebar .rs-settings[aria-expanded=true]{background:#42383e!important}
+ & .sidebar #crmNotifications{display:flex!important;grid-row:1!important;grid-column:3!important;position:relative!important;inset:auto!important;margin:0!important;justify-self:end!important;overflow:visible!important}
+ & #crmNotifications .crm-bell svg{width:20px!important;height:20px!important;color:#eee!important}
+ & #nav{grid-row:2!important;grid-column:1/-1!important}
+ & #view{padding:10px 16px 48px!important;display:flex!important;flex-direction:column!important;gap:12px!important;background:none!important}
+ & #view>#searchForm{display:flex!important;flex-direction:column!important;gap:10px!important;padding:0!important;margin:0!important;width:100%!important;box-shadow:none!important;background:none!important;border:none!important;overflow:visible!important;backdrop-filter:none!important}
+ & #view #searchForm .prospect-fields{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;padding:0!important;margin:0!important}
+ & #view #searchForm .rayus-suggest-field{
+ grid-column:1/-1!important;position:relative!important;padding:0!important;border:none!important;background:#1f1f22!important;border-radius:19px!important;min-width:0!important;
+ &:focus-within{z-index:20!important;box-shadow:inset 0 0 0 1px #86767c}
+ &>label{display:flex!important;align-items:center!important;flex-direction:row!important;gap:5px!important;font-size:0!important;padding:0 18px!important;height:65px!important;margin:0!important}
+ &>label:before{content:"Nicho:"!important;position:static!important;display:block!important;flex:none!important;width:auto!important;height:auto!important;transform:none!important;background:none!important;mask:none!important;font:400 15px var(--rs-face)!important;color:#afacaf!important;text-transform:none!important;letter-spacing:0!important;opacity:1!important}
+ &:nth-child(2)>label:before{content:"Cidade:"!important}
+ &>label:after{content:""!important;display:block!important;position:static!important;width:6px!important;height:6px!important;flex:none;border:solid #ccc!important;border-width:0 1.5px 1.5px 0!important;transform:rotate(45deg)!important}
+ &>label input{flex:1!important;width:0!important;min-width:0!important;padding:0!important;margin:0!important;border:0!important;background:none!important;color:#fafafa!important;font:400 16px var(--rs-face)!important;box-shadow:none!important}
+ & input::placeholder{color:#aba9ad!important;font-size:14px!important}
+ }
+ & #view #searchForm .rs-stats{display:block!important;grid-column:1/-1;color:#f5f2f3;background:radial-gradient(ellipse 95% 110% at 0 0,#967878 0%,#65494c 34%,transparent 83%),linear-gradient(105deg,#382729,#343235);border-radius:20px;padding:0 19px 24px;font:400 15px var(--rs-face)}
+ & #view #searchForm .rs-title{display:flex!important;width:100%!important;justify-content:space-between!important;align-items:center!important;font:400 16px var(--rs-face)!important;color:#fff!important;padding:0!important;height:62px!important;background:none!important;box-shadow:none!important;border:none!important}
+ & .rs-title:after{content:"";width:6px;height:6px;border:solid #eee;border-width:1.5px 1.5px 0 0;transform:rotate(-45deg)}
+ & .rs-title[aria-expanded=false]:after{transform:rotate(135deg)}
+ & .rs-stats:has([aria-expanded=false]){padding-bottom:0!important}
+ & .rs-counts,& .rs-progress{display:flex;justify-content:space-between;gap:5px}
+ & .rs-counts{font-size:13px;color:#d1c6c8;margin:11px 0 32px}
+ & .rs-counts b{display:block;font:400 16px var(--rs-face);margin-top:6px;color:#fff}
+ & .rs-track{margin-top:19px;height:4px;background:radial-gradient(circle,#ffffff65 1px,transparent 1.4px) left center/6px 4px}
+ & .rs-track i{display:block;height:100%;background:repeating-linear-gradient(90deg,#fff 0 28px,transparent 28px 32px,#fff 32px 37px,transparent 37px 41px);border-radius:3px}
+ & #view #searchForm .prospect-fields>label{background:#242427!important;padding:14px 12px!important;border-radius:17px!important;border:none!important;font-size:11px!important;line-height:1.3!important;color:#c5c3c5!important;justify-content:space-between!important}
+ & #view #searchForm .capture{grid-column:1/-1!important;border:0!important;background:#ece9eb!important;color:#211d20!important;height:49px!important;border-radius:16px!important;box-shadow:none!important;margin-top:4px!important}
+ & #view #searchForm .niche-chips,& #view .rayus-guide-banner{background:#202023!important;border:0!important;border-radius:16px!important;padding:13px!important}
+ }
+ &:not(.rs-menu) .shell:not([hidden]) .sidebar #nav,&:not(.rs-menu) .shell #rayusProfileBar{display:none!important}
+ &.rs-menu .shell #rayusProfileBar{display:flex!important;margin:0 16px 10px!important}
+ &.rg-results-mode:not(.rs-menu) .shell #view #searchForm .prospect-fields>label,&.rg-results-mode:not(.rs-menu) .shell #view #searchForm .niche-chips,&.rg-results-mode:not(.rs-menu) .shell #view #searchForm .capture{display:none!important}
+}
+}
+@media(max-width:599px){
+ body.capture-home.rs-mobile .shell:not([hidden]) .sidebar .rs-settings svg,
+ body.capture-home.rs-mobile .shell:not([hidden]) .sidebar #crmNotifications .crm-bell svg{color:#eceaed!important;stroke:currentColor!important;filter:none!important}
+ body.capture-home.rs-mobile .shell:not([hidden]) .sidebar #crmNotifications .crm-bell{background:#1d1d20!important}
+ body.capture-home.rs-mobile.rg-results-mode .shell:not([hidden]) .sidebar .rg-reference-back{display:grid!important;grid-column:1!important;justify-self:start!important;margin-left:57px!important;width:44px!important;background:none!important}
+ body.capture-home.rs-mobile.rg-results-mode .shell:not([hidden]) .sidebar .brand{display:grid!important}
+ body.capture-home.rs-mobile .shell #view #searchForm .prospect-fields>label{align-self:stretch!important;height:auto!important;min-height:105px!important}
+ body.capture-home.rs-mobile .shell #view #searchForm .rg-range{margin-top:auto!important;padding-top:6px}
+ body.capture-home.rs-mobile .shell #view #searchForm .capture:before{filter:brightness(.25)!important}
+ body.capture-home.rs-mobile .shell #view #searchForm .niche-chips button{background:#2c2c2f!important;color:#eee!important}
+ body.capture-home.rs-mobile .shell #view .results-header,
+ body.capture-home.rs-mobile .shell #view .results-panel>.notice,
+ body.capture-home.rs-mobile .shell #view .results-panel>.card{background:#222225!important;box-shadow:none!important;border:0!important;border-radius:18px!important}
+ body.capture-home.rs-mobile .shell #view .results-header{background:linear-gradient(115deg,#392d30,#29282a)!important}
+ body.capture-home.rs-mobile .shell #view #searchForm .rs-title:focus-visible,body.capture-home.rs-mobile .shell .rs-settings:focus-visible{outline:2px solid #fff!important}
+}
+</style>
+<script>
+/* Mobile search presentation. The existing form, results, nav and bell own their events. */
+(()=>{
+ const mobile=matchMedia('(max-width:599px)'),view=document.querySelector('#view'),side=document.querySelector('.sidebar');
+ if(!view||!side)return;
+ const settings=document.createElement('button');
+ settings.type='button';settings.className='rs-settings';
+ settings.setAttribute('aria-controls','nav rayusProfileBar');
+ settings.setAttribute('aria-label','Menu, perfil e opções de busca');
+ settings.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 3v5m0 4v9M12 3v10m0 4v4m7-18v4m0 4v10M2 10h6m1 5h6m1-6h6"/></svg>';
+ function menu(open){
+  document.body.classList.toggle('rs-menu',open);
+  settings.setAttribute('aria-expanded',String(open));
+ }
+ settings.onclick=()=>menu(!document.body.classList.contains('rs-menu'));
+ side.querySelector('#nav')?.addEventListener('click',()=>menu(false));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('rs-menu'))menu(false)});
+ function build(form){
+  const fields=form.querySelector('.prospect-fields');
+  const card=document.createElement('div');card.className='rs-stats';
+  card.innerHTML='<button type="button" aria-expanded="true" class="rs-title">Busca de clientes Rayus</button><div class="rs-body"><div class="rs-counts"><span>Empresas<b>0</b></span><span>WhatsApp<b>0</b></span><span>E-mail<b>0</b></span></div><div class="rs-progress">Meta de WhatsApps<span>0%</span></div><div class="rs-track"><i></i></div></div>';
+  card.firstElementChild.onclick=e=>{
+   const expanded=e.currentTarget.getAttribute('aria-expanded')==='true';
+   e.currentTarget.setAttribute('aria-expanded',String(!expanded));card.lastElementChild.hidden=expanded;
+  };
+  fields.querySelectorAll('.rayus-suggest-field')[1].after(card);
+  return card;
+ }
+ view.addEventListener('focusin',e=>{if(mobile.matches&&document.body.classList.contains('rg-results-mode')&&e.target.matches('#searchForm .rayus-suggest-field input'))menu(true)});
+ let last=null;
+ function update(){
+  const form=view.querySelector('#searchForm');
+  const active=mobile.matches&&view.dataset.rayusRoute==='search'&&!!form;
+  document.body.classList.toggle('rs-mobile',active);
+  if(!active){menu(false);settings.remove();last=null;return}
+  if(!settings.isConnected){menu(false);side.append(settings)}
+  const card=form.querySelector('.rs-stats')||build(form);
+  if(typeof liveResults==='undefined'||typeof selectedSearch==='undefined')return;
+  const live=liveResults.get(selectedSearch),rows=live?.results||[];
+  const goal=Number(state.searches.find(q=>q.id===selectedSearch)?.limit||form.elements.limit.value)||50;
+  const changed=last?.card!==card||last.live!==live||last.size!==rows.length||last.goal!==goal||last.rows!==rows;
+  if(!changed)return;
+  last={card,live,size:rows.length,goal,rows};
+  const wa=waCount(live),values=[rows.length,wa,rows.filter(x=>prospectEmail(x)).length];
+  card.querySelectorAll('b').forEach((b,i)=>b.textContent=values[i].toLocaleString('pt-BR'));
+  const percent=Math.min(100,Math.floor(100*wa/goal));
+  card.querySelector('.rs-progress span').textContent=percent+'%';
+  card.querySelector('.rs-track i').style.width=percent+'%';
+ }
+ let frame;
+ function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;update()})}
+ new MutationObserver(entries=>{if(entries.some(e=>e.target.closest?.('.results-panel')&&!e.target.closest?.('#rayusSearchCounter')))last=null;schedule()}).observe(view,{childList:true,subtree:true,attributes:true,attributeFilter:['data-rayus-route','data-count']});
+ mobile.addEventListener('change',schedule);
+ view.addEventListener('change',schedule);
+ schedule();
+})();
+</script>
 </body></html>
