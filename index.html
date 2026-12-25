@@ -1489,4 +1489,33 @@ html:has(#view #rxDesk),body:has(#view #rxDesk),body .shell:has(#view #rxDesk),b
 body #view #rxDesk .rxBar>button[data-radar]{background:linear-gradient(115deg,#242339,#342c50)!important;color:#f1efff!important;border:1px solid #918aff66!important;border-radius:14px!important;cursor:pointer}
 body #view #rxDesk .rxBar>button[data-radar]:hover{border-color:#afaaff!important}
 @media(max-width:540px){#view #rxDesk .cd-header .rxBar{width:100%;justify-content:flex-start;gap:6px}#view #rxDesk .cd-header .rxBar>[data-radar]{flex-basis:100%}}
-</style></body></html>
+</style><style id="rayus-compact-access">
+body #rayusAuth{box-sizing:border-box}
+body #rayusAuth .rayus-auth-wrap{width:min(100%,760px);min-height:0;border-radius:20px!important;grid-template-columns:1fr 1fr}
+body #rayusAuth .rayus-auth-intro{padding:32px}
+body #rayusAuth .login-brand{gap:7px}
+body #rayusAuth .login-brand img{width:27px;height:27px;border-radius:8px}
+body #rayusAuth .login-brand .rayus-wordmark{width:97px}
+body #rayusAuth .rayus-auth-intro h1{font-size:30px;line-height:1.15;letter-spacing:-.05em;margin:26px 0 0;text-wrap:balance}
+body #rayusAuth .rayus-auth-form{padding:32px;gap:9px;min-width:0}
+#rayusAuth #rayusAuthHeading{font-size:21px;font-weight:450;letter-spacing:-.04em;margin:0 0 7px}
+#rayusAuth #rayusAuthForm{gap:12px}
+#rayusAuth #rayusAuthForm label{font-size:12px;gap:5px;font-weight:450}
+#rayusAuth #rayusAuthForm :is(input:not([type=checkbox]),button[type=submit]){font-size:14px;min-height:40px;padding:9px 12px;border-radius:10px!important}
+#rayusAuth .rayus-auth-pass{position:relative}
+#rayusAuth #rayusAuthForm #rayusPassword{padding-right:74px}
+#rayusAuth #rayusShowPassword{position:absolute;right:3px;min-height:38px;font-size:12px}
+#rayusAuth .rxBio input{margin:0 4px 0 0;width:15px;height:15px}
+#rayusAuth .rayus-auth-nav button,#rayusAuth .access-more summary{font-size:12px;font-weight:400;padding:6px 0}
+#rayusAuth .access-more summary{color:#aaaabc}
+@media(max-width:760px){
+ body #rayusAuth .rayus-auth-wrap{grid-template-columns:1fr;width:min(100%,400px)}
+ body #rayusAuth .rayus-auth-intro{padding:23px 24px}
+ body #rayusAuth .rayus-auth-intro h1{font-size:clamp(21px,5.7vw,24px);margin:17px 0 0}
+ body #rayusAuth .rayus-auth-form{padding:22px 24px}
+ #rayusAuth #rayusAuthHeading{font-size:19px}
+ #rayusAuth #rayusAuthForm input:not([type=checkbox]){font-size:16px;min-height:44px}
+}
+@media(pointer:coarse){#rayusAuth #rayusAuthForm :is(input:not([type=checkbox]),button[type=submit]),#rayusAuth #rayusShowPassword{min-height:44px}}
+</style>
+</body></html>
