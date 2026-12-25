@@ -251,16 +251,16 @@
   }
  }
  function mount(){
-  const search=view.querySelector('#searchForm');
-  if(search&&window.RAYUS_PLAN?.id&&['start','pro','business','owner'].includes(window.RAYUS_PLAN.id)&&!window.RayusDemo&&!view.querySelector('[data-radar]')){
-   const launch=document.createElement('button');launch.type='button';launch.dataset.radar='';
-   launch.style.cssText='display:block;width:fit-content;max-width:100%;margin:8px 0 14px;padding:10px 17px;border-radius:14px;background:linear-gradient(115deg,#569eff29,#aa78ff30);border:1px solid #918aff55;color:inherit;font:inherit;font-size:14px;cursor:pointer';
-   launch.textContent='Radar de oportunidades  ↗';
-   launch.onclick=()=>{reset();tab=5;watch=readWatch();const q=state.searches.find(x=>x.id===selectedSearch);if(q)profile=q;else if(search.elements.niche.value.trim()&&search.elements.city.value.trim())profile=Object.fromEntries(new FormData(search));draw();box.showModal()};
-   search.after(launch);
-  }
   const bar=view.querySelector('.crm-desk .cd-header-actions');
   if(!bar){if(box.open)box.close();return}
+  const actions=view.querySelector('#rxDesk .cd-header .rxBar')||bar;
+  if(['start','pro','business','owner'].includes(window.RAYUS_PLAN?.id)&&!window.RayusDemo&&!actions.querySelector('[data-radar]')){
+   const launch=document.createElement('button');
+   launch.type='button';launch.dataset.radar='';launch.textContent='Radar de oportunidades';
+   launch.setAttribute('aria-haspopup','dialog');
+   launch.onclick=()=>{reset();tab=5;watch=readWatch();draw();box.showModal()};
+   actions.prepend(launch);
+  }
   if(bar.querySelector('[data-focus-hub]'))return;
   const b=document.createElement('button');b.type='button';b.className='cd-chip';b.dataset.focusHub='';b.textContent='Modo Foco';
   b.onclick=()=>{watch=readWatch();tab=0;reset();draw();box.showModal()};
