@@ -13,7 +13,7 @@
  button,input,select{font:inherit;font-size:13px;max-width:100%;border:1px solid #ffffff20;background:#25292e;color:inherit;padding:9px 12px;border-radius:11px;min-height:39px}button{cursor:pointer}button:hover,button:focus-visible{border-color:#a9a3ff}button[aria-pressed=true],.go{background:var(--rw-gradient);color:#131225}section div{flex:1 1 142px;background:#ffffff09;padding:14px;border-radius:14px;min-width:0}label{display:grid;gap:5px;flex:1 1 150px}form{align-items:end;margin:12px 0}em[role]{display:block;margin-bottom:6px}em{color:#c7c4ff;font-style:normal;font-size:13px}input,select{width:100%;min-width:0;color-scheme:dark}
  @media(max-width:520px){nav button{flex:auto;padding:8px}article div{flex-basis:100%}section div{flex-basis:42%}strong{font-size:16px}h2{font-size:19px}}
  </style>`;
- const tabs=['Modo Foco','Recuperar','Funil','Equipe','Mercado'];
+ const tabs=['Modo Foco','Recuperar','Funil','Equipe','Mercado','Radar'];
  let tab=0,page=0,query='',owner='',items=[],markets=[],edit=null;
  const btn=(a,t,i='',cls='')=>`<button type="button" class="${cls}" data-do="${a}" data-i="${i}">${esc(t)}</button>`;
  const stat=(t,v)=>'<div><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong></div>';
@@ -42,6 +42,78 @@
    (rows.length>12?'<nav>'+(page?btn('prev','Anterior'):'')+' '+(page+1)+' / '+Math.ceil(rows.length/12)+(rows.length>12*(page+1)?btn('next','Próxima'):'')+'</nav>':''):'<p>Nenhum registro nesta seleção.</p>';
  }
  const seller=l=>String(l.crmSeller||'').trim();
+ // Local radar. Keep only the filter and review dates, never contact data.
+ let targets=[],profile=null,detail=null,watch=null;
+ const key=()=> 'rayus:radar:v1:'+window.RAYUS_USER.id;
+ function readWatch(){
+  try{const w=JSON.parse(localStorage.getItem(key()));return w&&[1,7].includes(w.days)&&typeof w.niche==='string'&&typeof w.city==='string'&&Number.isFinite(w.next)?w:null}catch{return null}
+ }
+ function writeWatch(w){
+  try{if(w)localStorage.setItem(key(),JSON.stringify(w));else localStorage.removeItem(key());watch=w;return true}
+  catch{draw('O navegador não permitiu salvar a rotina.');return false}
+ }
+ const dueNow=w=>w&&Date.now()>=w.next;
+ const clean=v=>normText(String(v||'')).trim();
+ const words=v=>new Set(clean(v).split(/[^a-z0-9]+/).filter(x=>x.length>2&&!['das','dos','com','para','ltda'].includes(x)).map(x=>x.replace(/s$/,'')));
+ function score(x,q,p){
+  const reasons=[],tokens=words([x.activity,x.niche].join(' ')),wanted=[...words(p.niche)];
+  let total=0;
+  function add(n,s){total+=n;reasons.push(s+' +'+n)}
+  const hits=wanted.filter(w=>tokens.has(w)).length;
+  if(hits)add(Math.round(50*hits/wanted.length),'Atividade');
+  else if(clean(q.niche)===clean(p.niche))add(25,'Busca do segmento');
+  const city=clean(x.city),where=clean(p.city);
+  if(city&&[city,clean(x.city+' '+(x.uf||'')),clean(x.city+', '+(x.uf||'')),clean(x.city+' - '+(x.uf||''))].includes(where))add(30,'Cidade');
+  else if(where&&where===clean(q.city))add(15,'Região pesquisada');
+  if(phones(x).length)add(10,'Telefone');
+  if(prospectEmail(x))add(10,'E-mail');
+  return {total,reasons}
+ }
+ function candidates(p){
+  const unique=new Map();
+  return withProspectLookup(()=>{
+   for(const q of state.searches){
+    const cache=liveResults.get(q.id)||state.prospectCache[q.id];
+    for(const x of cache?.results||[]){
+     if(!x||x.demoMasked||x.consent==='no'||savedProspect(x)||stage(x)!=='Novo')continue;
+     const id=String(x.cnpj||'').replace(/\D/g,'')||clean(x.name||x.legalName)+'|'+clean(x.city);
+     if(id==='|'||unique.has(id))continue;
+     const rank=score(x,q,p);
+     if(!rank.reasons.some(s=>s.startsWith('Atividade')||s.startsWith('Busca')))continue;
+     unique.set(id,{x,q,...rank});
+    }
+   }
+   return [...unique.values()].sort((a,b)=>b.total-a.total)
+  })
+ }
+ function searchAgain(p){
+  if(pendingSearch){draw('Aguarde a busca atual terminar.');return}
+  box.close();location.hash='#search';render();
+  const f=document.getElementById('searchForm');if(!f)return;
+  const {niche,city,radius,limit}=f.elements;
+  delete niche.dataset.submittedNiche;niche.value=p.niche;city.value=p.city;
+  radius.value=p.radius||'20';if(!radius.value)radius.value='20';
+  if(p.limit&&[...limit.options].some(o=>o.value===String(p.limit)))limit.value=p.limit;
+  rayusSyncNational(f);switchSearchOnEdit();notify('Confira os filtros antes de buscar.');f.scrollIntoView({block:'center'});
+ }
+ function radar(){
+  const p=profile||watch||state.searches.find(q=>q.id===selectedSearch)||state.searches[0]||{};
+  if(detail){
+   const {x,q,reasons,total}=detail;
+   const facts=[['Razão social',x.legalName],['CNPJ',x.cnpj],['Atividade',x.activity],['CNAE',x.cnae],['Porte',x.size],['Localização',[x.address,x.city,x.uf].filter(Boolean).join(' · ')],['Telefone',phones(x).join(', ')],['E-mail',prospectEmail(x)],['Site',x.website],['Origem',[q.niche,q.city].join(' · ')]];
+   return btn('returnRadar','← Radar')+'<h3>'+esc(x.name||x.legalName)+'</h3><em>Rayus Score · '+total+'/100</em><p>'+esc(reasons.join(' · '))+'</p>'+
+    facts.filter(([,v])=>v).map(([k,v])=>'<article><small>'+k+'</small><div>'+esc(String(v))+'</div></article>').join('')+
+    '<h3>Pergunta para qualificar</h3><p>'+esc('Como vocês em '+(x.city||'sua região')+' resolvem hoje a questão de '+(state.prospectGuide?.offerTerm||'escolher fornecedores para '+p.niche)+'?')+'</p><nav>'+btn('add','Adicionar à lista','','go')+btn('like','Ver semelhantes')+'</nav>';
+  }
+  let html='<h3>Radar de oportunidades</h3><p>Compare as empresas das buscas disponíveis neste aparelho. Excluímos duplicatas e contatos já identificados no CRM.</p>';
+  if(watch)html+='<article><div><b>'+esc(watch.niche+' · '+watch.city)+'</b><small>'+(watch.days===1?'Diária':'Semanal')+' · '+(Number(watch.count)||0)+' na última revisão · '+(dueNow(watch)?'Revisão pendente':'Próxima revisão em '+new Date(watch.next).toLocaleDateString('pt-BR'))+'</small></div>'+btn('review','Revisar agora')+btn('stopWatch','Desativar')+'</article>';
+  html+='<form id="criteria"><label>Atividade<input name="niche" required maxlength="160" value="'+esc(p.niche||'')+'"></label><label>Cidade ou região<input name="city" required maxlength="140" value="'+esc(p.city||'')+'"></label><button class="go">Analisar</button></form>';
+  if(!p.niche||!p.city)return html+'<p>Informe seu perfil de cliente ou abra uma busca.</p>';
+  profile=p;targets=candidates(p);
+  return html+'<nav>'+btn('repeat','Preparar nova busca')+btn('daily','Revisão diária')+btn('weekly','Semanal')+'</nav><small>A rotina revisa a base local ao abrir a Rayus. Só “Buscar agora” inicia uma consulta e usa sua cota. Uma rotina por conta neste navegador.</small>'+
+   '<h3>'+targets.length+(targets.length===1?' oportunidade':' oportunidades')+' · Rayus Score</h3><p>Compatibilidade, não chance de venda. Até 50 pontos pela atividade, 30 pela localização e 20 pelos canais de contato. Abra a ficha para ver o cálculo.</p>'+
+   (targets.length?list(targets,({x,total},i)=>'<article><div><b>'+esc(x.name||x.legalName||'Empresa')+'</b><small>'+esc([x.activity,x.city,x.uf].filter(Boolean).join(' · '))+'</small></div><em>'+total+'/100</em>'+btn('inspect','Ver ficha',i)+'</article>'):'<p>Nenhuma empresa nova neste segmento. Prepare uma nova busca ou ajuste a atividade.</p>');
+ }
  function draw(msg=''){
   const rows=state.leads.filter(l=>l&&l.id),now=Date.now(),all=rows.map(l=>info(l,now));
   const open=all.filter(x=>active(x.l)),recover=open.filter(x=>x.stale),wins=rows.filter(won),loss=rows.filter(lost);
@@ -58,7 +130,7 @@
     if(live)html+='<p>Etapa '+c.step+' de '+c.total+' · intervalo de '+c.days+' dia(s). Registre a interação para avançar.</p><nav>'+btn('done',c.step===c.total?'Registrar e concluir':'Registrar e agendar próxima','','go')+btn('stop','Cancelar cadência')+'</nav>';
     else html+='<p>O próximo retorno entra na agenda. Cada interação confirmada libera o seguinte. Nenhuma mensagem é enviada.</p><form id="sequence"><label>Primeiro dia<input name="date" type="date" required min="'+crmDeskToday()+'" value="'+esc(l.crmFollowup>=crmDeskToday()?l.crmFollowup:crmDeskToday())+'"></label><label>Horário<input name="time" type="time" required value="'+esc(l.crmFollowupTime||'10:00')+'"></label><label>Intervalo em dias<input required name="days" type="number" min="1" max="90" value="3"></label><label>Retornos<input required name="total" type="number" min="1" max="12" value="3"></label><button class="go">'+(l.crmFollowup?'Substituir retorno':'Agendar')+'</button></form>';
    }
-  }else if(tab===2){
+  }else if(tab===5){html=radar()}else if(tab===2){
    const stages=groups(rows,crmStage),bottleneck=groups(recover.map(x=>x.l),crmStage)[0];
    html='<section>'+stat('Em aberto',rows.length-wins.length-loss.length)+stat('Vendas',wins.length)+stat('Perdas',loss.length)+stat('Vendas / encerrados',rate(wins.length,wins.length+loss.length))+'</section><p>'+(bottleneck?'Etapa com mais pendências · '+esc(bottleneck[0])+' · '+bottleneck[1].length:'Sem retornos em risco.')+'</p><h3>Distribuição atual</h3>'+
     stages.map(([s,g])=>'<article><div>'+esc(s)+' · '+g.length+'<small>'+rate(g.length,rows.length)+' da carteira · '+g.filter(l=>pipelineValue(l)===null).length+' sem valor</small></div>'+value(g)+'</article>').join('')+
@@ -76,12 +148,12 @@
     html+='<form id="goal"><label>Meta mensal de vendas · '+esc(owner.slice(1))+'<input name="goal" type="number" min="1" max="1000000" placeholder="Sem meta" value="'+esc(state.crmSellerGoals?.[key]||'')+'"></label><button>Salvar meta</button></form><small>Contam as vendas com data de conclusão neste mês. Deixe vazio para remover a meta.</small>';
    }
    items=(tab===3?all:tab?recover:open.filter(x=>x.rank!==6)).filter(({l})=>(!owner||seller(l)===owner.slice(1))&&pipelineMatches(l,query)).sort((a,b)=>a.rank-b.rank||a.due-b.due||Number(consent(b.l))-Number(consent(a.l))||(pipelineValue(b.l)||0)-(pipelineValue(a.l)||0));
-   html+='<form id="search"><label>Filtrar contatos<input name="q" value="'+esc(query)+'" placeholder="Nome, nicho ou cidade"></label><button>Filtrar</button>'+((owner||query)?btn('reset','Limpar filtros'):'')+'</form><small>'+items.length+' contatos'+(owner?' · '+esc(owner.slice(1)||'Sem responsável'):'')+'</small>'+
-    list(items,({l,reason,next},i)=>'<article><div><b>'+esc(l.name||'Contato')+'</b><small>'+esc([crmStage(l),seller(l),pipelineValue(l)!==null?money(pipelineValue(l)):''].filter(Boolean).join(' · '))+'</small>'+(active(l)?'<em>'+esc(reason)+'</em><p>'+esc(next)+'</p>':'')+'</div>'+btn('edit',active(l)?'Cadência e responsável':'Responsável',i)+btn('open','Abrir',i,'go')+'</article>');
+   html+='<form id="search"><label>Filtrar contatos<input name="q" value="'+esc(query)+'" placeholder="Nome, nicho ou cidade"></label><button>Filtrar</button>'+((owner||query)?btn('reset','Limpar filtros'):'')+'</form><small>'+items.length+(items.length===1?' contato':' contatos')+(owner?' · '+esc(owner.slice(1)||'Sem responsável'):'')+'</small>'+
+    list(items,({l,reason,next},i)=>'<article><div><b>'+esc(l.name||'Contato')+'</b><small>'+esc([crmStage(l),seller(l),pipelineValue(l)!==null?money(pipelineValue(l)):''].filter(Boolean).join(' · '))+'</small>'+(active(l)?'<em>'+esc(reason)+'</em><p>'+esc(next)+'</p>':'')+'</div>'+(l.niche&&l.city?btn('findLike','Semelhantes',i):'')+(tab===1&&consent(l)?btn('draft','Preparar retorno',i):'')+btn('edit',active(l)?'Cadência e responsável':'Responsável',i)+btn('open','Abrir',i,'go')+'</article>');
   }
   root.innerHTML=css+'<main><header><h2>Inteligência comercial</h2>'+btn('close','Fechar')+'</header><nav>'+tabs.map((t,i)=>'<button data-do="tab" data-i="'+i+'" aria-pressed="'+(i===tab)+'">'+t+'</button>').join('')+'</nav><em role="status">'+esc(msg)+'</em>'+html+'</main>';
  }
- function reset(){owner=query='';page=0;edit=null}
+ function reset(){profile=detail=null;targets=[];owner=query='';page=0;edit=null}
  function commit(patch,msg){
   if(!state.leads.includes(edit)){reset();draw('Contato atualizado. Abra novamente.');return}
   if(crmCommit(edit,patch,msg))draw(msg);else draw('Não foi possível salvar.');
@@ -93,6 +165,10 @@
  root.addEventListener('submit',e=>{
   e.preventDefault();
   const f=e.target,v=Object.fromEntries(new FormData(f));
+  if(f.id==='criteria'){
+   if(!v.niche.trim()||!v.city.trim())return;
+   profile={niche:v.niche.trim(),city:v.city.trim()};page=0;draw();return;
+  }
   if(f.id==='search'){query=v.q.trim();page=0;draw();return}
   if(f.id==='goal'&&owner.length>1){
    const key=JSON.stringify([crmDeskToday().slice(0,7),owner.slice(1)]),prev=state.crmSellerGoals;
@@ -111,6 +187,33 @@
   const b=e.target.closest('[data-do]');if(!b)return;
   const i=+b.dataset.i;
   switch(b.dataset.do){
+   case 'draft':{
+    const l=items[i].l;
+    if(!active(l)||!consent(l))return;
+    const article=b.closest('article');
+    let draft=article.querySelector('textarea');
+    if(!draft){draft=document.createElement('textarea');draft.setAttribute('aria-label','Rascunho de retorno');draft.style.cssText='width:100%;min-height:110px;background:#ffffff0a;color:inherit;font:inherit;padding:10px;border:1px solid #ffffff30;border-radius:12px';draft.value=crmSuggestedMessage(l,[]);article.append(draft)}
+    draft.focus();draft.select();return;
+   }
+   case 'findLike':{
+    const l=items[i].l;reset();profile={niche:l.niche,city:l.city};tab=5;break;
+   }
+   case 'inspect':detail=targets[i];break;
+   case 'returnRadar':detail=null;break;
+   case 'like':profile={niche:detail.x.activity||profile.niche,city:detail.x.city||profile.city};page=0;detail=null;break;
+   case 'add':{const x=detail.x;box.close();saveProspect(x);return}
+   case 'repeat':searchAgain(profile);return;
+   case 'review':profile=watch;page=0;
+    if(!writeWatch({...watch,next:Date.now()+watch.days*86400000,count:candidates(watch).length}))return;
+    break;
+   case 'stopWatch':if(!writeWatch(null))return;break;
+   case 'daily':case 'weekly':{
+    const days=b.dataset.do==='daily'?1:7;
+    const {niche,city,radius,limit}=profile;
+    if(watch&&!confirm('Substituir a rotina atual por esta revisão?'))return;
+    if(!writeWatch({niche,city,radius,limit,days,next:Date.now()+days*86400000,count:targets.length}))return;
+    draw('Rotina salva neste navegador.');return;
+   }
    case 'close':box.close();return;
    case 'tab':reset();tab=i;break;
    case 'prev':page--;break;
@@ -137,13 +240,38 @@
   draw();
  });
  box.addEventListener('close',()=>{reset();items=[];markets=[];root.replaceChildren()});
+ function checkRoutine(){
+  if(!window.RAYUS_USER?.id||window.RayusDemo||!['start','pro','business','owner'].includes(window.RAYUS_PLAN?.id)||document.hidden||typeof state==='undefined'||!state?.searches)return;
+  watch=readWatch();
+  if(dueNow(watch)&&!pendingSearch){
+   const count=candidates(watch).length;
+   try{watch={...watch,count,next:Date.now()+watch.days*86400000};localStorage.setItem(key(),JSON.stringify(watch))}
+   catch{return}
+   notify('Radar · '+count+(count===1?' oportunidade em ':' oportunidades em ')+watch.niche+'. Abra o Radar para revisar.');
+  }
+ }
  function mount(){
+  const search=view.querySelector('#searchForm');
+  if(search&&window.RAYUS_PLAN?.id&&['start','pro','business','owner'].includes(window.RAYUS_PLAN.id)&&!window.RayusDemo&&!view.querySelector('[data-radar]')){
+   const launch=document.createElement('button');launch.type='button';launch.dataset.radar='';
+   launch.style.cssText='display:block;width:fit-content;max-width:100%;margin:8px 0 14px;padding:10px 17px;border-radius:14px;background:linear-gradient(115deg,#569eff29,#aa78ff30);border:1px solid #918aff55;color:inherit;font:inherit;font-size:14px;cursor:pointer';
+   launch.textContent='Radar de oportunidades  ↗';
+   launch.onclick=()=>{reset();tab=5;watch=readWatch();const q=state.searches.find(x=>x.id===selectedSearch);if(q)profile=q;else if(search.elements.niche.value.trim()&&search.elements.city.value.trim())profile=Object.fromEntries(new FormData(search));draw();box.showModal()};
+   search.after(launch);
+  }
   const bar=view.querySelector('.crm-desk .cd-header-actions');
   if(!bar){if(box.open)box.close();return}
   if(bar.querySelector('[data-focus-hub]'))return;
   const b=document.createElement('button');b.type='button';b.className='cd-chip';b.dataset.focusHub='';b.textContent='Modo Foco';
-  b.onclick=()=>{tab=0;reset();draw();box.showModal()};
+  b.onclick=()=>{watch=readWatch();tab=0;reset();draw();box.showModal()};
   bar.prepend(b);
  }
- new MutationObserver(mount).observe(view,{childList:true});mount();
+ let checked=false;
+ function refresh(){
+  mount();
+  if(!checked&&window.RAYUS_USER?.id&&typeof state!=='undefined'&&state){checked=true;setTimeout(checkRoutine,1200)}
+ }
+ document.addEventListener('visibilitychange',checkRoutine);
+ setInterval(checkRoutine,300000);
+ new MutationObserver(refresh).observe(view,{childList:true});refresh();
 })();
