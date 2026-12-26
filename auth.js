@@ -2,6 +2,8 @@
 (()=>{
  const auth=document.getElementById('rayusAuth'),shell=document.querySelector('.shell'),form=document.getElementById('rayusAuthForm'),email=document.getElementById('rayusEmail'),password=document.getElementById('rayusPassword'),heading=document.getElementById('rayusAuthHeading'),intro=document.getElementById('rayusAuthIntro'),submit=document.getElementById('rayusAuthSubmit'),notice=document.getElementById('rayusAuthNotice'),emailRow=document.getElementById('rayusEmailRow'),passwordRow=document.getElementById('rayusPasswordRow');
  let mode='login',signup=false,started=false,busy=false,user=null,sessionTimer,sessionIdentity=null;
+ let closerInvite=/^#convite=(novo|login)-([a-f0-9]{64})$/.exec(location.hash);
+ if(closerInvite)history.replaceState(null,'',location.pathname);
  form.noValidate=true;
  // Device-local vault. Only the platform authenticator can derive its key.
  const bioBox=document.createElement('div'),bioKey='rayus.deviceLogin.v1';
@@ -71,7 +73,7 @@
  }
  async function signIn(requested,secret,enroll){
   const proof=window.RayusBrowser.begin();
-  const r=await api('login',{email:requested,password:secret},{'X-Rayus-Browser':proof});
+  const r=await api('login',{email:requested,password:secret,closerToken:closerInvite?.[2]},{'X-Rayus-Browser':proof});
   password.value='';
   if(!r.user?.id||r.user.email.toLowerCase()!==requested)throw Error('A conta retornada não corresponde ao e-mail informado.');
   window.RayusBrowser.remember(r.user.id,proof);
@@ -79,6 +81,7 @@
    try{await enableDevice(requested,secret);deviceControls()}
    catch{window.alert('Não foi possível ativar o acesso rápido. Seu login com senha continua disponível.')}
   }
+  if(closerInvite){closerInvite=null;history.replaceState(null,'','/#closers')}
   await enter(r.user);
  }
  (async()=>{
@@ -181,7 +184,7 @@
   user=x.user;return true;
  })().finally(()=>{sessionRecovery=null;});return sessionRecovery;}window.RayusRefreshSession=recoverSession;
  const checkBilling=()=>fetch('/api/billing?action=status',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)}).then(async b=>({ok:b.ok,data:await b.json()})).catch(()=>null);
- async function verifyBillingAccess(){const d=await checkBilling();if(!sameBrowserSession())throw invalidSession();if(!d?.ok||!d.data.available)return;const id=d.data.owner?'owner':d.data.plan||'start';if(!d.data.active&&!d.data.owner){resetForAccessChange('/checkout.html');return;}if(id!==window.RAYUS_PLAN?.id)resetForAccessChange();}
+ async function verifyBillingAccess(){const d=await checkBilling();if(!sameBrowserSession())throw invalidSession();if(!d?.ok||!d.data.available)return;const id=d.data.owner?'owner':d.data.plan||'start';if(!d.data.active&&!d.data.owner){resetForAccessChange('/checkout.html');return;}if(id!==window.RAYUS_PLAN?.id||!!d.data.closer!==!!window.RAYUS_PLAN?.closer)resetForAccessChange();}
  async function verifyVisibleSession(force=false){
   if(!started||!user||accessChanging)return;
   if(!sameBrowserSession()){resetForAccessChange();return;}
@@ -211,7 +214,8 @@
   if(!sameBrowserSession()){resetForAccessChange();return;}
   if(!decision?.ok||!decision.data?.available){started=false;showAuth();message('Sua conta foi autenticada, mas não foi possível verificar o acesso agora. Atualize a página para continuar sem criar outra conta.','error');return;}
   if(!decision.data.active&&!decision.data.owner){shell.hidden=true;shell.inert=true;location.replace('/checkout.html');return;}
-  window.RAYUS_PLAN=Object.freeze({id:decision.data.owner?'owner':decision.data.plan||'start',active:!!decision.data.active,owner:!!decision.data.owner});
+  window.RAYUS_PLAN=Object.freeze({id:decision.data.owner?'owner':decision.data.plan||'start',active:!!decision.data.active,owner:!!decision.data.owner,closer:decision.data.closer===true});
+  if(decision.data.closer&&!location.hash)history.replaceState(null,'','/#closers');
   // Render the static chrome immediately; do not show a second loading screen.
   // Keep all controls inert until the validated workspace and app are ready.
   if(shell.dataset.startupPreview!=='true')window.RayusStartup?.showAuthenticatedFrame();
@@ -231,7 +235,7 @@
  let tokenHash='',tokenType='',recoveryToken='',linkSession=null;
  form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;if(!emailRow.hidden){email.value=email.value.trim();if(!email.validity.valid){message('Digite um e-mail válido para continuar.','error');email.focus();return;}}if(!passwordRow.hidden&&(!password.value||(['signup','password'].includes(mode)&&password.value.length<10))){message(mode==='login'?'Digite sua senha.':'Escolha uma senha de pelo menos 10 caracteres.','error');password.focus();return;}setBusy(true);message(mode==='recover'?'Solicitando o link de recuperação…':'');try{
   if(mode==='login'){await signIn(email.value.trim().toLowerCase(),password.value,activateDevice?.checked)}
-  else if(mode==='signup'||mode==='recover'||mode==='resend'){const r=await api(mode,{email:email.value.trim(),...(mode==='signup'?{password:password.value}:{})});password.value='';if(mode==='signup')setMode('login');message(r.message,'ok');}
+  else if(mode==='signup'||mode==='recover'||mode==='resend'){const r=await api(mode,{email:email.value.trim(),...(mode==='signup'?{password:password.value,closerToken:closerInvite?.[2]}:{})});password.value='';if(mode==='signup'){closerInvite=null;signup=false;setMode('login');}message(r.message,'ok');}
   else if(mode==='confirm'){const r=linkSession?await api('complete-link',linkSession):await api('confirm',{token_hash:tokenHash,type:tokenType});tokenHash='';linkSession=null;if(r.recovery){recoveryToken=r.recoveryToken||'';if(!recoveryToken)throw Error('Solicite um novo link de recuperação.');setMode('password');}else{if(window.RayusBrowser.identity()){location.replace(location.pathname);return;}email.value=r.email||'';setMode('login');message('E-mail confirmado. Entre com a sua senha.','ok');}}
   else if(mode==='password'){if(recoveryToken){const r=await api('recovery-password',{password:password.value,access_token:recoveryToken});recoveryToken='';password.value='';if(window.RayusBrowser.identity()){location.replace(location.pathname);return;}email.value=r.email||'';setMode('login');message('Senha atualizada. Entre com sua nova senha.','ok');}else{await api('password',{password:password.value});password.value='';const r=await api('session');await enter(r.user);}}
  }catch(e){message(e.name==='TimeoutError'||e.name==='AbortError'?'A solicitação demorou demais. Confira seu e-mail antes de tentar novamente.':e.message,'error');}finally{setBusy(false);}});
@@ -242,5 +246,15 @@
  window.addEventListener('storage',e=>{if((e.key===window.RayusBrowser.key||e.key===null)&&started&&user&&!sameBrowserSession())resetForAccessChange();});
  window.addEventListener('focus',()=>void verifyVisibleSession());document.addEventListener('visibilitychange',()=>void verifyVisibleSession());
  window.addEventListener('online',()=>void verifyVisibleSession(true));
- (async()=>{try{const h=new URLSearchParams(location.hash.slice(1));if(h.has('access_token')||h.has('refresh_token')||h.has('error')||h.has('error_code')){history.replaceState(null,'',location.pathname+location.search);if(h.get('type')==='recovery'&&h.get('access_token')){recoveryToken=h.get('access_token');showAuth();setMode('password');return;}if(['signup','email','magiclink'].includes(h.get('type'))&&h.get('access_token')&&h.get('refresh_token')){linkSession={access_token:h.get('access_token'),refresh_token:h.get('refresh_token')};tokenType='email';showAuth();setMode('confirm');return;}if(h.has('error')||h.has('error_code')){setMode('login');showAuth();message('Link inválido ou expirado. Solicite um novo e-mail de recuperação.','error');return;}}const p=new URLSearchParams(location.search);if(p.get('mode')==='switch'){try{sessionStorage.removeItem('rayus.checkout.email')}catch{}history.replaceState(null,'',location.pathname+location.hash);}const preflight=window.RayusStartup?.take()||null,r=await initialSession(preflight);signup=r.signup===true;tokenHash=p.get('token_hash')||'';tokenType=p.get('type')||'';if(tokenHash&&['email','recovery'].includes(tokenType)){history.replaceState(null,'',location.pathname+location.hash);showAuth();setMode('confirm');return;}if(r.user&&window.RayusBrowser.identity()?.id===r.user.id){await enter(r.user,preflight,r.startupAccess);return;}if(window.RayusBrowser.identity()){try{const s=await api('refresh',{});if(s.user&&window.RayusBrowser.identity()?.id===s.user.id){await enter(s.user);return;}}catch{}}setMode(p.get('mode')==='recover'?'recover':p.get('mode')==='resend'||p.get('next')==='resend'?'resend':'login');showAuth();}catch{setMode(new URLSearchParams(location.search).get('mode')==='recover'?'recover':'login');showAuth();message('Não foi possível verificar sua sessão. Tente entrar novamente.','error');}finally{document.getElementById('rayusAuthLoading').hidden=true;}})();
+ (async()=>{try{
+ if(closerInvite){
+  signup=closerInvite[1]==='novo';showAuth();setMode(signup?'signup':'login');
+  heading.textContent=signup?'Crie seu acesso de closer':'Acesso de closer';
+  intro.textContent='Use o e-mail que recebeu o convite e crie uma senha de pelo menos 10 caracteres.';
+  submit.textContent=signup?'Criar acesso':'Entrar e aceitar convite';
+  document.getElementById('rayusAuthNav').hidden=true;
+  if(!signup)message('Use o e-mail convidado e sua senha atual da Rayus.','ok');
+  return;
+ }
+ const h=new URLSearchParams(location.hash.slice(1));if(h.has('access_token')||h.has('refresh_token')||h.has('error')||h.has('error_code')){history.replaceState(null,'',location.pathname+location.search);if(h.get('type')==='recovery'&&h.get('access_token')){recoveryToken=h.get('access_token');showAuth();setMode('password');return;}if(['signup','email','magiclink'].includes(h.get('type'))&&h.get('access_token')&&h.get('refresh_token')){linkSession={access_token:h.get('access_token'),refresh_token:h.get('refresh_token')};tokenType='email';showAuth();setMode('confirm');return;}if(h.has('error')||h.has('error_code')){setMode('login');showAuth();message('Link inválido ou expirado. Solicite um novo e-mail de recuperação.','error');return;}}const p=new URLSearchParams(location.search);if(p.get('mode')==='switch'){try{sessionStorage.removeItem('rayus.checkout.email')}catch{}history.replaceState(null,'',location.pathname+location.hash);}const preflight=window.RayusStartup?.take()||null,r=await initialSession(preflight);signup=r.signup===true;tokenHash=p.get('token_hash')||'';tokenType=p.get('type')||'';if(tokenHash&&['email','recovery'].includes(tokenType)){history.replaceState(null,'',location.pathname+location.hash);showAuth();setMode('confirm');return;}if(r.user&&window.RayusBrowser.identity()?.id===r.user.id){await enter(r.user,preflight,r.startupAccess);return;}if(window.RayusBrowser.identity()){try{const s=await api('refresh',{});if(s.user&&window.RayusBrowser.identity()?.id===s.user.id){await enter(s.user);return;}}catch{}}setMode(p.get('mode')==='recover'?'recover':p.get('mode')==='resend'||p.get('next')==='resend'?'resend':'login');showAuth();}catch{setMode(new URLSearchParams(location.search).get('mode')==='recover'?'recover':'login');showAuth();message('Não foi possível verificar sua sessão. Tente entrar novamente.','error');}finally{document.getElementById('rayusAuthLoading').hidden=true;}})();
 })();

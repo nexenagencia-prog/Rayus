@@ -171,11 +171,17 @@ module.exports=async(req,res)=>{
   if(action==='status'&&req.method==='GET'){
    if(env.RAYUS_OWNER_ID===user.id)return res.status(200).json({available:true,active:true,owner:true,plan:'business',activeUntil:null});
    const adminRole=await require('../lib/rayus-admin').role(user.id).catch(()=>null);if(adminRole==='support')return res.status(200).json({available:true,active:true,owner:false,plan:'support',activeUntil:null});
+   const closer=await require('../lib/closer-access').enabled(user).catch(()=>null);
+   if(closer){
+    const paid=(await orders(user.id)).filter(active).sort((a,b)=>Date.parse(b.active_until)-Date.parse(a.active_until))[0];
+    return res.status(200).json({available:true,active:true,owner:false,closer:true,plan:complimentaryPlan(user)||(paid?entitlement(orderPlan(paid).id):'start'),activeUntil:paid?.active_until||null,canRenew:false,current:null});
+   }
    const grant=complimentaryPlan(user);if(grant)return res.status(200).json({available:true,active:true,activeUntil:null,plan:grant,complimentary:true,annualAmountCents:null,next:null,canRenew:false,current:null,owner:false});
    if(!ready())return res.status(200).json({available:false,active:false});
    const existing=await orders(user.id);if(!existing.some(active)){const prior=existing.some(o=>o.kind==='intro'&&o.approved_at),candidates=[];for(const plan of Object.keys(PLANS)){if(prior&&plan==='start')continue;const guest=await guestOrder(req,plan,plan==='r0'?'monthly':'intro');if(guest&&guest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(guest);if(active(r.o))candidates.push(r.o);}}for(const plan of ['start','pro','business']){const annualGuest=await guestOrder(req,plan,'annual');if(annualGuest&&annualGuest.guest_email===user.email.toLowerCase()){const r=await refreshOrder(annualGuest);if(active(r.o))candidates.push(r.o);}}if(candidates.length===1)await update(candidates[0].id,{user_id:user.id,guest_claim_hash:null,...(prior&&candidates[0].kind==='intro'?{kind:'monthly'}:{})},'&user_id=is.null');}
    let rows=await orders(user.id);const pending=rows.find(o=>['creating','pending'].includes(o.state));let current=null;if(pending){const r=await refreshOrder(pending);current=await view(r.o,r.p);rows=rows.map(o=>o.id===r.o.id?r.o:o);}
    const paid=rows.filter(active).sort((a,b)=>Date.parse(b.active_until)-Date.parse(a.active_until))[0],intro=rows.find(o=>o.kind==='intro'&&o.approved_at),last=rows.filter(o=>o.state==='approved'&&o.approved_at).sort((a,b)=>Date.parse(b.approved_at)-Date.parse(a.approved_at))[0],plan=entitlement(orderPlan(paid||last||intro).id);
+   if(!paid&&closer===null)return res.status(503).json({available:false});
    return res.status(200).json({available:true,active:!!paid,activeUntil:paid?.active_until||null,plan,annualAmountCents:plan==='start'?(intro&&intro.plan!=='z01'?annualPrice(intro):PLANS.start.annual):null,next:current?.kind||(plan!=='start'?'monthly':intro?'annual':'intro'),canRenew:plan==='start'&&!!intro&&!paid&&intro.state==='approved',current,owner:env.RAYUS_OWNER_ID===user.id});
   }
   if(action!=='create'||req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json'))return res.status(405).json({error:'Solicitação inválida.'});

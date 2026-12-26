@@ -227,7 +227,8 @@ module.exports=async(req,res)=>{
    if(!validEmail(b.email)||typeof b.password!=='string'||!b.password||b.password.length>128)return res.status(400).json({error:'Informe e-mail e senha válidos.'});
    const r=await request('token?grant_type=password','POST',{email:b.email.trim().toLowerCase(),password:b.password});
    if(!r.ok||!r.data.user?.email_confirmed_at)return res.status(r.status===429?429:401).json({error:r.status===429?'Muitas tentativas. Aguarde alguns instantes.':r.data?.code==='email_not_confirmed' || r.data?.error_code==='email_not_confirmed'?'Confirme seu e-mail antes de entrar. Use Reenviar confirmação se não recebeu o link.':'E-mail ou senha inválidos, ou conta não confirmada. Se acabou de contratar, confirme o e-mail ou solicite a recuperação.'});
-   if(String(r.data.user.email||'').toLowerCase()!==b.email.trim().toLowerCase())return res.status(401).json({error:'Identidade da conta não corresponde ao login.'});setSession(req,res,r.data);return res.status(200).json({user:info(r.data.user)});
+   if(String(r.data.user.email||'').toLowerCase()!==b.email.trim().toLowerCase())return res.status(401).json({error:'Identidade da conta não corresponde ao login.'});if(action==='login'&&b.closerToken&&!await require('../lib/closer-access').accept(r.data.user,b.closerToken))return res.status(403).json({error:'Convite inválido, já utilizado ou destinado a outra conta. Se já aceitou, entre pelo login normal.'});
+   setSession(req,res,r.data);return res.status(200).json({user:info(r.data.user)});
   }
   if(action==='refresh'){const bind=binding(req,'refresh'),refresh=cookie(req,refreshName);if(!bind||!refresh)return res.status(401).json({error:'Entre novamente neste navegador.'});const r=await request('token?grant_type=refresh_token','POST',{refresh_token:refresh});if(r.status===429||r.status>=500||(r.ok&&!r.data.user?.id))return res.status(503).json({error:'A conexão da RAYUS está temporariamente indisponível. Tente novamente.'});if(!r.ok||!r.data.user?.email_confirmed_at||r.data.user.id!==bind.id)return res.status(401).json({error:'Sessão encerrada. Entre novamente.'});setSession(req,res,r.data);return res.status(200).json({user:info(r.data.user)});}
   if(action==='logout'){const token=cookie(req,cookieName);if(token&&binding(req,'access'))await request('logout?scope=local','POST',{},token).catch(()=>{});clearSession(res);return res.status(200).json({ok:true});}
@@ -252,6 +253,13 @@ module.exports=async(req,res)=>{
    }
    if(!validEmail(b.email))return res.status(400).json({error:'Informe um e-mail válido.'});
    if(action==='signup'&&(typeof b.password!=='string'||b.password.length<10||b.password.length>128))return res.status(400).json({error:'Escolha uma senha de 10 a 128 caracteres.'});
+   if(action==='signup'&&b.closerToken){
+    const email=b.email.trim().toLowerCase();
+    if(!await require('../lib/closer-access').check(b.closerToken,email))return res.status(403).json({error:'Convite expirado, utilizado ou destinado a outro e-mail.'});
+    const r=await request('signup?redirect_to='+encodeURIComponent('https://rayus.space/'),'POST',{email,password:b.password,data:{rayus_closer_claim:b.closerToken}});
+    if(!r.ok)return res.status(400).json({error:'Não foi possível criar o acesso. Confira o convite e tente novamente.'});
+    return res.json({ok:true,message:'Confirme o e-mail da Rayus e entre com a senha escolhida. Se já confirmou, faça login.'});
+   }
    const claim=action==='signup'?await approvedCheckout(req,b.email.trim(),b.plan===undefined?'start':b.plan):null;if(action==='signup'&&!claim)return res.status(402).json({error:'Confirme o pagamento do seu plano antes de criar sua conta.'});
    const url='https://rayus.space/';
    const path=(action==='signup'?'signup':'recover')+'?redirect_to='+encodeURIComponent(url);

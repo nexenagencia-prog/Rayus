@@ -7,6 +7,9 @@ const day=x=>new Date(x).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo
 const btn=(label,action,key='',primary=false)=>`<button type="button" data-action="${action}" data-key="${key}" class="${primary?'primary':''}">${label}</button>`;
 const opts=(pairs,value)=>pairs.map(([k,v])=>`<option value="${esc(k)}" ${k===value?'selected':''}>${esc(v)}</option>`).join('');
 const field=(label,name,v='',type='text',extra='required')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(v)}" ${extra}></label>`;
+const embedded=window.parent!==window&&new URLSearchParams(location.search).has('integrado');
+if(embedded)document.body.classList.add('embedded');
+let first=true;
 let data,tab='Resumo',who='',period='Tudo',timer,busy=false;
 function notice(message){clearTimeout(timer);document.querySelector('#toast').textContent=message;timer=setTimeout(()=>noticeClear(),4500)}
 function noticeClear(){document.querySelector('#toast').textContent=''}
@@ -15,10 +18,11 @@ async function api(body,action='commercial',headers={}){
  const d=await r.json();if(!r.ok){if(action==='commercial'&&[401,403].includes(r.status)){data=null;modal.close();login(d.error);return null}throw Error(d.error||'Tente novamente.')}return d;
 }
 function login(msg='Use o e-mail e a senha da sua conta Rayus.'){
+ if(embedded){account.innerHTML='';main.innerHTML='<p>'+esc(msg)+'</p><a href="/" target="_top">Voltar à Rayus</a>';return}
  account.innerHTML=RayusBrowser.identity()?btn('Sair','logout'):'';
  main.innerHTML=`<form class="panel login" data-op="login"><h1>Portal <span class="shine">comercial</span></h1><p>${esc(msg)}</p>${field('E-mail','email','','email','required autocomplete="username"')}${field('Senha','password','','password','required autocomplete="current-password"')}<button class="primary">Entrar</button><small>Acesso exclusivo para o administrador e vendedores habilitados.</small></form>`;
 }
-async function refresh(){const d=await api({op:'read'});if(d){data=d;render()}}
+async function refresh(){const d=await api({op:'read'});if(d){data=d;if(first&&d.owner&&new URLSearchParams(location.search).has('equipe'))tab='Equipe';first=false;render()}}
 const person=id=>data.team.find(c=>c.id===id),deal=id=>data.crm.find(d=>d.id===id);
 const sum=(rows,k)=>rows.reduce((a,r)=>a+r[k],0);
 const won=d=>data.sales.some(s=>s.deal_id===d.id&&s.state==='approved');
@@ -31,10 +35,10 @@ function render(){
  const rows=sales.filter(s=>within(s)&&(!who||deal(s.deal_id)?.seller===who)).sort((a,b)=>Date.parse(b.approved_at)-Date.parse(a.approved_at));
  const active=rows.filter(s=>s.state==='approved'&&s.deal_id),by=status=>sum(rows.filter(s=>s.status===status),'commission');
  const members=team.filter(c=>c.enabled).map(c=>[c.id,c.name]);
- account.innerHTML=`<small>${owner?'Administrador':esc(team[0].name)}</small>${btn('Atualizar','refresh')}${btn('Sair','logout')}`;
+ account.innerHTML=`<small>${owner?'Administrador':esc(team[0].name)}</small>${btn('Atualizar','refresh')}${embedded?'':btn('Sair','logout')}`;
  const tabs=['Resumo','CRM','Vendas',...(owner?['Equipe']:[])];
  let html=`<div class="row spread"><nav>${tabs.map(t=>`<button class="${t===tab?'active':''}" data-action="tab" data-key="${t}">${t}</button>`).join('')}</nav>
- ${tab==='Equipe'||!members.length?owner?btn('+ Vendedor','seller','',true):'':btn('+ Oportunidade','deal','',true)}</div>
+ ${tab==='Equipe'||!members.length?owner?btn('+ Convidar closer','invite','',true):'':btn('+ Oportunidade','deal','',true)}</div>
  <div class="row spread"><h1>${tab==='Resumo'?(owner?'Visão da equipe':'Meu desempenho'):tab}</h1><div class="row">
  ${owner&&tab!=='Equipe'?`<select aria-label="Vendedor" id="who">${opts([['','Toda a equipe'],...team.map(c=>[c.id,c.name])],who)}</select>`:''}
  ${['Resumo','Vendas'].includes(tab)?`<select aria-label="Período de aprovação" id="period">${opts(['Tudo','Hoje','Este mês'].map(t=>[t,t]),period)}</select>`:''}</div></div>`;
@@ -42,7 +46,7 @@ function render(){
   html+='<div class="metrics">'+[['Vendas aprovadas',active.length,'R$ 300 por assinatura'],['Faturamento',money(sum(active,'amount_cents')),'Vendas aprovadas'],['Em espera',money(by('Em espera')),'Primeiros 7 dias'],['A pagar',money(by('Liberada')),'Já pago · '+money(by('Paga'))]].map(([k,v,h])=>`<div class="panel"><small>${k}</small><b>${v}</b><small>${h}</small></div>`).join('')+'</div>';
  }
  if(tab==='Resumo'){
-  if(!team.length)html+='<div class="panel stack"><h2>Cadastre seu primeiro vendedor</h2><p>Use uma conta Rayus confirmada. Depois, crie uma oportunidade no CRM para gerar o link de compra.</p></div>';
+  if(!team.length)html+='<div class="panel stack"><h2>Convide seu primeiro closer</h2><p>Informe o nome e o e-mail para gerar o link de acesso. Depois, crie uma oportunidade no CRM para gerar o link de compra.</p></div>';
   else{
    const groups=(owner&&!who?team.map(c=>[c.name,active.filter(s=>deal(s.deal_id)?.seller===c.id)]):Object.entries(plans).map(([k,v])=>[v,active.filter(s=>planKey(s)===k)])).sort((a,b)=>b[1].length-a[1].length);
    html+=`<div class="panel stack"><h2>${owner&&!who?'Por vendedor':'Por assinatura'}</h2>${groups.map(([label,list])=>`<div><div class="row spread"><h3>${esc(label)} · ${list.length}</h3><small>${money(sum(list,'amount_cents'))} · Comissão ${money(sum(list,'commission'))}</small></div><div class="bar"><div style="width:${100*list.length/Math.max(1,active.length)}%"></div></div></div>`).join('')}</div>`;
@@ -55,6 +59,9 @@ function render(){
    const ds=selected.filter(d=>(won(d)?'Vendido':d.stage)===k).sort((a,b)=>(a.followup||'z').localeCompare(b.followup||'z'));
    return `<section><h3>${k} <span class="tag">${ds.length}</span></h3>${ds.map(card).join('')||'<p>Sem oportunidades</p>'}</section>`
   }).join('')+'</div>';
+ }
+ if(tab==='Equipe'){
+  html+=`<section class="panel stack"><h2>Convites pendentes</h2><p>O link vale por 72 horas e só funciona com o e-mail informado. Ao gerar outro, o anterior perde a validade.</p>${(data.invites||[]).map(i=>`<div class="line"><div><h3>${esc(i.name)}</h3><small>${esc(i.email)} · Expira em ${new Date(i.expires).toLocaleString('pt-BR')}</small></div>${btn('Gerar novo link','renew',i.id)}${btn('Cancelar','cancel',i.id)}</div>`).join('')||'<small>Nenhum convite pendente.</small>'}</section><h2>Closers</h2>`;
  }
  if(tab==='Equipe')html+=`<div class="grid">${team.map(c=>`<section class="panel stack"><h2>${esc(c.name)}</h2><p>${esc(c.email)} · ${c.enabled?'Ativo':'Suspenso'}</p><p>R$ 300 por assinatura</p><div class="row">${btn('Editar','seller',c.id)}${btn(c.enabled?'Suspender':'Reativar','toggle',c.id)}</div></section>`).join('')||'Nenhum vendedor cadastrado.'}</div>`;
  if(tab==='Vendas')html+=`<section class="panel stack"><h2>Extrato por data de aprovação</h2><p>Estorno em até 7 dias cancela a comissão. Depois desse prazo, a comissão permanece. Estornos sem data aguardam conferência.</p>${rows.map(s=>{
@@ -72,10 +79,16 @@ function openForm(op,title,body,key=''){
  modal.innerHTML=`<form data-op="${op}" data-key="${key}"><div class="row spread"><h2>${title}</h2>${btn('Fechar','close')}</div>${body}<p role="alert"></p><button class="primary">Salvar</button></form>`;
  modal.showModal();
 }
+async function generate(b){
+ const r=await api(b);if(!r)return;
+ modal.close();tab='Equipe';
+ modal.innerHTML=`<div class="stack"><h2>Convite gerado</h2><p>Compartilhe este link apenas com ${esc(r.email)}. Ele vale por 72 horas e é de uso único.</p><textarea readonly rows="4" id="invitation">${esc(r.link)}</textarea>${btn('Copiar convite','link','',true)}${btn('Fechar','close')}</div>`;
+ modal.showModal();await refresh();
+}
 async function save(b){const r=await api(b);if(!r)return;modal.close();if(b.op==='deal')tab='CRM';if(b.op==='seller')tab='Equipe';await refresh();notice('Alterações salvas.')}
 async function run(fn){
  if(busy)return;busy=true;
- try{await fn()}catch(e){if(modal.open)modal.querySelector('[role=alert]').textContent=e.message;else notice(e.message)}finally{busy=false}
+ try{await fn()}catch(e){if(modal.open&&modal.querySelector('[role=alert]'))modal.querySelector('[role=alert]').textContent=e.message;else notice(e.message)}finally{busy=false}
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');if(!el)return;
@@ -85,6 +98,18 @@ document.addEventListener('click',e=>{
   if(action==='logout'){await api({},'logout');RayusBrowser.forget();location.reload();return}
   if(action==='refresh')return refresh();
   if(action==='tab'){tab=key;return render()}
+  if(action==='invite'){
+   openForm('invite','Convidar closer',field('Nome','name','','text','required maxlength="90"')+field('E-mail do closer','email','','email')+'<p>Acesso à Rayus e ao próprio CRM comercial. Comissão de R$ 300 por assinatura. Você receberá o link para compartilhar.</p>');
+   modal.querySelector('button.primary').textContent='Gerar convite';
+  }
+  if(action==='link'){
+   const box=modal.querySelector('#invitation');box.select();
+   try{await navigator.clipboard.writeText(box.value);el.textContent='Convite copiado'}catch{el.textContent='Selecione e copie o link'}
+  }
+  if(action==='renew'&&confirm('Invalidar o convite anterior e gerar um novo?')){
+   const {email,name}=data.invites.find(i=>i.id===key);return generate({op:'invite',email,name})
+  }
+  if(action==='cancel'&&confirm('Cancelar este convite?'))return save({op:'cancel',id:key});
   if(action==='seller'){
    const c=person(key)||{};
    openForm('seller',key?'Editar vendedor':'Novo vendedor',field('Nome','name',c.name,'text','required maxlength="90"')+field('E-mail confirmado na Rayus','email',c.email,'email',key?'readonly':'required')+
@@ -122,6 +147,7 @@ document.addEventListener('submit',e=>{
    const proof=RayusBrowser.begin(),r=await api({email:b.email.trim(),password:b.password},'login',{'X-Rayus-Browser':proof});
    RayusBrowser.remember(r.user.id,proof);return refresh();
   }
+  if(b.op==='invite')return generate(b);
   await save(b);
  });
 });
