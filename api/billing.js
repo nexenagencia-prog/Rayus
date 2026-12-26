@@ -13,9 +13,9 @@ const entitlement=id=>['z01','r0'].includes(id)?'start':id;
 const env=process.env,base='https://rayus.space',notification=base+'/api/billing?action=webhook';
 const ready=()=>env.RAYUS_BILLING_ACTIVE==='1'&&!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL&&env.MP_ACCESS_TOKEN.startsWith('APP_USR-');
 const annualAllowed=id=>['start','pro','business'].includes(id);
-// Annual vouchers are explicit server-side amounts, in cents, and never increase the published price.
-function annualVoucher(plan,code){if(plan?.id==='pro')return typeof code==='string'&&code.trim().toUpperCase()==='R10'?{valid:true,amountCents:478800,installmentEstimate:39900}:null;if(plan?.id!=='start'||typeof code!=='string')return null;const normalized=code.trim().toUpperCase();if(!/^[A-Z0-9_-]{1,32}$/.test(normalized))return null;if(normalized==='R10')return {valid:true,amountCents:plan.annual,installmentEstimate:plan.annualInstallmentEstimate};let rules;try{rules=JSON.parse(env.RAYUS_ANNUAL_VOUCHERS||'{}')}catch{return null}if(!rules||typeof rules!=='object'||!Object.hasOwn(rules,normalized))return null;const amountCents=rules[normalized];if(!Number.isInteger(amountCents)||amountCents<100||amountCents>=plan.annual)return null;return {valid:true,amountCents,installmentEstimate:Math.round(plan.annualInstallmentEstimate*amountCents/plan.annual)}}
-function monthlyVoucher(plan,code){return plan?.id==='pro'&&typeof code==='string'&&code.trim().toUpperCase()==='R10'?{valid:true,amountCents:39900}:null;}
+
+
+
 const cardReady=()=>ready()&&env.RAYUS_CARD_ACTIVE==='1'&&/^APP_USR-[a-zA-Z0-9-]{20,100}$/.test(env.MP_PUBLIC_KEY||'');
 const uuid=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s||'');
 const pid=s=>/^\d{1,30}$/.test(String(s||''));
@@ -109,7 +109,7 @@ module.exports=async(req,res)=>{
    if(!await securityProtect(req,res,'billing_voucher'))return;
    if(!cardReady())return res.status(503).json({error:'Validação temporariamente indisponível.'});
    const data=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
-   const plan=getPlan(req.query.plan);return res.status(200).json((req.query.period==='annual'?annualVoucher(plan,data.voucher):monthlyVoucher(plan,data.voucher))||{valid:false});
+   return res.status(200).json({valid:false});
   }
   if(action==='guest-status'&&req.method==='GET'){
    if(!ready())return res.status(503).json({error:'Checkout temporariamente indisponível.'});
@@ -135,9 +135,9 @@ module.exports=async(req,res)=>{
    if(email.length>254||!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(email)||data.accepted!==true)return res.status(400).json({error:'Informe seu e-mail e aceite as condições.'});
    const chosen=getPlan(data.plan===undefined?'start':data.plan),number=String(data.document||'').replace(/\D/g,'');const kind=data.period==='annual'?'annual':chosen?.id==='r0'?'monthly':'intro',annual=kind==='annual';
    if(!chosen||!(annual?annualAllowed(chosen.id):isEnabled(chosen.id)||(chosen.id==='z01'&&courtesyAllowed(req))))return res.status(400).json({error:'Plano ainda não disponível para contratação.'});
-   const voucher=data.voucher?(annual?annualVoucher(chosen,data.voucher):monthlyVoucher(chosen,data.voucher)):null;
-   if(data.voucher&&!voucher)return res.status(400).json({error:'Voucher inválido ou expirado. Confira o preço e tente novamente.'});
-   const payable=voucher?.amountCents??(annual?chosen.annual:chosen.monthly);
+
+   if(data.voucher)return res.status(400).json({error:'Os preços já são finais. Atualize a página.'});
+   const payable=(annual?chosen.annual:chosen.monthly);
    if((data.voucher&&data.expectedAmountCents!==payable)||(data.expectedAmountCents!==undefined&&data.expectedAmountCents!==payable))return res.status(409).json({error:'O preço mudou. Atualize a página antes de pagar.'});
    const wantsCard=data.card!==undefined;
    if(annual&&(!cardReady()||!wantsCard))return res.status(400).json({error:'Cartão integrado temporariamente indisponível para este plano.'});
@@ -184,7 +184,7 @@ module.exports=async(req,res)=>{
   const previous=rows.find(o=>['creating','pending'].includes(o.state));if(previous){if(orderPlan(previous).id!==chosen.id||previous.kind!==kind)return res.status(409).json({error:'Existe um pedido pendente de outro plano. Confira a contratação na sua conta.'});const r=await refreshOrder(previous);return res.status(200).json(await view(r.o,r.p));}
   const number=String(b.document||'').replace(/\D/g,'');if(kind==='intro'&&chosen.id==='start'&&![11,14].includes(number.length))return res.status(400).json({error:'Informe CPF ou CNPJ válido para o Pix.'});
   const wantsCard=b.card!==undefined;if(wantsCard&&(!cardReady()||(kind==='intro'&&chosen.id==='start')))return res.status(400).json({error:'Pagamento integrado indisponível para este plano.'});const card=wantsCard?await validateCard(b.card,kind==='annual'?12:1):null;if(wantsCard&&!card)return res.status(400).json({error:'Confira os dados do cartão e tente novamente.'});
-  const voucher=b.voucher&&kind==='monthly'?monthlyVoucher(chosen,b.voucher):null;if(b.voucher&&!voucher)return res.status(400).json({error:'Voucher inválido.'});const cents=kind==='annual'?(intro?.plan==='z01'?PLANS.start.annual:annualPrice(intro)):(voucher?.amountCents??chosen.monthly);if(b.expectedAmountCents!==undefined&&b.expectedAmountCents!==cents)return res.status(409).json({error:'O preço mudou. Confira o valor antes de pagar.'});if(chosen.id==='pro'&&b.expectedAmountCents!==cents)return res.status(409).json({error:'Confirme o valor atualizado antes de pagar.'});let o;
+  if(b.voucher)return res.status(400).json({error:'Voucher inválido.'});const cents=kind==='annual'?(intro?.plan==='z01'?PLANS.start.annual:annualPrice(intro)):(chosen.monthly);if(b.expectedAmountCents!==undefined&&b.expectedAmountCents!==cents)return res.status(409).json({error:'O preço mudou. Confira o valor antes de pagar.'});if(chosen.id==='pro'&&b.expectedAmountCents!==cents)return res.status(409).json({error:'Confirme o valor atualizado antes de pagar.'});let o;
   try{o=(await db('','POST',{user_id:user.id,kind,plan:chosen.id,amount_cents:cents,terms_version:wantsCard?cardVersion:'monthly-2026-12-v1'}))[0];}catch(e){if(e.status===409)return res.status(409).json({error:'Já existe uma cobrança em processamento. Atualize a página.'});throw e;}
   if(!o||!uuid(o.id))throw Error('Pedido inválido.');
   if(card){const r=await makeCardPayment(o,card,user.email);return res.status(200).json(await view(r.o,r.p));}
