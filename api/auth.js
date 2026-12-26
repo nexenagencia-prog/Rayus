@@ -221,6 +221,10 @@ module.exports=async(req,res)=>{
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
   const securityAction=['login','signup','recover','confirm'].includes(action)?action:action==='resend'?'recover':action==='complete-link'?'confirm':['account-password','account-email','password','reset'].includes(action)?'account':null;
   if(securityAction&&!await securityProtect(req,res,securityAction,{email:b.email}))return;
+  if(action==='closer-link'){
+   if(!await securityProtect(req,res,'flow_public'))return;
+   return res.json({used:await require('../lib/closer-access').used(b.token)});
+  }
   if(action==='commercial')return await require('../lib/commercial').handle(req,res,b);
   if(action==='login'){
    if(!proof(req))return res.status(400).json({error:'Atualize a página para iniciar uma sessão segura.'});

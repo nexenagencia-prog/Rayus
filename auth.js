@@ -247,6 +247,9 @@
  window.addEventListener('focus',()=>void verifyVisibleSession());document.addEventListener('visibilitychange',()=>void verifyVisibleSession());
  window.addEventListener('online',()=>void verifyVisibleSession(true));
  (async()=>{try{
+ if(closerInvite&&(await api('closer-link',{token:closerInvite[2]})).used){
+  closerInvite=null;history.replaceState(null,'','/#closers');
+ }
  if(closerInvite){
   signup=closerInvite[1]==='novo';showAuth();setMode(signup?'signup':'login');
   heading.textContent=signup?'Crie seu acesso de closer':'Acesso de closer';
