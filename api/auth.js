@@ -221,6 +221,7 @@ module.exports=async(req,res)=>{
   const b=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
   const securityAction=['login','signup','recover','confirm'].includes(action)?action:action==='resend'?'recover':action==='complete-link'?'confirm':['account-password','account-email','password','reset'].includes(action)?'account':null;
   if(securityAction&&!await securityProtect(req,res,securityAction,{email:b.email}))return;
+  if(action==='commercial')return await require('../lib/commercial').handle(req,res,b);
   if(action==='login'){
    if(!proof(req))return res.status(400).json({error:'Atualize a página para iniciar uma sessão segura.'});
    if(!validEmail(b.email)||typeof b.password!=='string'||!b.password||b.password.length>128)return res.status(400).json({error:'Informe e-mail e senha válidos.'});
