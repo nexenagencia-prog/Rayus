@@ -214,7 +214,7 @@
   if(!sameBrowserSession()){resetForAccessChange();return;}
   if(!decision?.ok||!decision.data?.available){started=false;showAuth();message('Sua conta foi autenticada, mas não foi possível verificar o acesso agora. Atualize a página para continuar sem criar outra conta.','error');return;}
   if(!decision.data.active&&!decision.data.owner){shell.hidden=true;shell.inert=true;location.replace('/checkout.html');return;}
-  window.RAYUS_PLAN=Object.freeze({id:decision.data.owner?'owner':decision.data.plan||'start',active:!!decision.data.active,owner:!!decision.data.owner,closer:decision.data.closer===true});
+  window.RAYUS_PLAN=Object.freeze({id:decision.data.owner?'owner':decision.data.plan||'start',active:!!decision.data.active,owner:!!decision.data.owner,complimentary:decision.data.complimentary===true,closer:decision.data.closer===true});
   if(decision.data.closer&&!location.hash)history.replaceState(null,'','/#closers');
   // Render the static chrome immediately; do not show a second loading screen.
   // Keep all controls inert until the validated workspace and app are ready.

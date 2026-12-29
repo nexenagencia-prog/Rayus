@@ -1,6 +1,6 @@
 const {protect:securityProtect}=require('../lib/rayus-security');
 'use strict';
-const {cookie,cookieName,refreshName,request,getUser,setSession,clearSession,originOK,binding,proof}=require('../lib/rayus-auth');
+const {cookie,cookieName,refreshName,request,getUser,setSession,clearSession,originOK,binding,proof,complimentaryPlan}=require('../lib/rayus-auth');
 const {createHash}=require('node:crypto');
 async function approvedCheckout(req,email,plan){
  if(!['start','pro','business','start-annual','pro-annual','business-annual','z01','r0'].includes(plan))return null;
@@ -57,11 +57,12 @@ async function salesGoals(res,u,token,b){
  const current=row?.period===period;
  const revision=current?row.revision:0;
  const sales=current?row.sales:[];
- let settings=row?.settings||{team:5,daily:5,days:22,price:12089,parts:12,months:6};
+ const empty=!row&&!!complimentaryPlan(u);
+ let settings=empty?{goal:0,team:0,daily:0,days:0,price:0,parts:0,months:0}:row?.settings||{team:5,daily:5,days:22,price:12089,parts:12,months:6};
  settings={goal:100000000,commissionBps:0,advanceBps:0,commissionBase:'net',...settings};
  const validFee=n=>Number.isSafeInteger(n)&&n>=0&&n<=10000;
  const valid=s=>s&&validFee(s.commissionBps)&&validFee(s.advanceBps)&&['gross','net'].includes(s.commissionBase)&&Number.isSafeInteger(s.goal)&&s.goal>0&&s.goal<=999999999999&&['team','daily','days','price','parts','months'].every((k,i)=>Number.isSafeInteger(s[k])&&s[k]>0&&s[k]<=[1000,100,31,10000000,60,24][i]);
- if(!valid(settings)||!sales.every(v=>Array.isArray(v)&&Number.isInteger(v[0])&&Number.isSafeInteger(v[1])&&v[1]>0))throw Error('Invalid goals');
+ if((!empty&&!valid(settings))||!sales.every(v=>Array.isArray(v)&&Number.isInteger(v[0])&&Number.isSafeInteger(v[1])&&v[1]>0))throw Error('Invalid goals');
  const result=rev=>res.status(200).json({accountId:u.id,date,settings,revision:rev,count:sales.length,today:sales.filter(v=>v[0]===+date.slice(-2)).length,total:sales.reduce((sum,v)=>sum+v[1],0),last:sales.at(-1)});
  const conflict=()=>res.status(409).json({error:'Dados atualizados. Confira as vendas antes de repetir.'});
  if(b.op==='read')return result(revision);
@@ -71,7 +72,7 @@ async function salesGoals(res,u,token,b){
   const next={...settings,...b.settings};if(!valid(next))return res.status(400).json({error:'Confira os valores.'});
   settings=next;
  }
- else if(b.op==='add')sales.push([+date.slice(-2),settings.price*settings.parts]);
+ else if(b.op==='add'&&!empty)sales.push([+date.slice(-2),settings.price*settings.parts]);
  else if(b.op==='undo'&&sales.length)sales.pop();
  else return res.status(400).json({error:'Confira os valores.'});
  const body={settings,sales,revision:revision+1};

@@ -183,7 +183,7 @@
      const group=el('div','rg-unit-field'+(kind==='percent'?' rg-unit-percent':' rg-unit-money')),unit=el('span','rg-unit',kind==='percent'?'%':'R$');unit.setAttribute('aria-hidden','true');
      if(kind==='money')group.append(unit,input);else group.append(input,unit);
      label.append(group);
-    }else{input.type='number';input.min=1;input.max=max;input.step=1;input.value=key==='team'?simulationTeam:data.settings[key];label.append(input)}
+    }else{input.type='number';input.min=1;input.max=max;input.step=1;input.value=(key==='team'?simulationTeam:data.settings[key])||'';label.append(input)}
     grid.append(label);
    }
    const baseLabel=el('label','rg-muted','Base da comissão do vendedor'),baseSelect=el('select');baseSelect.name='commissionBase';
@@ -220,7 +220,7 @@
    form.append(grid,feedback,line(makeButton('Cancelar','',()=>{drawGoals();saveSimulation()}),save),preview);
    form.addEventListener('input',()=>simulate());form.addEventListener('change',()=>simulate());
    form.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();if(busy)return;const next=simulate(true);if(next)void run('save',next,form)});
-   card.replaceChildren(el('h2','','Simulador de metas'),form);simulate();
+   card.replaceChildren(el('h2','','Simulador de metas'),form);if(data.settings.goal)simulate();
   }
   function panel(s,editing=false){
    const {count,today,total,date,last}=data;
@@ -297,6 +297,13 @@
    return wrap;
   }
   function drawGoals(){
+   if(!data.settings.goal&&!data.count){
+    card.replaceChildren(el('h2','','Simulador de metas'),
+     line(small('Meta mensal'),el('strong','',money(0))),
+     line(small('0 vendas'),el('strong','',money(0))),
+     makeButton('Definir metas','edit',edit,'ra-my-primary'),el('small','rg-save-status rg-muted'));
+    return;
+   }
    const range=el('input','rxRange'),result=el('div'),amount=el('output'),saveStatus=el('small','rg-save-status rg-muted');
    const team=el('input','rg-team-input'),teamMinus=makeButton('−','',()=>setTeam(simulationTeam-1,true),'rg-team-step'),teamPlus=makeButton('+','',()=>setTeam(simulationTeam+1,true),'rg-team-step');
    team.type='number';team.min=1;team.max=1000;team.step=1;team.inputMode='numeric';team.value=simulationTeam;team.setAttribute('aria-label','Quantidade de vendedores');teamMinus.setAttribute('aria-label','Diminuir vendedores');teamPlus.setAttribute('aria-label','Aumentar vendedores');
