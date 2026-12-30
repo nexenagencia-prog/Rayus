@@ -114,5 +114,17 @@
     "api/prospect.js": {
       "maxDuration": 60
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/admin",
+      "destination": "/#admin",
+      "permanent": false
+    },
+    {
+      "source": "/admin.html",
+      "destination": "/#admin",
+      "permanent": false
+    }
+  ]
 }

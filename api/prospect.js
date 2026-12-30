@@ -217,10 +217,17 @@ let geoCities;
 const ufCodes={11:'RO',12:'AC',13:'AM',14:'RR',15:'PA',16:'AP',17:'TO',21:'MA',22:'PI',23:'CE',24:'RN',25:'PB',26:'PE',27:'AL',28:'SE',29:'BA',31:'MG',32:'ES',33:'RJ',35:'SP',41:'PR',42:'SC',43:'RS',50:'MS',51:'MT',52:'GO',53:'DF'};
 const ufNames={RO:'Rondônia',AC:'Acre',AM:'Amazonas',RR:'Roraima',PA:'Pará',AP:'Amapá',TO:'Tocantins',MA:'Maranhão',PI:'Piauí',CE:'Ceará',RN:'Rio Grande do Norte',PB:'Paraíba',PE:'Pernambuco',AL:'Alagoas',SE:'Sergipe',BA:'Bahia',MG:'Minas Gerais',ES:'Espírito Santo',RJ:'Rio de Janeiro',SP:'São Paulo',PR:'Paraná',SC:'Santa Catarina',RS:'Rio Grande do Sul',MS:'Mato Grosso do Sul',MT:'Mato Grosso',GO:'Goiás',DF:'Distrito Federal'};
 function stateCode(value){const t=clean(value).replace(/^estado (?:de |do |da )?/,'');return Object.keys(ufNames).find(uf=>clean(uf)===t||clean(ufNames[uf])===t)||null;}
+const regions=new Map([
+ ['norte',['AC','AP','AM','PA','RO','RR','TO']],
+ ['nordeste',['AL','BA','CE','MA','PB','PE','PI','RN','SE']],
+ ['centro oeste',['DF','GO','MT','MS']],
+ ['sudeste',['ES','MG','RJ','SP']],
+ ['sul',['PR','RS','SC']]
+]);
 function municipalityMatches(all,value){
  const input=String(value||'').trim();
  if(/^\d{7}$/.test(input))return all.filter(x=>String(x.codigo_ibge)===input);
- let parts=input.split(/[,/]|\s+-\s+/).map(norm).filter(Boolean);
+ let parts=input.replace(/-\s*([a-z]{2})$/i,', $1').split(/[,/]|\s+-\s+/).map(norm).filter(Boolean);
  if(parts.length===1){const m=parts[0].match(/^(.*?)\s+([a-z]{2})$/);if(m&&stateCode(m[2]))parts=[m[1],m[2]];}
  const uf=parts[1]?stateCode(parts[1]):null;
  if(parts[1]&&!uf)return [];
@@ -243,7 +250,10 @@ module.exports=async(req,res)=>{
 async function searchPage(req,res){
  if(req.method!=='GET'||req.query.status==='1')return unifiedSearch(req,res);
  const cityInput=String(req.query.city||'').trim(),cityKey=clean(cityInput),national=['brasil','todo o brasil','brasil inteiro','todos os estados'].includes(cityKey);const explicitRadius=!!req.query.radius&&req.query.radius!=='municipio';const requestedState=explicitRadius&&['sao paulo','rio de janeiro'].includes(cityKey)?null:stateCode(cityInput);
- if(!eventBuyer(req.query.niche)&&!serviceCodes(req.query.niche).length&&!requestedState&&!national&&(!req.query.radius||req.query.radius==='municipio')){
+ const region=cityKey.replace(/^regiao /,'').replace(/^centrooeste$/,'centro oeste');
+ const states=regions.get(region),wide=!!(states||requestedState);
+ const inScope=row=>states?states.includes(stateCode(row.uf)):!requestedState||stateCode(row.uf)===requestedState;
+ if(!eventBuyer(req.query.niche)&&!serviceCodes(req.query.niche).length&&!wide&&!national&&(!req.query.radius||req.query.radius==='municipio')){
   const city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim();
   if(req.query.cursor||req.query.noSite==='yes'||!city||!niche||city.length>100||niche.length>100)return unifiedSearch(req,res);
   let mapRows=[],mapNote='';
@@ -275,25 +285,25 @@ async function searchPage(req,res){
   res.setHeader('Cache-Control','no-store');
   return res.status(200).json({...body,error:undefined,results:merged,total:mapRows.length?null:body.total??null,cursor:code===200?body.cursor:null,classificationNote:[mapNote,body.classificationNote].filter(Boolean).join(' '),warning:code!==200?'A fonte CNPJ não respondeu; exibindo os registros comerciais disponíveis.':body.warning});
  }
- const radius=national?500:requestedState?200:((!req.query.radius||req.query.radius==='municipio')?5:Number(req.query.radius)),city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim(),rawCursor=String(req.query.cursor||'');
+ const radius=national?500:wide?200:((!req.query.radius||req.query.radius==='municipio')?5:Number(req.query.radius)),city=String(req.query.city||'').trim(),niche=String(req.query.niche||'').trim(),rawCursor=String(req.query.cursor||'');
  if(![5,10,20,50,100,150,200,400,500].includes(radius)||!city||!niche||city.length>100||niche.length>100||rawCursor.length>2000)return res.status(400).json({error:'Informe segmento, cidade e raio válidos.'});
  try{
   const buyer=eventBuyer(niche);
   const [all,classification]=await Promise.all([geographicCities(),buyer?{codes:eventCodes,terms:[]}:classifyNiche(niche)]);
-  const matches=national?all:requestedState?all.filter(x=>ufCodes[x.codigo_uf]===requestedState):municipalityMatches(all,cityKey==='sao paulo'?'São Paulo, SP':cityKey==='rio de janeiro'?'Rio de Janeiro, RJ':city);
-  if(!matches.length||(!requestedState&&!national&&matches.length!==1))return res.status(400).json({error:matches.length?'Há mais de uma cidade com esse nome. Informe cidade e UF.':'Localidade não encontrada. Informe um município, estado ou sigla da UF.',choices:matches.map(x=>x.nome+', '+ufCodes[x.codigo_uf])});
-  const origin=(requestedState||national)?(matches.find(x=>Number(x.capital)===1)||matches[0]):matches[0];
-  const nearby=(requestedState||national?matches:all).map(x=>({...x,distanceKm:distance(origin,x)})).filter(x=>national||requestedState||x.distanceKm<=radius).sort((a,b)=>a.distanceKm-b.distanceKm||a.codigo_ibge-b.codigo_ibge);
-  if(national){
-   const groups=Object.values(ufCodes).map(uf=>nearby.filter(t=>ufCodes[t.codigo_uf]===uf).sort((a,b)=>Number(b.capital||0)-Number(a.capital||0)||a.codigo_ibge-b.codigo_ibge));
+  const matches=national?all:states?all.filter(x=>states.includes(ufCodes[x.codigo_uf])):requestedState?all.filter(x=>ufCodes[x.codigo_uf]===requestedState):municipalityMatches(all,cityKey==='sao paulo'?'São Paulo, SP':cityKey==='rio de janeiro'?'Rio de Janeiro, RJ':city);
+  if(!matches.length||(!wide&&!national&&matches.length!==1))return res.status(400).json({error:matches.length?'Há mais de uma cidade com esse nome. Informe cidade e UF.':'Localidade não encontrada. Informe um município com UF, estado, região ou Todo o Brasil.',choices:matches.map(x=>x.nome+', '+ufCodes[x.codigo_uf])});
+  const origin=(wide||national)?(matches.find(x=>Number(x.capital)===1)||matches[0]):matches[0];
+  const nearby=(wide||national?matches:all).map(x=>({...x,distanceKm:distance(origin,x)})).filter(x=>national||wide||x.distanceKm<=radius).sort((a,b)=>a.distanceKm-b.distanceKm||a.codigo_ibge-b.codigo_ibge);
+  if(national||states){
+   const groups=(states||Object.values(ufCodes)).map(uf=>nearby.filter(t=>ufCodes[t.codigo_uf]===uf).sort((a,b)=>Number(b.capital||0)-Number(a.capital||0)||a.codigo_ibge-b.codigo_ibge));
    nearby.length=0;
    const longest=Math.max(...groups.map(g=>g.length));for(let i=0;i<longest;i++)for(const g of groups)if(g[i])nearby.push(g[i]);
   }
   // For statewide queries, cover municipal reference points with overlapping regional map queries.
   // Registry queries independently walk all municipalities in the selected UF.
   const tiles=national?[]:[origin];
-  if(requestedState||national)for(const town of nearby)if(!tiles.some(center=>distance(center,town)<=radius*0.7))tiles.push(town);
-  const originKey=national?'BR':requestedState?'UF:'+requestedState:origin.codigo_ibge;
+  if(wide||national)for(const town of nearby)if(!tiles.some(center=>distance(center,town)<=radius*0.7))tiles.push(town);
+  const originKey=national?'BR':states?'REG:'+region:requestedState?'UF:'+requestedState:origin.codigo_ibge;
   // Each source has an independent cursor. A failure in one source never blocks the others.
   const limit=Math.min(50,Math.max(1,Number(req.query.limit)||10));
   let pos={v:2,origin:originKey,radius,niche,osm:0,reviewed:0,places:0,town:0,provider:'',tile:0};
@@ -313,7 +323,7 @@ async function searchPage(req,res){
   }
   const codes=classification.codes,mapTerms=buyer?eventTerms:classification.terms.length?[niche,...classification.terms].join(';'):niche;
   const mapReq={headers:req.headers,method:req.method,rayusWorker:req.rayusWorker===true,query:{...req.query,niche:mapTerms}};
-  const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,requestedState||national,origin):[],sourceStatus={};
+  const notes=[],results=buyer&&!rawCursor?knownEventBuyers(all,nearby,wide||national,origin):[],sourceStatus={};
   // National worker uses bounded keyset scans instead of overlapping geographic queries.
   function rankResults(){
   const merged=new Map();
@@ -393,7 +403,7 @@ async function searchPage(req,res){
   const failedSources=new Set(Array.isArray(pos.failedSources)?pos.failedSources.filter(f=>[...retryFields,'nationalPlaces','nationalCnpj','freeRegistry','registry'].includes(f)):[]);
   if(buyer){sourceStatus.eventDirectory={count:results.length};notes.push('Potenciais contratantes e parceiros de eventos; não significa que exista contratação aberta.');}
   // Return reviewed contacts immediately; subsequent pages continue national sources.
-  if(buyer&&!rawCursor&&results.length){res.setHeader('Cache-Control','no-store');return res.status(200).json({results:results.sort((a,b)=>Number(!!b.whatsappNumbers.length)-Number(!!a.whatsappNumbers.length)),cursor:JSON.stringify(pos),total:null,scope:national?'brasil':requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState||national?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' ')});}
+  if(buyer&&!rawCursor&&results.length){res.setHeader('Cache-Control','no-store');return res.status(200).json({results:results.sort((a,b)=>Number(!!b.whatsappNumbers.length)-Number(!!a.whatsappNumbers.length)),cursor:JSON.stringify(pos),total:null,scope:national?'brasil':states?'regiao':requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:wide||national?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' ')});}
   const town=pos.town===null?null:nearby[pos.town];
   const collect=async(field,fn,p=pos,retries=retryCounts)=>{
    if(p[field]===null)return;
@@ -407,7 +417,7 @@ async function searchPage(req,res){
     let count=0;
     for(let i=0;i<pages.length;i++){
      const settled=pages[i];if(settled.status==='rejected'){if(i===0)throw settled.reason;break;}
-     const page=settled.value,rows=national?page.results.map(({distanceKm,...x})=>x):requestedState?page.results.filter(x=>stateCode(x.uf)===requestedState).map(({distanceKm,...x})=>x):page.results;
+     const page=settled.value,rows=national?page.results.map(({distanceKm,...x})=>x):wide?page.results.filter(inScope).map(({distanceKm,...x})=>x):page.results;
      results.push(...rows);count+=rows.length;retries[field]=0;
      p[field]=page.more&&offsets[i]+batchSize<=maxOffset?offsets[i]+batchSize:null;
      if(p[field]===null)break;
@@ -436,7 +446,7 @@ async function searchPage(req,res){
     pos.registryRetries=0;
     const rows=Array.isArray(body.results)?body.results:[];
      const broadRole=/^(sdr|closers?|sales closer|sales development representative|pre vendas|vendedor(?:a|es|as)?)$/.test(clean(niche));
-     results.push(...rows.filter(x=>!requestedState||stateCode(x.uf)===requestedState).map(x=>({...x,...(buyer?{status:'Potencial contratante — contratação não confirmada'}:broadRole?{status:'Atividade comercial relacionada — confirme a função'}:{}),...(requestedState||national?{}:{distanceKm:undefined,locationUnverified:true})})));
+     results.push(...rows.filter(inScope).map(x=>({...x,...(buyer?{status:'Potencial contratante — contratação não confirmada'}:broadRole?{status:'Atividade comercial relacionada — confirme a função'}:{}),...(wide||national?{}:{distanceKm:undefined,locationUnverified:true})})));
     sourceStatus.registry={count:rows.length,city:town.nome};
     if(body.classificationNote)notes.push(body.classificationNote);
     if(body.cursor&&body.cursor!==providerCursor){pos.provider=codes.length?'evt:'+JSON.stringify([codeIndex,String(body.cursor)]):String(body.cursor);}
@@ -457,11 +467,11 @@ async function searchPage(req,res){
     if(first.length){sent=true;req.onFirstResults(first);}
    }));
   }
-  if(requestedState&&pos.osm===null&&pos.reviewed===null&&pos.places===null&&pos.tile+1<tiles.length){pos.tile++;pos.osm=0;pos.reviewed=0;pos.places=0;}
+  if(wide&&pos.osm===null&&pos.reviewed===null&&pos.places===null&&pos.tile+1<tiles.length){pos.tile++;pos.osm=0;pos.reviewed=0;pos.places=0;}
   const rows=rankResults();
   pos.retries=retryCounts;pos.failedSources=[...failedSources];
   const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null||(national&&pos.lanes.length)||(nationalFast&&(pos.natMap||pos.natCnpj||pos.freeRegistry))?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
-  return res.status(200).json({results:rows,cursor,total:null,scope:national?'brasil':requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:requestedState||national?null:radius,municipalities:nearby.length,sourceStatus,partialSources:[...failedSources],classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:|Resultado parcial/.test(n)).join(' ')||undefined});
+  return res.status(200).json({results:rows,cursor,total:null,scope:national?'brasil':states?'regiao':requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:wide||national?null:radius,municipalities:nearby.length,sourceStatus,partialSources:[...failedSources],classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:|Resultado parcial/.test(n)).join(' ')||undefined});
  }catch(e){return res.status(502).json({error:'Não foi possível consultar a base geográfica ou a fonte de empresas.'});}
 };

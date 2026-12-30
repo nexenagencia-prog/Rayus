@@ -1,8 +1,5 @@
 name: Expand commercial index nationally (all niches)
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/expand-commercial-index.yml']
   schedule:
     - cron: '23 5 * * *'
   workflow_dispatch:
@@ -159,8 +156,7 @@ jobs:
                       return len(rows)
                   except urllib.error.HTTPError as e:
                       if e.code==507:
-                          print('Capacity safety ceiling reached; no additional records imported in this job.')
-                          raise SystemExit(0)
+                          raise SystemExit('::error::HTTP 507 - importação interrompida pelo limite de capacidade. Registros confirmados neste lote regional: '+str(count))
                       if e.code not in (429,500,502,503,504) or attempt==3: raise RuntimeError('Import rejected: HTTP '+str(e.code)) from None
                       time.sleep(2**attempt)
               raise RuntimeError('Import failed')
@@ -177,6 +173,7 @@ jobs:
                   if len(batch)==100:
                       count+=send(batch);batch=[]
               if batch:count+=send(batch);batch=[]
+          if not count: raise SystemExit('::error::Nenhum registro válido para importar')
           print(json.dumps({'imported':count,'skipped':skipped,'all_niches':True}))
           PY
       - name: Remove temporary data
