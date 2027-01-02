@@ -298,7 +298,7 @@ document.addEventListener('submit',e=>{
  const live=liveResults.get(selectedSearch);if(live)live.page=0;refreshProspectView();
 },true);
 
-function qualification(x,q){const reasons=[];let score=0;const add=(points,reason)=>{score+=points;reasons.push('+'+points+' '+reason)};if(registryProfile(x)?registryActive(x):activeCompany(x)||/^ativa no cadastro/i.test(x.status||''))add(25,'CNPJ ativo');if(phones(x).length)add(25,'Telefone cadastrado');if(prospectEmail(x))add(10,'E-mail cadastrado');if(registryProfile(x)?.partners.length)add(5,'Quadro societário disponível');if(nicheMatch(x,q))add(25,'Termo encontrado no nome ou atividade');if(String(x.address||'').trim())add(15,'Endereço cadastrado');return {score,reasons};}
+function qualification(x,q){const reasons=[];let score=0;const add=(points,reason)=>{score+=points;reasons.push('+'+points+' '+reason)};if(registryProfile(x)?registryActive(x):activeCompany(x)||/^ativa no cadastro/i.test(x.status||''))add(25,'CNPJ ativo');if(phones(x).length)add(25,'Telefone cadastrado');if(prospectEmail(x))add(10,'E-mail cadastrado');if(registryProfile(x)?.partners.length)add(5,'Quadro societário disponível');if(nicheMatch(x,q))add(25,'Termo encontrado no nome ou atividade');if(String(x.address||'').trim())add(10,'Endereço cadastrado');return {score,reasons};}
 const waRank=x=>window.RayusDemo&&x.demoWA?4:confirmedWA(x).length?4:waCandidates(x).length?3:phones(x).some(mobile)?2:phones(x).length?1:0;
 const waCount=live=>(live?.results||[]).filter(x=>(window.RayusDemo&&x.demoWA)||waCandidates(x).length>0).length;
 const resultGoal=q=>Math.min(500,Math.max(1,Number(q.limit)||50));
