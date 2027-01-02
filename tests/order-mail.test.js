@@ -34,3 +34,15 @@ test('lease and SMTP handling without real outbound mail',async t=>{
  request=null;order=null;await deliver('mock');assert.equal(request,null);
  order={...o,email:'a@example.com,b@example.com'};await deliver('mock');assert.equal(outcome,'invalid');assert.equal(request,null);
 });
+test('SMTP diagnostic requires a lease and can only address the professional mailbox',async t=>{
+ let allowed=false, sent=null,result;
+ process.env.RAYUS_DB_SERVICE_ROLE_KEY='mock';process.env.RAYUS_AUTH_URL='https://example.invalid';
+ process.env.RAYUS_SMTP_PASSWORD='mock';
+ t.mock.method(global,'fetch',async(url,opts)=>{
+  assert.ok(url.endsWith('_check'));result=JSON.parse(opts.body).p_result;
+  return Response.json(allowed);
+ });
+ t.mock.method(require('nodemailer'),'createTransport',()=>({sendMail:async m=>{sent=m;return {accepted:[m.to]}}}));
+ await deliver('mock',true);assert.equal(sent,null);
+ allowed=true;await deliver('mock',true);assert.equal(sent.to,'contato@rayus.space');assert.equal(result,'sent');
+});

@@ -107,7 +107,7 @@ module.exports=async(req,res)=>{
  try{
   if(action==='order-mail'){
    if(req.method!=='POST'||!uuid(req.body?.lease))return res.status(400).end();
-   await require('../lib/order-mail').deliver(req.body.lease);
+   await require('../lib/order-mail').deliver(req.body.lease,req.body.check===true);
    return res.status(204).end();
   }
   if(action==='redeem-order'){
