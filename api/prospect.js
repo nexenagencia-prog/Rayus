@@ -131,7 +131,8 @@ if(!niche||!city||niche.length>100||city.length>100||cursor.length>2000)return r
 if(req.query.noSite==='yes')return res.status(400).json({error:'A base CNPJ não confirma ausência de site. Desmarque esse filtro.'});
 try{
 let municipality;
-if(/^\d{7}$/.test(city))municipality=city;
+if(req.rayusWorker===true&&/^\d{7}$/.test(req.resolvedMunicipality))municipality=req.resolvedMunicipality;
+else if(/^\d{7}$/.test(city))municipality=city;
 else{
 cities ||= await get('https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado');
 const found=municipalityMatches(cities.map(x=>({nome:x['municipio-nome'],codigo_ibge:x['municipio-id'],codigo_uf:Number(String(x['municipio-id']).slice(0,2))})),city);
@@ -331,6 +332,9 @@ async function searchPage(req,res){
    const k=key(x);if(!k)continue;
    const old=merged.get(k);
    if(!old){merged.set(k,x);continue;}
+   if(old.previousSearchDate&&!x.previousSearchDate&&(x.phone||x.email)){merged.set(k,x);continue;}
+   if(x.previousSearchDate&&!old.previousSearchDate&&(old.phone||old.email))continue;
+   if(x.previousSearchDate&&!old.previousSearchDate){merged.set(k,x);continue;}
    const phones=contactNumbers([old.phone,x.phone,...(old.phones||[]),...(x.phones||[])]);
    merged.set(k,{...x,...old,phone:phones.join(' / '),phones,whatsappNumbers:contactNumbers([...(old.whatsappNumbers||[]),...(x.whatsappNumbers||[])]),email:old.email||x.email,website:publicWebsite(old.website)!=='não verificado'?old.website:x.website,sourceUrl:old.sourceUrl||x.sourceUrl});
   }
@@ -345,6 +349,11 @@ async function searchPage(req,res){
    // Keep regional auxiliary sources and existing registry cursor; don't repeat overlapping places tiles.
    for(const lane of pos.lanes)lane.places=null;
   }
+  // Supplement the first few local batches under the existing shared free quota.
+  const regionalFast=!national&&!wide&&!buyer&&req.rayusWorker===true&&codes.length>0&&req.query.radius!=='municipio';
+  const regionUF=ufCodes[origin.codigo_uf];
+  const towns=regionalFast?new Set(nearby.filter(t=>ufCodes[t.codigo_uf]===regionUF).map(t=>clean(t.nome))):null;
+  if(regionalFast&&pos.freeRegistry===undefined)pos.freeRegistry={index:0,after:'',tries:0};
   const nationalRpc=async(name,args)=>{
    const headers=prospectJobs.searchHeaders(req,require('../lib/rayus-auth'));
    const response=await fetch(process.env.RAYUS_AUTH_URL+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args),signal:AbortSignal.timeout(12000),cache:'no-store'});
@@ -379,7 +388,7 @@ async function searchPage(req,res){
     // One shared budget for the project, below the documented free provider limits.
     if(await nationalRpc('rayus_claim_free_directory_slot',{})!==true){pos.freeRegistry=null;failedSources.add('freeRegistry');sourceStatus.freeRegistry={limited:true};notes.push('Fonte cadastral gratuita atingiu a cota compartilhada; outras fontes continuam.');return;}
     const url=new URL('https://api.apifordevs.com/api/v1/cnpj');
-    url.search=new URLSearchParams({cnae:code,situacao:'2',limit:'100',...(p.after?{cursor:p.after}:{})}).toString();
+    url.search=new URLSearchParams({...(regionalFast?{uf:regionUF}:{}),cnae:code,situacao:'2',limit:'100',...(p.after?{cursor:p.after}:{})}).toString();
     const response=await fetch(url,{signal:AbortSignal.timeout(10000),cache:'no-store',headers:{Accept:'application/json'}});
     if(response.status===429){pos.freeRegistry=null;failedSources.add('freeRegistry');sourceStatus.freeRegistry={limited:true};notes.push('Fonte cadastral gratuita atingiu a cota; outras fontes continuam.');return;}
     if(!response.ok)throw Error('Free directory HTTP '+response.status);
@@ -388,9 +397,15 @@ async function searchPage(req,res){
     const rows=page.results.slice(0,100).flatMap(x=>{
      const cnpj=String(x.cnpj||'').replace(/\D/g,''),name=String(x.nome_fantasia||x.razao_social||'').trim();
      if(!/^\d{14}$/.test(cnpj)||!name||String(x.cnae_principal)!==code)return [];
-     return [{cnpj,name,legalName:String(x.razao_social||''),activity:'CNAE '+code,matchedCnae:code,city:String(x.municipio||''),uf:String(x.uf||''),address:'',phone:'',phones:[],email:'',status:'Ativa no cadastro público',source:'ApiForDevs · Receita Federal',sourceChecked:page.reference_month||null,website:'não verificado',whatsapp:'não verificado',whatsappNumbers:[]}];
+     if(regionalFast&&(String(x.uf).toUpperCase()!==regionUF||!towns.has(clean(x.municipio))))return [];
+     const formatted=regionalFast?cnpj.replace(/^(..)(...)(...)(....)(..)$/, '$1.$2.$3/$4-$5'):cnpj;
+     return [{cnpj:formatted,...(regionalFast?{locationUnverified:true}:{}),name,legalName:String(x.razao_social||''),activity:'CNAE '+code,matchedCnae:code,city:String(x.municipio||''),uf:String(x.uf||''),address:'',phone:'',phones:[],email:'',status:'Ativa no cadastro público',source:'ApiForDevs · Receita Federal',sourceChecked:page.reference_month||null,website:'não verificado',whatsapp:'não verificado',whatsappNumbers:[]}];
     });
     results.push(...rows);sourceStatus.freeRegistry={count:rows.length};
+    if(regionalFast){
+     pos.localPages=(pos.localPages||0)+1;
+     if(pos.localPages>=Math.min(4,Math.ceil((req.jobGoal||50)/100))){pos.freeRegistry=null;return;}
+    }
     const next=String(page.next_cursor||'');
     if(next&&next!==p.after&&next.length<=256)pos.freeRegistry={index:p.index,after:next,tries:0};
     else if(next){pos.freeRegistry=null;failedSources.add('freeRegistry');notes.push('Paginação da fonte cadastral gratuita não avançou.');}
@@ -405,6 +420,7 @@ async function searchPage(req,res){
   // Return reviewed contacts immediately; subsequent pages continue national sources.
   if(buyer&&!rawCursor&&results.length){res.setHeader('Cache-Control','no-store');return res.status(200).json({results:results.sort((a,b)=>Number(!!b.whatsappNumbers.length)-Number(!!a.whatsappNumbers.length)),cursor:JSON.stringify(pos),total:null,scope:national?'brasil':states?'regiao':requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:wide||national?null:radius,municipalities:nearby.length,sourceStatus,classificationNote:notes.join(' ')});}
   const town=pos.town===null?null:nearby[pos.town];
+
   const collect=async(field,fn,p=pos,retries=retryCounts)=>{
    if(p[field]===null)return;
    try{
@@ -427,6 +443,12 @@ async function searchPage(req,res){
   };
   const registry=async()=>{
    if(!town)return;
+   if(req.rayusWorker===true&&pos.registryWait>Date.now()){
+    pos.waitStep=(pos.waitStep||0)+1;
+    sourceStatus.registry={retrying:true,status:429};return;
+   }
+   delete pos.waitStep;delete pos.registryWait;
+
    const retryRegistry=(status)=>{
     const attempts=Math.min(3,Math.max(0,Math.floor(Number(pos.registryRetries)||0)))+1;
     if(attempts<3){pos.registryRetries=attempts;sourceStatus.registry={error:true,status,retrying:true};return;}
@@ -436,10 +458,15 @@ async function searchPage(req,res){
    try{
     let codeIndex=0,providerCursor=pos.provider;
     if(codes.length&&pos.provider.startsWith('evt:')){let cur;try{cur=JSON.parse(pos.provider.slice(4))}catch{}if(!Array.isArray(cur)||!Number.isInteger(cur[0])||cur[0]<0||cur[0]>=codes.length||typeof cur[1]!=='string')throw Error('Cursor inválido');[codeIndex,providerCursor]=cur;}
-    await unifiedSearch({method:'GET',headers:req.headers,rayusWorker:req.rayusWorker===true,rayusClassifiedCnae:codes[codeIndex]||'',query:{...req.query,niche:buyer&&codes.length?codes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(limit)}},capture);
+    await unifiedSearch({method:'GET',headers:req.headers,rayusWorker:req.rayusWorker===true,resolvedMunicipality:String(town.codigo_ibge),rayusClassifiedCnae:codes[codeIndex]||'',query:{...req.query,niche:buyer&&codes.length?codes[codeIndex]:niche,city:town.nome+', '+ufCodes[town.codigo_uf],cursor:providerCursor,limit:String(limit)}},capture);
     if(status!==200){
      sourceStatus.registry={error:true,status};
      notes.push('Fonte empresarial: '+String(body.error||'consulta indisponível'));
+     if(status===429&&req.rayusWorker===true&&body.retryAfter){
+      if(body.code==='quota_exceeded'){failedSources.add('registry');pos.town=null;return;}
+      pos.registryWait=Date.now()+1000*Math.max(1,Math.min(120,Number(body.retryAfter)||60));
+      retryRegistry(status);return;
+     }
      if(status===429||status>=500){retryRegistry(status);return;}
      pos.registryRetries=0;failedSources.add('registry');pos.town=pos.town+1<nearby.length?pos.town+1:null;pos.provider='';return;
     }
@@ -458,19 +485,30 @@ async function searchPage(req,res){
    await Promise.all([registry(),...(nationalFast?[nationalMap(),nationalCnpj(),freeNationalRegistry()]:[]),...pos.lanes.flatMap(l=>{l.retries=Object.fromEntries(retryFields.map(f=>[f,Math.min(3,Math.max(0,Math.floor(Number(l.retries?.[f])||0)))]));return [collect('osm',osmIndex.search,l,l.retries),collect('reviewed',osmIndex.reviewedSearch,l,l.retries),...(nationalFast?[]:[collect('places',osmIndex.openPlacesSearch,l,l.retries)])];})]);
    pos.lanes=pos.lanes.flatMap(l=>l.osm===null&&l.reviewed===null&&l.places===null?(l.tile+nationalWidth<tiles.length?[makeLane(l.tile+nationalWidth)]:[]):[l]);
   }else{
-   const tasks=[collect('osm',osmIndex.search),collect('reviewed',osmIndex.reviewedSearch),collect('places',osmIndex.openPlacesSearch),registry()];
+   // Read history once per job, always scoped to the lease and account by the database.
+   const recent=async()=>{
+    if(pos.historyRead||!req.recentContacts||buyer)return;
+    pos.historyRead=true;
+    const rows=await req.recentContacts();
+    if(!Array.isArray(rows))return;
+    for(const x of rows){
+     if(!x.previousSearchDate||!codes.includes(x.matchedCnae)||!inScope(x))continue;
+     results.push({...x,status:'Busca anterior de '+x.previousSearchDate+' · confirmar cadastro'});
+    }
+   };
+   const tasks=[recent(),...(regionalFast?[freeNationalRegistry()]:[]),collect('osm',osmIndex.search),collect('reviewed',osmIndex.reviewedSearch),collect('places',osmIndex.openPlacesSearch),registry()];
    let sent=false;
    await Promise.all(tasks.map(async task=>{
     await task;
     if(sent||rawCursor||!req.onFirstResults||!results.length)return;
-    const first=rankResults().slice(0,24);
+    const first=rankResults().slice(0,100);
     if(first.length){sent=true;req.onFirstResults(first);}
    }));
   }
   if(wide&&pos.osm===null&&pos.reviewed===null&&pos.places===null&&pos.tile+1<tiles.length){pos.tile++;pos.osm=0;pos.reviewed=0;pos.places=0;}
   const rows=rankResults();
   pos.retries=retryCounts;pos.failedSources=[...failedSources];
-  const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null||(national&&pos.lanes.length)||(nationalFast&&(pos.natMap||pos.natCnpj||pos.freeRegistry))?JSON.stringify(pos):null;
+  const cursor=pos.osm!==null||pos.reviewed!==null||pos.places!==null||pos.town!==null||(national&&pos.lanes.length)||(regionalFast&&pos.freeRegistry)||(nationalFast&&(pos.natMap||pos.natCnpj||pos.freeRegistry))?JSON.stringify(pos):null;
   res.setHeader('Cache-Control','no-store');
   return res.status(200).json({results:rows,cursor,total:null,scope:national?'brasil':states?'regiao':requestedState?'estado':'raio_multifonte',uf:requestedState||undefined,radius:wide||national?null:radius,municipalities:nearby.length,sourceStatus,partialSources:[...failedSources],classificationNote:notes.join(' '),warning:notes.filter(n=>/indisponível|Fonte empresarial:|Resultado parcial/.test(n)).join(' ')||undefined});
  }catch(e){return res.status(502).json({error:'Não foi possível consultar a base geográfica ou a fonte de empresas.'});}
