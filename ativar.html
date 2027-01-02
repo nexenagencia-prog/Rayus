@@ -1,0 +1,16 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Concluir cadastro | Rayus</title>
+<style>body{background:#101216;color:#fafafa;display:grid;place-items:center;margin:0;min-height:100svh;font:16px/1.55 system-ui}main{max-width:420px;padding:30px}strong{letter-spacing:5px}p{color:#cbcdd2}button{display:block;background:white;border:none;padding:14px 22px;font:inherit;border-radius:12px;margin:24px 0;cursor:pointer}a{color:inherit}</style>
+<main><strong>RAYUS</strong><h1>Conclua seu cadastro</h1><p id="status" role="status">Continue neste aparelho para criar sua senha. Se você já tem uma conta, use o e-mail da compra para entrar.</p><button id="go">Continuar neste aparelho</button><a href="/">Já tenho senha</a> · <a href="/?mode=recover">Recuperar senha</a></main>
+<script>
+const token=location.hash.slice(1),button=document.getElementById('go'),msg=document.getElementById('status');
+history.replaceState(null,'','/ativar.html');
+button.onclick=async()=>{
+ button.disabled=true;
+ try{
+  const r=await fetch('/api/billing?action=redeem-order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
+  if(!r.ok){msg.textContent=r.status===410?'Este link expirou ou já foi usado. Entre na sua conta ou responda ao e-mail da compra para obter ajuda.':'Não foi possível verificar agora. Tente novamente.';return}
+  const d=await r.json();
+  location.replace('/purchase.html?plan='+encodeURIComponent(d.plan)+'&period='+(d.kind==='annual'?'annual':'monthly')+'&return=success');
+ }catch{msg.textContent='Confira sua conexão e tente novamente.'}finally{button.disabled=false}
+};
+</script></html>

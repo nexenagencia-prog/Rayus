@@ -105,6 +105,20 @@ module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private,no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const action=String(req.query.action||'status');
  try{
+  if(action==='order-mail'){
+   if(req.method!=='POST'||!uuid(req.body?.lease))return res.status(400).end();
+   await require('../lib/order-mail').deliver(req.body.lease);
+   return res.status(204).end();
+  }
+  if(action==='redeem-order'){
+   if(!ready()||req.method!=='POST'||!originOK(req)||!String(req.headers['content-type']||'').includes('application/json')||typeof req.body?.token!=='string'||!validToken(req.body.token))return res.status(400).end();
+   if(!await securityProtect(req,res,'billing_create'))return;
+   const token=freshToken();
+   const order=await require('../lib/order-mail').rpc('redeem',{p_hash:hashToken(req.body.token),p_cookie_hash:hashToken(token)});
+   if(!order)return res.status(410).end();
+   setPlanCookie(res,order.plan,token,order.kind);
+   return res.status(200).json(order);
+  }
   if(action==='health'&&req.method==='GET'){if(!await securityProtect(req,res,'billing_health'))return;const configured=!!env.MP_ACCESS_TOKEN&&!!env.MP_WEBHOOK_SECRET&&!!env.RAYUS_DB_SERVICE_ROLE_KEY&&!!env.RAYUS_AUTH_URL;let database=false,merchant=false;if(configured){await Promise.all([db('?select=id&limit=0').then(()=>{database=true}).catch(()=>{}),sellerId().then(()=>{merchant=true}).catch(()=>{})]);}return res.status(database&&merchant?200:503).json({configured,database,merchant,active:ready(),enforced:env.RAYUS_BILLING_ENFORCE==='1'});}
   if(action==='webhook'){if(req.method!=='POST'||!ready())return res.status(503).end();if(!signed(req))return res.status(401).end();if(req.body?.type&&req.body.type!=='payment')return res.status(200).end();const p=await mp('/v1/payments/'+String(req.query['data.id']));await reconcile(p);return res.status(200).end();}
   if(action==='card-config'&&req.method==='GET')return res.status(200).json({enabled:cardReady(),...(cardReady()?{publicKey:env.MP_PUBLIC_KEY}:{})});
